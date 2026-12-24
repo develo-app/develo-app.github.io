@@ -1,7 +1,7 @@
 // Every choice that may have to change once real accounts have been connected, in one place.
 
 /** The number intervals.icu gives the app. While it is empty, nothing can be connected and everything says so. */
-export const CLIENT_ID = ''
+export const CLIENT_ID = '2836'
 export const BASE = 'https://intervals.icu'
 export const SCOPE = 'ACTIVITY:READ'
 /** The addresses registered with intervals.icu. A local address may use any port. */

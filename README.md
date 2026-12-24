@@ -58,7 +58,7 @@ The page of each ride has a checkbox that marks it as a race, because ride files
 
 Settings has the threshold power, the date of a new power meter, light or dark colors, the names given to climbs, and the units. Distances, heights, speeds, and temperatures are shown in miles, feet, and °F, or in kilometers, meters, and °C. The first choice comes from the language of the browser.
 
-A first visit opens an introduction with three made-up riders to choose from. Their rides end the day before the visit, so the plan always starts today. Connecting an intervals.icu account is not possible yet.
+A first visit opens an introduction with three made-up riders to choose from. Their rides end the day before the visit, so the plan always starts today. An intervals.icu account can be connected from there or from **Your rides**. Develo asks for permission to read activities and downloads the rides to the browser.
 
 **Your rides** is the page for your own recordings. Open FIT, TCX and GPX files, a folder, or a zip file such as a data export, or drop them on the page. The files are read in the browser, and the rides are kept there for the next visit. A file that was opened before is skipped, and recordings under 5 minutes and other sports are left out. Files do not hold a threshold power, so the page asks for it and suggests 95% of the best 20 minutes in the last year. When the threshold changes in Settings, workouts and hard days in rides from files are worked out again. Those in rides from intervals.icu keep the threshold saved with each activity.
 
