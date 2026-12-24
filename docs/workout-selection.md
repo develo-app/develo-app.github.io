@@ -31,7 +31,7 @@ For example, a rider with a VO₂max goal finished two hard-start workouts and o
 
 The most recent attempt must be within six weeks of the planned day to influence the choice. Develo counts consecutive completions back from that attempt.
 
-- Power in the final set or interval must be within 4% of the first. For workouts with an adjustable power target, average power across the efforts must reach at least 98% of the saved target. Decreasing intervals have different effort lengths, so the plan skips the first-to-last comparison.
+- Power in the final set or interval must be within 4% of the first. For workouts with an adjustable power target, average power across the efforts must reach at least 98% of the saved target. Decreasing intervals have different effort lengths, so the plan skips the first-to-last comparison. Riders may stop this workout early. With at least four efforts it still counts as a hard day, and stopping early or a high effort rating never leads to an easier workout next time. Only a full workout counts as a completion.
 - A rating above 7 out of 10 breaks the run of qualifying attempts. A missing rating stays unknown. Sprints use completion alone because high effort and a drop in power are common. An explicit report that the ride was too hard always counts.
 - Among qualifying workouts, Develo first favors a format the rider has yet to do or plan in the preceding six days. Then it favors more consecutive completions, more of those rides with a rating and finally the most recent one. The choice never compares raw watts across formats. A shorter second session, recovery rules and a taper can take precedence.
 

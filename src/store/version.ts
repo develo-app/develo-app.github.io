@@ -13,4 +13,4 @@
  *  rides do not reach every part of the calculations, so passing that test does not settle the question.
  *
  *  This is separate from SCHEMA in database.ts, which changes only when the shape of the database itself does. */
-export const CALCULATIONS = 1
+export const CALCULATIONS = 2

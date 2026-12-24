@@ -104,7 +104,7 @@ export const GOAL = { step: 0.01, every: 7, held: 1, fell: 4, effort: 7, tooHard
 /** What the rider said after a workout. `effort` goes from 0 to 10. `why` is only asked when a workout was cut short. `target` is the
     power the plan asked for and `planned` the number of blocks, if the page kept them. */
 export interface Note { /** Ridden by feel, without a target. */ feel?: boolean; /** The workout by feel was put off to the next one, because the rider was tired. */ waits?: boolean; effort?: number; why?: 'tooHard' | 'other'; target?: number; planned?: number }
-export interface GoalSession extends Note { date: string; indoor?: boolean; planned: number; done: number; /** Average power of the blocks. */ watts: number; /** Fall from the first block to the last, in percent. */ fade: number }
+export interface GoalSession extends Note { /** This workout may stop before the last effort. */ mayStop?: boolean; date: string; indoor?: boolean; planned: number; done: number; /** Average power of the blocks. */ watts: number; /** Fall from the first block to the last, in percent. */ fade: number }
 export type GoalCode = 'first' | 'longGap' | 'held' | 'heldTwice' | 'fell' | 'veryHard' | 'cutTooHard' | 'cutTwice' | 'cutShort' | 'someFade' | 'hard' | 'tired' | 'raisedLately' | 'repeat' | 'secondNeeded' | 'feelSet' | 'feelLimited' | 'feelCut' | 'feelFell'
 export interface Goal { watts: number; change: 'start' | 'up' | 'same' | 'down'; code: GoalCode; /** The workout it is based on. */ from: GoalSession | null; /** The target before this decision. */ before: number; lastRaise: string | null }
 
@@ -120,9 +120,10 @@ function completeBlock(type: Interval, index: number, reps: number, seconds: num
 /** The rider's workouts of one type in the past year, oldest first. `notes` are kept by ride id. */
 export const goalHistory = (rides: RideSummary[], type: Interval, today: string, notes: Record<string, Note> = {}): GoalSession[] => sessionsOf(rides, type, today).map(({ ride, date, fade }) => {
   const w = ride.facts!.workout!, n = notes[ride.id] ?? {}
-  return { ...n, date, indoor: ride.indoor, planned: n.planned ?? BLOCKS[type], done: w.blocks.filter((b, i) => completeBlock(type, i, b.reps, b.secs)).length, watts: workoutPower(w), fade }
+  return { ...n, ...(type === 'down' ? { mayStop: true } : {}), date, indoor: ride.indoor, planned: n.planned ?? BLOCKS[type], done: w.blocks.filter((b, i) => completeBlock(type, i, b.reps, b.secs)).length, watts: workoutPower(w), fade }
 }).sort((a, b) => a.date.localeCompare(b.date))
-export const finished = (s: GoalSession) => s.done >= s.planned
+/** Done as intended: every block, or a workout that may stop early. */
+export const finished = (s: GoalSession) => s.done >= s.planned || !!s.mayStop
 /** The first workout of each type in a three-week turn is ridden by feel, and its average is the next target. A result further from the last
     target than `far` is limited to it: pacing varies by about 1.5 percent and ability by about 2 percent from day to day, which together
     is 2.5 percent, so 6 percent leaves room for two such differences and a small change in fitness. Without a recent target the starting share of

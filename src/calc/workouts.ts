@@ -1,6 +1,6 @@
 // Finds the main set of an interval workout from power alone. The R version is find_set() in
 // lib_debrief.R, with work_bouts(), short_sets(), and find_session() from lib_sessions.R.
-import { blockSeconds, LIBRARY, type WorkoutId } from './library.ts'
+import { blockSeconds, LIBRARY, workoutTitle, type WorkoutId } from './library.ts'
 import { finite, groupBy, mean, median, rollingMean, roundEven, runs, sd } from './stats.ts'
 
 interface Bout { start: number; secs: number; w: number; hr: number; gap: number }
@@ -119,7 +119,10 @@ function pacing(w: Float64Array, b: Bout[], secs: 180 | 300) {
 function shortIntervals(b: Bout[]): Workout | null {
   const one = b.filter(v => v.secs >= 54 && v.secs <= 64)
   if (fits(one, 'minute', 6, 12) && spread(one.map(v => v.w)) <= 0.1) return identified('minute', one)
-  if (fits(b, 'down', 5, 6)) return identified('down', b)
+  // Riders may stop this one early. Four efforts, each shorter than the last, already set it apart. The last may be cut short.
+  const last = b.length - 1
+  if (b.length >= 4 && b.length <= LIBRARY.down.blocks && b[last]!.secs <= blockSeconds('down', last) + 5 &&
+    fits([...b.slice(0, last), { ...b[last]!, secs: blockSeconds('down', last) }], 'down', 5, 6, b.length)) return identified('down', b, workoutTitle('down', b.length))
   return null
 }
 

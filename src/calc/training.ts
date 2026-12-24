@@ -107,9 +107,9 @@ function latest(history: History, id: Interval, date: number) {
   return history[id].findLast(x => dayOf(x.date) < date && dayOf(x.date) >= date - GOAL.gap)
 }
 function difficult(s: GoalSession | undefined, id: Interval, date: number) {
-  // A hard sprint is expected. Do not treat its effort rating alone as a failure.
+  // A hard sprint is expected, and so is riding decreasing intervals until the power drops. Do not treat the effort rating alone as a failure.
   if (!s || s.why === 'other' || date - dayOf(s.date) > GOAL.every) return false
-  return s.why === 'tooHard' || !finished(s) || !LIBRARY[id].sprint && (s.effort ?? 0) >= (s.feel ? 10 : GOAL.tooHard)
+  return s.why === 'tooHard' || !finished(s) || !LIBRARY[id].sprint && id !== 'down' && (s.effort ?? 0) >= (s.feel ? 10 : GOAL.tooHard)
 }
 // Only substitute a shorter effort of a similar kind after an unsuccessful
 // ride. An unfamiliar format with more work is a poor recovery choice.

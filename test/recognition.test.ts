@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { finished, goalHistory } from '../src/calc/adapt.ts'
 import { summarize } from '../src/calc/evaluate.ts'
+import { daysRidden } from '../src/calc/plan.ts'
 import { buildSteps, LIBRARY, type Physiology, type WorkoutId } from '../src/calc/library.ts'
 import { findWorkout, workoutId, workoutPower } from '../src/calc/workouts.ts'
 
@@ -108,4 +109,28 @@ test('few efforts, steady riding and dissimilar recovery times do not establish 
     [60, 260, 42, 240, 81, 182].flatMap(rest => [...flat(15, 470), ...flat(rest, 115)])]) {
     assert.equal(findWorkout(values, [], ftp), null)
   }
+})
+
+test('decreasing intervals may stop early and still count as a hard day, an attempt and a workout done as intended', () => {
+  const date = '2026-12-01', steps = buildSteps('down', LIBRARY.down.start * ftp, LIBRARY.down.minimum / 3600, ftp)
+  const stopped = (efforts: number, cut = 0) => {
+    const at = steps.map((s, i) => s.hard ? i : -1).filter(i => i >= 0)[efforts - 1]!
+    return [...steps.slice(0, at + 1).flatMap((s, i) => flat(s.secs - (i === at ? cut : 0), s.watts)), ...flat(600, 120)]
+  }
+  for (const [efforts, cut, blocks] of [[4, 0, 4], [5, 0, 5], [6, 0, 6], [7, 0, 7], [8, 4, 8], [6, 8, 6], [6, 18, 5], [4, 15, 4]] as const) {
+    const watts = stopped(efforts, cut), name = `${efforts} efforts, the last ${cut} s short`
+    const ride = summarize({ id: name, date, name, ftp, minutes: watts.length / 60, indoor: true, stream: { watts, hr: [] } })
+    const w = ride.facts!.workout!
+    assert.ok(w, name)
+    assert.equal(workoutId(w), 'down', name)
+    assert.equal(w.blocks.length, blocks, name)
+    assert.equal(w.label, blocks < 8 ? `Decreasing intervals, ${blocks} efforts` : 'Decreasing intervals', name)
+    assert.ok(daysRidden([ride])[0]!.hard, name)
+    const s = goalHistory([ride], 'down', date)[0]!
+    assert.ok(finished(s), name)
+    if (blocks < 8) assert.ok(s.done < s.planned, name)
+  }
+  assert.equal(identify(stopped(3)), null)
+  // Another workout that stops early is still unfinished.
+  assert.equal(finished({ date, planned: 4, done: 3, watts: 250, fade: 0 }), false)
 })

@@ -6,7 +6,7 @@ import { beforeEach, test } from 'node:test'
 import { summarize, type Ride } from '../src/calc/evaluate.ts'
 import { demoRides, RIDERS, TODAY } from '../src/demo.ts'
 import { readFiles, type FileRide } from '../src/files/read.ts'
-import { eraseRides, openStore, type NewRide, type Result, type StoredRide } from '../src/store/rides.ts'
+import { CALCULATIONS, eraseRides, openStore, type NewRide, type Result, type StoredRide } from '../src/store/rides.ts'
 import { hashIn, identity, suggestionFrom, toKeep, toWorkOutAgain, withThreshold, type FromFile } from '../src/ui/file-rides.ts'
 import { garminLine, missing, own, ownSource, sourceLine } from '../src/ui/own.ts'
 import { runJob, type Job, type Reading } from '../src/ui/read-rides.ts'
@@ -54,7 +54,7 @@ test('a ride worked out again is the same as one read with that threshold', asyn
   assert.ok(workouts >= 5)
 })
 
-const stored = (r: NewRide): StoredRide => ({ ...r, version: 1 }), online = (date: string, ftp: number, ftpAfter?: number): StoredRide => stored({ from: { kind: 'intervals', id: date }, ride: { ...summarize({ ...rides[0]!, id: date, date, ftp }), ftpAfter } })
+const stored = (r: NewRide): StoredRide => ({ ...r, version: CALCULATIONS }), online = (date: string, ftp: number, ftpAfter?: number): StoredRide => stored({ from: { kind: 'intervals', id: date }, ride: { ...summarize({ ...rides[0]!, id: date, date, ftp }), ftpAfter } })
 test('every file ride gets the threshold of its time', async () => {
   const [a, b, c] = await Promise.all([rides[0]!, rides[9]!, rides[15]!].map(async (r, i) => stored(toKeep(await read(r), String(i), 200)))) as [StoredRide, StoredRide, StoredRide], all = [a, b, c], want = (m: Map<string, number>) => all.map(r => m.get((r.from as FromFile).fingerprint))
   assert.deepEqual(want(toWorkOutAgain(all, null, 200)), [undefined, undefined, undefined]); assert.deepEqual(want(toWorkOutAgain(all, null, 210)), [210, 210, 210]); assert.equal(toWorkOutAgain(all, null, NaN).size, 0)
