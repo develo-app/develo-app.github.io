@@ -1,0 +1,129 @@
+/* Today on Now. Keep the power scale and step controls visible on the jersey background. */
+.hero.today-board { background: var(--blue); padding: 0 }
+.now-next { display: grid; align-items: center; gap: 46px; grid-template-columns: 44fr 56fr; padding: 30px 0 24px }
+.today-kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: .96rem; font-weight: 640; margin: 0 0 14px; color: #e4e9ff }
+.today-kicker > :first-child { color: #ffda61 }
+.today-kicker > :last-child { border-left: 1px solid #ffffff5c; padding-left: 16px }
+.today-board h1 { font-size: clamp(2.1rem,4.1vw,3.75rem); margin: 0 0 10px; line-height: 1.04; overflow-wrap: anywhere }
+.today-board h1:focus { outline: none }
+.today-snapshot { padding: 14px 0 0; color: #ffdf7b }
+.today-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; font-weight: 680; font-size: 1.15rem; font-variant-numeric: tabular-nums }
+.today-stats > span + span::before { content: '·'; margin-right: 10px; opacity: .65 }
+.today-why, .now-next.recorded p { font-size: 1.07rem; max-width: 49ch; margin: 16px 0 24px; line-height: 1.52 }
+.today-text { background: transparent; border: 0; padding: 0; font: inherit; font-weight: 620; cursor: pointer; color: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #ffffffa6 }
+.today-text:hover { text-decoration-color: #fff }
+.today-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
+.today-actions > * { display: inline-flex; justify-content: center; align-items: center; min-height: 46px; gap: 8px; font-size: .98rem }
+.today-actions .today-text { margin-left: 6px }
+.today-outline { border: 1px solid #ffffff8c; border-radius: 10px; padding: 10px 16px; color: #fff; background: transparent; cursor: pointer; font-weight: 650 }
+.today-outline:hover { background: #ffffff15 }
+.today-status:not(:empty) { padding: 8px 0; font-weight: 650; color: #ffdf7b }
+.now-next .plan-chart.workout-profile { margin: 0; --ink: #fff; --page: #12142b; --wash: #141a434d; --soft: #dbe3ff; --line: #ffffff35; --workout: #91ebd8; --easy: #a3caff }
+.now-next .profile-step { background: #141a434d; padding: 9px 14px }
+.now-next .profile-step b { font-size: 1.06rem }
+.now-next .profile-step span, .now-next .profile-controls { font-size: .85rem }
+.now-next .profile-controls button { color: #fff }
+.now-next .profile-controls button[aria-disabled=true] { opacity: .55 }
+.now-next .plan-area { opacity: .26 }
+.now-next .plan-hard { opacity: .64 }
+.now-next .profile-plot .plan-mark { fill-opacity: .88 }
+.now-next .plan-threshold { stroke: #f3f5ff; opacity: .8 }
+.today-later { display: grid; gap: 6px; width: 100%; background: #161a413d; padding: 22px; border: 0; border-radius: 14px; text-align: left; --workout: #91ebd8; --easy: #a3caff; --race: #ffb8c5; --line: #ffffff52 }
+button.today-later { cursor: pointer }
+.today-later b { font-size: 1.45rem }
+.today-later .plan-shape { height: 86px }
+.today-log { display: grid; gap: 12px }
+.today-log a { background: #151a4145; display: grid; gap: 8px; padding: 16px; border-radius: 12px; text-decoration: none }
+.today-log .thumb { width: 100%; height: 100px }
+.today-log .thumb polyline { stroke: #91ebd8; stroke-width: 2 }
+.today-log .thumb .hill { fill: #ffffff36 }
+.today-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) auto; align-items: stretch; gap: 6px; padding: 14px 0 18px; border-top: 1px solid #ffffff38 }
+.today-tab { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 6px; padding: 8px 10px; min-height: 68px; text-align: left; border: 1px solid transparent; border-radius: 10px; color: #fff; cursor: pointer; background: #1116312b; font-size: .9rem; --workout: #91ebd8; --easy: #a3caff; --race: #ffb8c5; --line: transparent }
+.today-tab:hover, .today-log a:hover, button.today-later:hover { background: #ffffff12 }
+.today-tab[aria-pressed=true] { border-color: #ffda61; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffda61 }
+.today-tab[aria-pressed=true] b { color: #ffda61 }
+.today-tab > :first-child span { margin-left: 5px; opacity: .8 }
+.today-tab .plan-shape, .today-tab .today-off { width: 44px; height: 22px; align-self: center; text-align: center }
+.today-tab .plan-line { stroke-width: 1.5 }
+.today-kind { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; grid-column: 1 / -1; font-weight: 600 }
+.today-off { opacity: .75 }
+.today-minutes { display: none }
+.today-all { display: flex; justify-content: center; align-items: center; font-weight: 650; padding-left: 12px; text-decoration: none; white-space: nowrap }
+.today-all:hover { text-decoration: underline }
+.today-dialog { padding: 22px 26px 26px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 18px; width: min(560px, 100% - 24px); max-width: none; max-height: calc(100dvh - 32px); overscroll-behavior: contain; box-shadow: 0 26px 100px #0c143947 }
+.today-dialog::backdrop { background: #0a0d29a6 }
+.today-modal-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px }
+.today-modal-head h2 { font-size: 1.45rem; margin: 0 }
+.today-modal-head button { flex: none; cursor: pointer; font-size: 1.7rem; line-height: 1; width: 44px; height: 44px; background: var(--wash); border-radius: 50%; border: 0 }
+.today-dialog .plan-row { gap: 12px }
+.today-dialog .plan-zwift { margin: 0 }
+.today-dialog .plan-zwift h3 { display: none }
+.today-dialog .training-day .training-field { width: 100% }
+.today-dialog > .training-field input { max-width: 10rem }
+.today-dialog .today-stats { font-size: 1rem; margin-bottom: 12px }
+.today-dialog .today-other { margin: 12px 0 0 }
+.today-other ul { padding-left: 22px }
+.today-preview { padding: 14px 16px; margin: 12px 0 18px; background: var(--wash); border-radius: 10px }
+.today-preview h3 { margin: 0; font-size: 1.12rem }
+.today-preview :last-child { margin-bottom: 0 }
+.now-feedback:not(:empty) { margin-bottom: 22px }
+.now-feedback .plan-notice { margin: 0 }
+.now-review .now-value { margin: 6px 0; font-size: clamp(1.32rem,2vw,1.8rem); font-weight: 760; line-height: 1.2 }
+.now-review .now-value + p { color: var(--soft) }
+.now-review .now-trend .key { color: var(--soft) }
+.now-review .now-week.rest { fill: var(--other); background: var(--other) }
+.now-review .now-week.earlier { fill: var(--card); stroke: var(--easy); box-shadow: inset 0 0 0 2px var(--easy) }
+.now-review .now-week.recent { fill: var(--gold-line); background: var(--gold-line) }
+.now-review .now-average.earlier { stroke: var(--easy) }
+.now-review .now-average.recent { stroke: var(--gold-line) }
+@media (max-width: 1160px) {
+  .today-tab { grid-template-columns: 1fr; padding: 8px }
+  .today-tab :is(.plan-shape,.today-off) { display: none }
+  .today-all { padding-left: 4px }
+  .now-next { gap: 28px }
+  .today-actions { gap: 6px 8px }
+  .today-actions > * { padding-left: 12px; padding-right: 12px; font-size: .92rem }
+  .today-actions .today-text { padding: 0; margin: 0 }
+}
+@media (max-width: 899px) {
+  .now-next { grid-template-columns: minmax(0,1fr); gap: 22px; padding: 24px 0 18px }
+  .today-why { margin: 10px 0 14px; max-width: none }
+  .today-week { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px }
+  .today-all { grid-column: 1 / -1; justify-self: end; min-height: 38px; margin-bottom: -12px }
+  .today-kind { display: none }
+  .today-minutes { display: block; font-size: .82rem }
+  .today-tab { padding: 5px; text-align: center }
+}
+@media (max-width: 600px) {
+  .now-next { gap: 16px; padding: 20px 0 12px }
+  .today-kicker { font-size: .86rem; gap: 0 10px; margin-bottom: 10px }
+  .today-kicker > :last-child { border: none; padding-left: 0 }
+  .today-board h1 { font-size: clamp(1.8rem,7.7vw,2.35rem); margin-bottom: 8px }
+  .today-stats { font-size: 1rem; gap: 0 7px }
+  .today-stats > span + span::before { margin-right: 7px }
+  .today-why { font-size: 1rem; line-height: 1.4; margin: 8px 0 12px }
+  .today-actions > * { min-height: 44px; font-size: .9rem; padding: 8px 11px }
+  .today-actions svg { display: none }
+  .today-tab > :first-child span { display: none }
+  .today-tab { font-size: .78rem; align-content: center; min-height: 58px; padding: 4px 1px }
+  .today-week .today-tab { gap: 0 }
+  .now-next .profile-threshold { flex-basis: auto }
+  .now-next .profile-threshold::before { width: 18px }
+  .now-next .profile-controls { gap: 5px }
+  .now-next .profile-controls:has(.profile-zoom) .profile-threshold { flex-basis: 100% }
+  .today-minutes { font-size: .72rem; line-height: 1.1 }
+  .today-week { gap: 3px; margin: 0 -8px; padding: 10px 0 16px }
+  .today-dialog { padding: 14px 16px 20px }
+  .today-dialog .training-day { gap: 8px }
+  .today-dialog .training-day button { margin: 0 }
+  .now-next .profile-step { padding: 8px 10px }
+  .now-next .profile-step b { font-size: 1rem }
+}
+@media (max-width: 370px) {
+  .today-kicker { font-size: .82rem }
+  .today-tab { font-size: .7rem; letter-spacing: -.03em }
+  .today-actions > * { font-size: .84rem; padding: 6px 7px }
+  .today-actions { gap: 4px }
+  .today-stats { font-size: .94rem }
+  .today-text { font-size: .88rem }
+}

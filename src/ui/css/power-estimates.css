@@ -1,0 +1,34 @@
+.fp .pe { margin-bottom: 30px }
+.pe .fp-heading { margin-bottom: 14px; align-items: baseline }
+.pe .fp-heading span { color: var(--soft); font-size: .92rem }
+.pe-grid { display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 14px; background: var(--wash); padding: 12px 0 }
+.pe-grid button { display: flex; flex-direction: column; gap: 3px; font-size: 1rem; line-height: 1.35; background: none; border: 0; text-align: left; cursor: pointer; padding: 5px 24px; color: var(--ink) }
+.pe-grid button + button { border-left: 1px solid var(--line) }
+.pe-grid button span { font-weight: 690; display: flex; align-items: center; justify-content: space-between; gap: 5px; width: 100% }
+.pe-grid button span::after { content: ''; width: 6px; height: 6px; flex: none; border: solid var(--soft); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg) }
+.pe-grid button[aria-expanded=true] span::after { transform: translateY(2px) rotate(225deg); border-color: var(--easy) }
+.pe-grid button:is(:hover, [aria-expanded=true]) span { color: var(--easy) }
+.pe-grid button b { font-size: clamp(1.5rem, 3vw, 2.05rem); font-weight: 785; font-stretch: 108%; letter-spacing: -.025em; overflow-wrap: anywhere }
+.pe-grid button small { font-size: .9rem; color: var(--soft) }
+.pe-explain { padding: 18px 24px; margin-top: 10px; border: 1px solid var(--line); border-radius: 14px }
+.pe-explain h3 { margin: 0 0 8px }
+.pe-explain p { max-width: 96ch; margin: 8px 0 }
+.pe-explain p:last-child { margin: 0 }
+.pe-efforts, .pe-mass { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 28px; margin: 14px 0; font-weight: 640 }
+.pe-mass input { font-size: 1rem; margin-left: 4px; padding: 7px; width: 100px; border: 1px solid var(--soft); background: var(--card); color: var(--ink); border-radius: 7px }
+.pe-mass button { color: var(--easy); background: transparent; cursor: pointer; border: 0; padding: 6px 0 }
+@media (max-width: 1000px) {
+  .pe-grid button { padding: 6px 14px }
+}
+@media (max-width: 770px) {
+  .pe-grid { grid-template-columns: repeat(2,1fr); padding: 0 }
+  .pe-grid button { padding: 12px 14px; font-size: .92rem }
+  .pe-grid button:nth-child(3) { border-left: 0 }
+  .pe-grid button:nth-child(n+3) { border-top: 1px solid var(--line) }
+  .pe-grid button small { font-size: .82rem }
+  .pe-explain { padding: 14px }
+}
+@media (max-width: 410px) {
+  .pe-grid button { padding: 11px 9px; font-size: .86rem }
+  .pe-grid button small { font-size: .77rem }
+}

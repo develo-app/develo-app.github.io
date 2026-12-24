@@ -1,0 +1,85 @@
+.hr-intro { margin: 0; max-width: none }
+.hr-page { font-variant-numeric: tabular-nums }
+.hr-controls, .hr-heading, .hr-picker, .hr-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.hr-controls { padding-bottom: 18px; border-bottom: 1px solid var(--line); gap: 12px 22px }
+.hr-controls label { font-weight: 630; font-size: .95rem }
+.hr-controls select, .hr-controls input[type=date], .hr-controls button, .hr-heading button {
+  background: var(--card); color: var(--ink); padding: 7px 12px; min-height: 42px; border: 1px solid var(--other);
+  border-radius: 9px; font-size: .94rem; font-weight: 620; max-width: 100%; cursor: pointer }
+.hr-controls select { width: 225px }
+.hr-controls > select { margin-left: auto; width: 252px }
+.hr-controls input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--easy) }
+.hr-page button:disabled { opacity: .48; cursor: default }
+.hr-page button:enabled:hover { border-color: var(--easy) }
+.hr-heading { margin: 22px 0 4px }
+.hr-heading h2 { flex: 1 1 auto; margin: 0; font-size: 1.65rem }
+.hr-heading button { border-color: var(--line) }
+.hr-week { --labels: 162px; display: grid; grid-template-columns: var(--labels) repeat(7,minmax(0,1fr)); gap: 8px; margin-bottom: 12px }
+.hr-week button, .hr-rows { display: grid; grid-auto-rows: 34px; align-content: start; text-align: left; padding: 5px 11px; color: var(--ink); font-size: .92rem; border: 1px solid transparent }
+.hr-week button { border-color: var(--line); border-radius: 12px; background: var(--card); cursor: pointer }
+.hr-week button[aria-pressed=true] { background: var(--wash); border-color: var(--easy); box-shadow: inset 0 0 0 1px var(--easy) }
+.hr-week b, .hr-week span, .hr-week small { display: flex; align-items: center; gap: 6px }
+.hr-week b { font-size: 1.02rem }
+.hr-rows { padding-left: 0; background: var(--page); position: sticky; left: 0; z-index: 1 }
+.hr-rows span { justify-content: space-between; font-weight: 560; color: var(--soft) }
+.hr-rows strong { color: var(--ink); font-size: 1.06rem }
+.hr-week button span, .hr-week small { color: var(--soft); font-size: .9rem }
+.hr-week button .hard { color: var(--ink); font-weight: 680 }
+.hr-week .hard i { width: 8px; height: 8px; border-radius: 50%; background: var(--workout); flex: none }
+.hr-week small, .hr-rows span:nth-child(4) { border-top: 1px solid var(--line) }
+.hr-changes { margin-bottom: 24px }
+.hr-changes p { max-width: none; font-size: .94rem; margin: 4px 0 }
+.hr-changes button { padding: 0; background: none; border: 0; color: inherit; font-weight: 680; text-decoration: underline 2px var(--easy); text-underline-offset: 3px; cursor: pointer }
+.hr-panels { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 24px }
+.hr-card { padding: 20px; border-radius: 15px; border: 1px solid var(--line); background: var(--card); overflow-wrap: anywhere }
+.hr-label { color: var(--soft); font-weight: 720; font-size: .87rem }
+.hr-card h3 { margin: 6px 0 9px; font-size: 1.55rem; line-height: 1.2; font-weight: 760 }
+.hr-card h4 { margin: 16px 0 9px }
+.hr-card p { margin-bottom: 9px }
+.hr-card p:last-child { margin: 0 }
+.hr-meta { font-weight: 650; margin-bottom: 10px }
+.hr-trace { margin: 16px 0 8px }
+.hr-trace svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair }
+.hr-open { font-weight: 650; display: inline-block; margin-bottom: 8px; font-size: .94rem }
+.hr-extra { display: block; padding: 7px 0; border-top: 1px solid var(--line); font-size: .91rem }
+.hr-values { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 18px; margin: 12px 0 }
+.hr-values span, .hr-blocks span { display: block; color: var(--soft); font-size: .88rem }
+.hr-values b { font-size: 1.18rem }
+.hr-blocks { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 14px 0 6px }
+.hr-blocks b { display: block; color: var(--ink); font-size: .97rem }
+.hr-estimate { margin: 12px 0 6px; border-left: 3px solid var(--workout); padding: 0 0 0 12px }
+.hr-estimate p { margin: 4px 0 }
+.hr-context, .hr-fitness { border: 0; background: var(--wash) }
+.hr-context h3, .hr-fitness h3 { font-size: 1.32rem }
+.hr-method { margin: 24px 0 6px }
+.hr-method summary { font-weight: 650; cursor: pointer; padding-bottom: 10px }
+@media (max-width: 1060px) {
+  .hr-controls > select { margin-left: 0 }
+  .hr-week { gap: 6px }
+  .hr-week button { padding: 5px 7px }
+}
+@media (max-width: 939px) {
+  .hr-panels { grid-template-columns: minmax(0,1fr); gap: 16px }
+}
+@media (max-width: 1000px) {
+  .hr-week { --labels: 136px; grid-template-columns: var(--labels) repeat(7,minmax(108px,1fr)); overflow-x: auto; padding: 3px 2px 9px 0; scroll-padding-left: calc(var(--labels) + 6px); scroll-snap-type: x mandatory }
+  .hr-week button { scroll-snap-align: start }
+  .hr-week button span, .hr-week small, .hr-rows span { font-size: .84rem }
+  .hr-rows { padding-right: 6px; box-shadow: 4px 0 0 var(--page) }
+  .hr-week b { font-size: .93rem }
+}
+@media (max-width: 620px) {
+  .hr-controls { gap: 10px }
+  .hr-picker { display: grid; grid-template-columns: auto minmax(0,1fr) auto; width: 100%; gap: 6px }
+  .hr-controls select, .hr-controls input[type=date], .hr-controls button, .hr-heading button { padding: 6px; font-size: .89rem }
+  .hr-controls select { flex: 1; width: 100% }
+  .hr-picker input { width: 100% }
+  .hr-controls label:first-of-type { width: 100% }
+  .hr-controls > select { min-width: 128px }
+  .hr-heading h2 { flex-basis: 100%; font-size: 1.32rem }
+  .hr-heading { margin: 16px 0 7px }
+  .hr-heading button { min-height: 36px; padding: 5px 10px }
+  .hr-card { padding: 16px 14px }
+  .hr-card h3 { font-size: 1.26rem }
+  .hr-values b { font-size: 1rem }
+}

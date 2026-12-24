@@ -1,0 +1,5 @@
+/* The privacy page is plain HTML, so it can be read without JavaScript. */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '../style.css';
+.body section { margin-bottom: 32px }
+.body ul { margin: 0 0 12px; padding-left: 22px; max-width: 66ch }

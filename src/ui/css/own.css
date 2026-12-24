@@ -1,0 +1,37 @@
+/* Only for the page "Your rides", and the lines about own rides on the other pages. Shared rules are in ../style.css, and the
+   question before removing rides looks as on the settings page. */
+.own-hero .lead { margin: 0 } .own-hero .button { margin-top: 16px }
+.own-hero .button[hidden] { display: none }
+.own-opening { margin: 6px 0; animation: own-appear .2s .35s both } @keyframes own-appear { from { opacity: 0 } }
+.own-credit { margin: 12px 0 0; font-size: .88rem; opacity: .85; max-width: none }
+.own-arriving { margin: -8px 0 22px; font-weight: 600; max-width: none } .own-arriving:empty { display: none }
+
+.today-board .own-credit { padding-bottom: 18px }
+.own-missing { margin: 0 0 24px; padding: 12px 18px; border-left: 6px solid var(--gold); border-radius: 14px; background: var(--wash); max-width: none }
+
+.own section { margin-bottom: 40px } .own [hidden] { display: none }
+.own-notice { background: var(--wash); border-radius: 14px; border-left: 6px solid var(--easy); padding: 16px 20px; margin-bottom: 26px } .own-notice.bad { border-color: var(--race) }
+.own-notice p { margin: 0 } .own-notice p + p, .own-notice .button { margin-top: 10px } .own-notice .button { background: var(--page) }
+.own-threshold.ask { background: var(--wash); border-radius: 14px; border-top: 6px solid var(--gold); padding: 16px 20px 20px } .own-threshold p:focus, .own-said:focus { outline: none } .own-threshold:not(.ask) { margin-bottom: 26px } .own-threshold:not(.ask) p { margin: 0 }
+.own-field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px } .own-field label { font-weight: 700 }
+
+.own-ways { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px } .own-ways.alone { grid-template-columns: minmax(0, 1fr) }
+.own-rest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px } .own-rest:has(> .own-kept[hidden]) { grid-template-columns: minmax(0, 1fr) }
+.own-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; border: 2px dashed var(--other); border-radius: 14px; padding: 22px 22px }
+.own.dropping .own-drop { border: 2px solid var(--gold-line); background: var(--wash) } .own-drop p { margin: 0 } .own-drop b { display: block; font-size: 1.12rem } .own-drop span { color: var(--soft); font-size: .92rem }
+.own-buttons { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center }
+.own-progress { margin-top: 16px } .own-progress > div { display: flex; align-items: center; justify-content: space-between; gap: 16px } .own-progress p { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
+.own progress { appearance: none; display: block; width: 100%; height: 10px; margin: 6px 0 10px; border: 0; border-radius: 99px; background: var(--line); overflow: hidden } .own progress[hidden] { display: none }
+.own progress::-webkit-progress-bar { background: var(--line); border-radius: 99px } .own progress::-webkit-progress-value { background: var(--easy); border-radius: 99px } .own progress::-moz-progress-bar { background: var(--easy); border-radius: 99px }
+.own progress:indeterminate { background: linear-gradient(90deg, var(--line), var(--easy), var(--line)) 0 / 200% 100%; animation: own-going 1.6s linear infinite } .own progress:indeterminate::-webkit-progress-bar { background: none } @keyframes own-going { to { background-position: -200% 0 } }
+@media (prefers-reduced-motion: reduce) { .own progress:indeterminate { animation: none } }
+.own-result:not(:empty) { margin-top: 18px } .own-result h3 { font-size: 1.12rem; font-weight: 750 } .own ul { margin: 4px 0 14px; padding-left: 20px; max-width: 68ch } .own li { margin: 3px 0; overflow-wrap: anywhere } .own-failed { font-weight: 600 }
+.own details { margin: 8px 0 } .own details ul { max-height: 280px; overflow-y: auto; font-size: .92rem }
+.own-now { font-size: 1.08rem } .own-account .own-buttons { margin-bottom: 14px } .own-said:empty { display: none } .own-said { margin-top: 12px; font-weight: 600 } .own .button[aria-disabled=true] { opacity: .5; cursor: default }
+.own-many { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; margin: 0 } .own-many dt { font-weight: 700 } .own-many dd { margin: 0; max-width: 62ch }
+.own-kept .figures { margin: 4px 0 8px } .own-month { fill: var(--easy) } .own-month-line { fill: none; stroke: var(--line); stroke-width: 1.5 } .own-months { margin-bottom: 14px } .own-erase { margin-top: 14px }
+@media (hover: none) { .own-mouse { display: none !important } }
+@media (max-width: 900px) { .own-ways, .own-rest { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 480px) { .own-many { grid-template-columns: minmax(0, 1fr); gap: 2px } .own-many dd { margin-bottom: 12px } .own-buttons .button { flex: 1 1 auto; text-align: center } }
+
+.welcome-ways { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 0 0 16px }

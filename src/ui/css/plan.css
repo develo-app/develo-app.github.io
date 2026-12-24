@@ -1,0 +1,93 @@
+/* Only for the plan page. Shared rules are in ../style.css. */
+.plan-strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px 48px } .plan-strip .lead { margin: 0 } .plan-strip .figures { gap: 10px 34px }
+.plan-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; min-height: 44px } .plan-ask p { margin: 0; color: var(--soft) }
+.plan-days { display: grid; gap: 8px; margin-top: 16px } .plan-days.wide { gap: 12px; grid-template-columns: repeat(7, minmax(0, 1fr)) }
+.plan-day { font: inherit; color: inherit; text-align: left; border: 2px solid transparent; border-radius: 12px; background: var(--wash); padding: 12px; cursor: pointer; display: grid; gap: 10px; align-content: start; line-height: 1.35 }
+.plan-day:hover { border-color: var(--line) } .plan-day[aria-expanded=true] { border-color: var(--ink); background: var(--page) }
+.plan-when, .plan-why, .plan-nums { color: var(--soft); font-size: .85rem } .plan-when b { display: block; color: var(--ink); font-size: 1rem } .plan-what b { display: block; font-weight: 750 } .plan-nums { display: block; color: var(--ink); font-variant-numeric: tabular-nums }
+.plan-shape { width: 100%; height: 110px } .plan-floor, .plan-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke }
+.plan-area { fill: var(--easy); opacity: .22 } .plan-line { fill: none; stroke: var(--easy); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke } .hard .plan-area, .plan-hard { fill: var(--workout) } .hard .plan-line { stroke: var(--workout) } .plan-hard { opacity: .45 }
+.plan-unknown { fill: var(--race); fill-opacity: .16; stroke: var(--race); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke }
+.plan-days:not(.wide) .plan-day { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.25fr); gap: 2px 12px; align-items: center; padding: 10px 12px } .plan-days:not(.wide) .plan-shape { height: 44px } .plan-days:not(.wide) .plan-why { grid-column: 2 / -1 }
+.plan-detail { grid-column: 1 / -1; margin: 6px 0 0; padding: 18px 0 0; border-top: 4px solid var(--line) } .plan-detail.easy { border-color: var(--easy) } .plan-detail.hard { border-color: var(--workout) } .plan-detail.race { border-color: var(--race) } .plan-days:not(.wide) .plan-detail { margin-bottom: 16px }
+.plan-date { margin: 0; color: var(--soft) } .plan-title { font-size: 1.45rem; font-weight: 780; line-height: 1.2; margin: 0 0 8px; font-stretch: 112% }
+.plan-chart { position: relative; margin: 6px 0 16px } .plan-big { touch-action: pan-y; cursor: crosshair; overflow: visible } .plan-threshold { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 5 5 } .plan-over { paint-order: stroke; stroke: var(--page); stroke-width: 5px; stroke-linejoin: round } .plan-mark { fill: var(--ink); opacity: .28; pointer-events: none }
+.plan-row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end } .plan-zwift { margin-bottom: 18px } .plan-zwift .note { margin: 8px 0 0 }
+.plan-field { display: flex; flex-direction: column; gap: 4px; font-size: .9rem } .plan-field label { color: var(--soft) } .plan-field input { width: 130px; min-height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--card); color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums } .plan-field input[aria-invalid=true] { border-color: var(--race) } .plan-field select { width: 130px; min-height: 44px } .plan-wrong { color: var(--ink); font-weight: 650 } .plan-wrong:empty { display: none }
+.plan-detail .pills { margin-top: 8px } .plan-detail .pills + .plan-field { margin-top: 14px }
+.plan-tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin: 16px 0 20px } .plan-tile { background: var(--wash); border-radius: 12px; padding: 12px; display: grid; gap: 8px; justify-items: start; align-content: start } .plan-tile .plan-field, .plan-tile input { width: 100% }
+.plan-hold { height: 50px; display: grid; place-items: center } .plan-dot { display: grid; place-items: center; border-radius: 50%; background: var(--easy); color: #fff; font-weight: 800; font-size: .8rem } .plan-dot.hard { background: var(--workout) } .plan-dot.none { background: var(--other) }
+.plan-hardday { border: 2px solid var(--line); background: var(--card); border-radius: 99px; min-height: 42px; padding: 4px 13px; font-weight: 600; font-size: .9rem; cursor: pointer; white-space: nowrap } .plan-hardday[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--page) } .plan-hardday[aria-pressed=true]::before { content: '✓ ' }
+@media (max-width: 900px) { .plan-tiles { grid-template-columns: minmax(0, 1fr); gap: 6px } .plan-tile { grid-template-columns: 84px 46px 70px minmax(0, 1fr); align-items: center; padding: 6px 12px; gap: 8px } .plan-tile .plan-hold { width: 46px } .plan-word { display: none } .plan-tile label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .plan-hardday { justify-self: end } }
+.plan-sums { margin: 18px 0 0 }
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 18px } .plan-card { background: var(--wash); border-radius: 14px; padding: 8px 18px 8px } .plan-target { width: 100%; max-width: 400px } .plan-next { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5 } .plan-goal { fill: var(--ink); font-size: 19px; font-weight: 800 }
+.plan-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 12px; padding: 12px 16px; border-left: 6px solid var(--gold); border-radius: 10px; background: var(--wash) } .plan-notice p { margin: 0 }
+.plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-height: 60px; padding: 8px 16px; border-radius: 10px; background: var(--wash) } .plan-head h2 { margin: 0; font-size: 1.2rem } .plan-head h2 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; text-align: left; cursor: pointer } .plan-head h2 button::before { content: '+'; display: inline-block; width: 1.1em } .plan-head h2 button[aria-expanded=true]::before { content: '−' } .plan-head span { color: var(--soft) } .plan-change { min-height: 44px; padding: 0 4px; font-weight: 650 }
+section.plan-fold { margin-bottom: 16px } .plan-inside { padding: 16px 0 24px }
+.plan-step { margin-top: 8px; padding: 16px; border: 2px solid var(--ink); border-radius: 12px } .plan-step fieldset { border: 0; margin: 0; padding: 0 } .plan-step legend { font-weight: 750; font-size: 1.1rem; padding: 0 0 4px } .plan-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px }
+.plan-options label { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; align-content: start; align-items: center; min-height: 48px; padding: 12px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer } .plan-options label:has(:checked) { border-color: var(--ink); background: var(--wash) } .plan-options input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink) } .plan-options b { font-size: 1.25rem; line-height: 1.2 } .plan-options span { grid-column: 2; font-size: .9rem; color: var(--soft) } .plan-preview ul { margin: 0 0 12px; padding-left: 20px } .plan-preview p { margin-bottom: 8px } .plan-step .more { margin: 0 }
+.plan-moved { justify-self: start; border: 2px solid var(--gold-line); border-radius: 6px; padding: 1px 7px; font-size: .8rem; font-weight: 650 } .plan-moved::before { content: '⇄ ' } .plan-days:not(.wide) .plan-moved { grid-column: 2 / -1 } .plan-stays { margin-top: 10px } .plan-detail .plan-notice { margin-top: 14px }
+.plan-notice .more { margin: 0; background: var(--card); border: 2px solid var(--line) }
+.plan-free { opacity: .35; stroke: var(--workout); stroke-width: 2; stroke-dasharray: 5 4 } .plan-changes { margin: 0; padding-left: 20px; flex: 1 1 100% } .plan-notice .button:disabled { opacity: .45; cursor: default }
+.plan-scale, .plan-cut { border: 0; margin: 0; padding: 0; min-width: 0 } .plan-scales, .plan-notice > .plan-scale { flex: 1 1 100% } .plan-scale legend, .plan-cut legend { font-weight: 650; padding: 0 0 4px } .plan-numbers { display: flex; gap: 4px; max-width: 560px } .plan-numbers label { flex: 1 1 0; position: relative; min-height: 44px; display: grid; place-items: center; border: 2px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; font-weight: 650; font-variant-numeric: tabular-nums } .plan-numbers input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer } .plan-numbers label:has(:checked) { background: var(--ink); border-color: var(--ink); color: var(--page) } .plan-numbers label:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px }
+.plan-ends { display: flex; justify-content: space-between; max-width: 560px; color: var(--soft); font-size: .85rem; margin-top: 4px } .plan-cut { display: flex; flex-wrap: wrap; gap: 4px 20px } .plan-cut label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer } .plan-cut input { width: 20px; height: 20px; accent-color: var(--ink) }
+.plan-main { margin-top: 14px } .plan-main .more, .plan-extra .more, .plan-later .more { margin: 0 } .plan-extra { max-width: none; margin: 14px 0 0 } .plan-later { display: grid; gap: 8px; justify-items: start; padding: 14px 0; border-top: 1px solid var(--line) } .plan-field input[type=date] { width: 180px } .plan-rule { margin-bottom: 22px } .plan-rule .pills { margin: 6px 0 10px }
+.plan-what-changes { flex: 1 1 100% } .plan-what-changes summary { min-height: 40px; display: flex; align-items: center } .plan-what-changes summary::before { content: '+'; width: 1.1em } .plan-what-changes[open] summary::before { content: '−' }
+
+/* Weekly calendar */
+.calendar-bar, .calendar-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 18px }
+.calendar-bar h2, .calendar-bar .more, .calendar-options .more, .calendar-dialog .more, .calendar-event .more { margin: 0 }
+.calendar-bar .plan-row { gap: 8px }
+.calendar-bar .more { padding-inline: 14px }
+.calendar-options { align-items: end; justify-content: start; margin: 14px 0 18px }
+.calendar-options .training-day { margin: 0 }
+.plan-day { overflow-wrap: anywhere; position: relative }
+.plan-day[draggable=true] { cursor: grab }
+.plan-day.calendar-drag { opacity: .5; cursor: grabbing }
+.plan-day.calendar-over { border-color: var(--gold-line); box-shadow: 0 0 0 3px var(--gold); background: var(--card) }
+.plan-day.calendar-over > * { pointer-events: none }
+.plan-days.wide .plan-day { grid-template-rows: auto 72px auto auto; gap: 8px; padding: 13px 11px; border-radius: 14px }
+.plan-days.wide .plan-shape { height: 72px }
+.plan-days.wide .plan-when { display: flex; flex-direction: column; gap: 3px }
+.plan-days.wide .plan-when b { line-height: 1.2 }
+.plan-nums { margin-top: 3px }
+.plan-days.wide .plan-why { margin-top: 2px }
+.plan-day.race .plan-when b::before { content: ''; width: 8px; height: 8px; background: var(--race); display: inline-block; border-radius: 50%; margin-right: 6px }
+.calendar-events { margin-block: 26px 0 }
+.calendar-event { display: grid; grid-template-columns: minmax(9rem, .35fr) 1fr auto; gap: 10px 20px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+.calendar-event b, .calendar-event span { display: block }
+.calendar-event span, .calendar-event a { font-size: .92rem; color: var(--soft) }
+.calendar-event > div:first-child { border-left: 4px solid var(--race); padding-left: 12px }
+
+/* Review changes before saving */
+.calendar-dialog { width: min(630px, calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 32px); padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 18px; background: var(--page); color: var(--ink); box-shadow: 0 16px 64px #070c2826; overflow-wrap: anywhere; overscroll-behavior: contain }
+.calendar-dialog::backdrop { background: #0c112779 }
+.calendar-dialog h2 { margin-bottom: 18px }
+.calendar-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px }
+.calendar-fields > :is(p,div,.calendar-check), .calendar-field:has(#calendar-focus) { grid-column: 1 / -1 }
+.calendar-dialog p { margin: 0 }
+.calendar-dialog .calendar-field:not([hidden]) { display: grid; gap: 5px; align-content: end; font-size: .88rem; font-weight: 650; color: var(--soft) }
+.calendar-field :is(input,select) { width: 100%; max-width: none; min-height: 45px; padding: 8px 11px; color: var(--ink); border-radius: 9px; border: 1px solid var(--line); background: var(--card); font-size: 1rem; font-weight: 600; text-overflow: ellipsis }
+.calendar-field input:disabled { opacity: .5 }
+.calendar-check { display: flex; align-items: center; gap: 10px; font-weight: 650; cursor: pointer; min-height: 36px }
+.calendar-check input { margin: 0; width: 22px; height: 22px; accent-color: var(--easy) }
+.calendar-route { padding: 12px; border-radius: 10px; background: var(--wash) }
+.calendar-route p { margin-top: 8px }
+.calendar-preview { margin-top: 16px; line-height: 1.4 }
+.calendar-preview h3 { margin-block: 12px 6px }
+.calendar-change { display: grid; grid-template-columns: minmax(6rem, .35fr) 1fr; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); font-size: .92rem }
+.calendar-change span, .calendar-change strong { display: block }
+.calendar-change span { color: var(--soft); font-size: .87rem }
+.calendar-change strong { font-weight: 700 }
+.calendar-warning { background: var(--wash); border-left: 4px solid var(--gold-line); border-radius: 7px; padding: 12px }
+.calendar-dialog .plan-row { margin-top: 18px; gap: 8px }
+.calendar-dialog .button:disabled { opacity: .45; cursor: default }
+#calendar-remove { margin-left: auto }
+@media (max-width: 600px) {
+  .calendar-bar .more { font-size: .9rem; padding-inline: 12px }
+  .calendar-event { grid-template-columns: 1fr auto; gap: 6px 12px }
+  .calendar-event > div:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px }
+  .calendar-fields { grid-template-columns: minmax(0, 1fr); gap: 9px }
+  .calendar-dialog .plan-row > * { flex: 1 1 auto }
+  .calendar-change { grid-template-columns: minmax(0, 1fr); gap: 3px }
+}

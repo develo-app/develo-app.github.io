@@ -1,0 +1,46 @@
+.climb-splits { container-type: inline-size; font-variant-numeric: tabular-nums }
+.split-heading, .split-details { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 24px }
+.split-heading { justify-content: space-between; margin-bottom: 14px }
+.split-heading p, .split-guide { margin: 0; max-width: none }
+.split-bars { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 10rem }
+.split-bars::after { content: ''; position: absolute; top: 50%; width: 100%; border-top: 1px solid var(--soft); pointer-events: none }
+.split-bars button { position: relative; cursor: pointer; border: 0; padding: 0; border-radius: 8px; background: transparent; color: var(--ink); font-size: .92rem; line-height: 1.2; font-variant-numeric: tabular-nums }
+.split-bars button:hover { background: var(--wash) }
+.split-bars button[aria-current] { background: var(--wash); box-shadow: inset 0 0 0 2px var(--ink) }
+.split-bars button:focus-visible { z-index: 1 }
+.split-bars i, .split-bars b { position: absolute; left: 50%; transform: translateX(-50%); bottom: 50% }
+.split-bars i { height: var(--amount); width: 72%; background: var(--workout); border-radius: 4px 4px 0 0 }
+.split-bars button:not(.level) i { min-height: 2px }
+.split-bars b { bottom: calc(50% + var(--amount) + 3px) }
+.split-bars .loss i { bottom: auto; top: 50%; background: var(--race); border-radius: 0 0 4px 4px }
+.split-bars .loss b { bottom: auto; top: calc(50% + var(--amount) + 3px) }
+.split-axis { display: grid; grid-template-columns: 1fr 2fr 2fr 2fr 1fr; margin: 6px 0 12px; text-align: center; font-size: .82rem; color: var(--soft) }
+.split-axis span:first-child { text-align: left }
+.split-axis span:last-child { text-align: right }
+.split-bars.single { height: 7rem }
+.split-bars.single::after { top: 100% }
+.split-bars.single i, .split-bars.single b { bottom: 0 }
+.split-bars.single b { bottom: calc(var(--amount) + 3px) }
+.split-bars.single i { background: var(--easy) }
+.split-details { color: var(--soft); align-items: center; justify-content: space-between; margin: 12px 0 4px; gap: 4px 12px }
+.split-replay { color: var(--ink); background: var(--wash); min-height: 44px; border: 0; border-radius: 10px; padding: 6px 14px; font-size: .9rem; font-weight: 650; cursor: pointer }
+.split-replay:hover { text-decoration: underline }
+.split-summary { margin-bottom: 6px; font-size: .95rem; font-weight: 600 }
+.split-summary:empty { display: none }
+.split-stats { table-layout: fixed; border-collapse: collapse; width: 100%; font-size: .9rem; text-align: right; line-height: 1.3 }
+.split-stats th, .split-stats td { overflow-wrap: anywhere; padding: 5px 0 5px 6px; border-bottom: 1px solid var(--line); font-weight: 600 }
+.split-stats th:first-child { color: var(--soft); padding-left: 0; text-align: left; width: 36%; font-weight: 500 }
+.split-stats .split-half th { padding-left: 12px }
+.split-details b { color: var(--ink) }
+.split-guide { margin-top: 6px }
+@container (max-width: 32rem) {
+  .split-bars button { font-size: .78rem }
+  .split-axis { grid-template-columns: 1fr 2fr 1fr }
+  .split-axis span:nth-child(even) { display: none }
+  .split-details { font-size: .9rem }
+  .split-stats { font-size: .86rem }
+}
+@media (forced-colors: active) {
+  .split-bars i { background: ButtonText; forced-color-adjust: none }
+  .split-bars button[aria-current] { border: 2px solid Highlight }
+}

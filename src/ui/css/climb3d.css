@@ -1,0 +1,205 @@
+/* The climb model, road labels and controls shared with the map. */
+.climb3d { position: relative; margin: 0 }
+.climb3d-top { position: relative; border-radius: 16px; background: var(--wash) }
+.climb3d-mini { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--card) 88%, transparent); color: var(--ink); cursor: pointer; box-shadow: 0 1px 2px #1b205026, 0 3px 10px #1b205020 } .climb3d-mini:hover { background: var(--wash) }
+.climb3d-mini path { fill: none; stroke: currentcolor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
+.climb3d.none { margin: 0 0 12px }
+.climb3d-stage { position: relative; height: 290px; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 14px; outline-offset: -3px }
+.climb3d-stage.held { cursor: grabbing } .climb3d-stage.active { touch-action: none }
+.climb3d-stage:focus:not(:focus-visible) { outline: none }
+.climb3d-stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent), linear-gradient(transparent, #000 14px, #000 calc(100% - 22px), transparent); mask-composite: intersect }
+.climb3d.ready .climb3d-stage canvas { opacity: 1 }
+.climb3d-wait { position: absolute; inset: 0; margin: 0; max-width: none; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; color: var(--soft); font-size: .95rem } .climb3d-wait[hidden] { display: none }
+.climb3d-stage.away canvas, .climb3d-stage.away .climb3d-labels, .climb3d-labels.quiet { opacity: 0 !important } .climb3d-labels.quiet { transition: none }
+.climb3d-labels { transition: opacity .3s; position: absolute; inset: 0; pointer-events: none; overflow: hidden }
+.climb3d-label { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .22s; font-size: 13px; line-height: 1.2; white-space: nowrap; color: var(--ink); font-variant-numeric: tabular-nums; will-change: transform } .climb3d-label.on { opacity: 1 }
+.climb3d-label > span { display: flex; align-items: center; gap: 5px; background: var(--card); border-radius: 7px; padding: 5px 9px; font-weight: 650; box-shadow: 0 1px 2px #1b205026, 0 4px 14px #1b205024 } .climb3d-label b { font-weight: 800 }
+.climb3d-label > i { position: absolute; top: 100%; width: 1.5px; margin-left: -.75px; background: var(--ink); opacity: .55 }
+.climb3d-label .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none }
+.climb3d-label.mile > span { background: none; box-shadow: none; padding: 0 2px; font-size: 12.5px; color: var(--ink); text-shadow: 0 0 3px var(--page), 0 0 3px var(--page), 0 0 6px var(--page) }
+.climb3d-label.top > span, .climb3d-label.start > span { background: var(--ink); color: var(--page) } .climb3d-label.top > span { font-size: 15px; padding: 6px 11px }
+/* Markers on the middle of the road: a solid bead, and a larger ring for the compared attempt, so both show when they are at the same place. */
+.climb3d-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; z-index: 2; --size: 16px } .climb3d-mark.ring { --size: 28px } .large .climb3d-mark { --size: 18px } .large .climb3d-mark.ring { --size: 32px }
+.climb3d-mark b { position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); border-radius: 50% }
+.climb3d-mark.bead b { background: var(--gold); border: 2px solid #fff; box-shadow: 0 0 0 1.5px #12142b, 0 2px 6px 1px #0a0c1c80 } .climb3d-mark.bead.plain b { background: #12142b } .climb3d-mark.bead.easy b { background: #2f62ff }
+.climb3d-mark.ring b { border: 4px solid #2f62ff; box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff, 0 2px 7px 2px #0a0c1c66 } .climb3d-mark.ring.gold b { border-color: var(--gold) } .climb3d-mark.ring.plain b { border-color: #12142b }
+.climb3d-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50% } i.climb3d-dot.bead { margin: 0 1px; width: 10px; height: 10px; background: var(--gold); box-shadow: 0 0 0 1.5px #12142b } i.climb3d-dot.bead.easy { background: #2f62ff; box-shadow: 0 0 0 1px #fff, 0 0 0 2px #12142b } i.climb3d-dot.bead.plain { background: #12142b; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #12142b } i.climb3d-dot.ring { background: none; border: 3.5px solid #4d7dff } i.climb3d-dot.ring.gold { border-color: var(--gold) }
+.climb3d-label.aside { opacity: 0 }
+.climb3d-dots { width: 18px; height: 13px; border-radius: 2px; flex: none; background: #fff radial-gradient(circle at 3px 3px, #e0203f 1.9px, transparent 2.3px) 0 0 / 6px 6px }
+.climb3d input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; margin: 0; background: none; cursor: pointer }
+.climb3d input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--climb3d-track) } .climb3d input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; background: var(--climb3d-track) }
+.climb3d input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: var(--card); border: 5px solid var(--ink) } .climb3d input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--card); border: 5px solid var(--ink) }
+.climb3d-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 17px; border: 0; border-radius: 10px; background: var(--wash); color: var(--ink); font-weight: 700; cursor: pointer } .climb3d-button[hidden] { display: none } .climb3d-button:hover { filter: brightness(.96) } .climb3d-button svg { fill: currentcolor } .climb3d-button.main { background: var(--gold); color: #12142b }
+@media (max-width: 600px) {
+  .climb3d-label { font-size: 12px } .climb3d-label > span { padding: 4px 7px } .climb3d-label.top > span { font-size: 13px; padding: 5px 9px } .climb3d-label.mile > span { font-size: 11.5px }
+}
+.climb3d:not(.large) .climb3d-label { font-size: 12px } .climb3d:not(.large) .climb3d-label > span { padding: 4px 7px } .climb3d:not(.large) .climb3d-label.top > span { font-size: 13px }
+/* The road from above. The line of what is done is narrower than the road, so the steepness still shows on both sides of it. */
+.climb3d-flat { cursor: default } .climb3d-flat.near { cursor: pointer } .climb3d-flat.held { cursor: grabbing }
+.climb3d-flat .climbs-map polyline { stroke-width: var(--wide) } .climb3d-flat .climbs-map polyline.climbs-casing { stroke-width: calc(var(--wide) + 3px) }
+.climb3d-flat .climbs-map polyline.climb3d-done { stroke: #fff; stroke-width: calc(var(--wide) * .22 + 1.6px) } .climb3d-flat .climbs-map polyline.climb3d-done.gold { stroke: var(--gold) } .climb3d-flat .climbs-map polyline.climb3d-done.easy { stroke: #4d7dff } .climb3d-flat .climbs-map polyline.climb3d-under { stroke: #12142b; stroke-width: calc(var(--wide) * .36 + 1.6px) }
+
+.climb-replay { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: 26px; margin: -16px 0 28px; align-items: start }
+.climb-replay.expanded { grid-template-columns: minmax(0,1fr); gap: 16px }
+.climbs-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px }
+.climbs-tools .pills { margin: 0 auto 0 0; background: var(--wash); border-radius: 10px; padding: 3px; gap: 2px }
+.climbs-tools .pills button { border: 0; border-radius: 8px; padding: 4px 18px; min-height: 36px; font-size: .94rem; font-weight: 700 }
+.climbs-tools .climb3d-button, .climbs-enlarge { min-height: 40px; border: 0; background: var(--wash); font-weight: 650; border-radius: 9px; padding: 6px 14px; font-size: .94rem; cursor: pointer }
+.climbs-tools .climb3d-button[aria-pressed=true] { color: var(--page); background: var(--ink) }
+.climbs-tools button:disabled { opacity: .5 }
+.climb3d-corner, .replay-caption { position: absolute; top: 12px; left: 12px; background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--ink); border-radius: 10px; padding: 6px 10px; font-size: .86rem; box-shadow: 0 1px 3px #12142b14 }
+.climb3d-corner { width: min(198px, 58%); font-variant-numeric: tabular-nums }
+.climb3d-corner select { width: 100%; font-weight: 700; color: var(--ink); background: transparent; padding: 0; margin-bottom: 2px; min-height: 32px; cursor: pointer }
+.climb3d-corner p:not([hidden]) { display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; align-items: center; margin: 0; line-height: 1.65; font-size: .84rem }
+.climb3d-corner span { font-weight: 560; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.replay-grade { font-size: 1.5rem; font-weight: 760 }
+.replay-zoom { position: absolute; top: 12px; right: 12px; display: grid; gap: 5px }
+.replay-zoom .climb3d-mini { background: color-mix(in srgb, var(--card) 94%, transparent) }
+.replay-zoom .climb3d-mini:hover, .climbs-enlarge:hover { box-shadow: inset 0 0 0 1px var(--soft) }
+.replay-caption { top: auto; bottom: 10px; color: var(--soft); font-size: .76rem; font-weight: 580; pointer-events: none; padding: 4px 9px }
+.replay-transport { margin-top: 10px; display: grid; grid-template-columns: 103px minmax(0,1fr) 78px 74px; gap: 16px; align-items: center }
+.replay-transport .main { padding: 6px; justify-content: center }
+.replay-transport select { background: var(--wash); color: var(--ink); font-weight: 650; cursor: pointer }
+.replay-far { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.replay-heading { display: flex; align-items: center; justify-content: space-between; min-height: 42px; gap: 8px; margin-bottom: 10px }
+.replay-heading h2 { margin: 0 }
+.replay-swap { color: var(--easy); background: none; border: 0; padding: 4px; cursor: pointer; min-height: 40px; font-size: .92rem; font-weight: 650 }
+.replay-swap:hover { text-decoration: underline }
+.climb-replay .climbs-cells { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+.climb-replay .climbs-here { background: var(--wash); padding: 15px 12px; border-radius: 12px }
+.climb-replay .climbs-cells b { font-size: clamp(1rem, 1.42vw, 1.26rem); letter-spacing: -.015em }
+.climb-replay .climbs-cells span { margin-top: 3px; font-size: .86rem }
+.climb-replay .climbs-try { border: none; margin-top: 6px; padding-top: 12px }
+.climb-replay .climbs-try .climbs-cells { padding: 4px 12px 0 }
+.climb-replay .climbs-who select { border-width: 1px; font-size: .94rem; cursor: pointer; max-width: 100% }
+.replay-gap { margin-top: 18px; background: var(--blue); color: #fff; font-size: 1.12rem; font-variant-numeric: tabular-nums; border-radius: 10px; padding: 12px 14px }
+.replay-storage:empty { display: none }
+.replay-storage { margin-top: 8px }
+.climbs-readout > .replay-swap { padding-left: 0 }
+.replay-help { margin: 10px 0 0; line-height: 1.45 }
+.replay-analysis { display: grid; grid-template-columns: minmax(0,56fr) minmax(0,44fr); gap: 36px; border-top: 1px solid var(--line); padding-top: 24px; align-items: start; margin: 0 0 26px }
+.replay-analysis.solo { display: block }
+.replay-analysis h2 { margin: 0 0 16px }
+.replay-analysis .split-heading { gap: 5px 22px }
+@media (min-width: 861px) {
+  .expanded .climbs-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 24px; align-items: center }
+  .expanded .replay-heading { grid-column: 1/-1; margin: 0 }
+  .expanded .climbs-try, .expanded .replay-gap, .expanded .replay-help { padding-top: 0; margin: 0 }
+  .expanded .replay-gap { padding: 9px 14px }
+  .expanded .replay-help { grid-column: 2 / -1 }
+}
+@media (max-width: 860px) {
+  .climb-replay, .replay-analysis { grid-template-columns: minmax(0, 1fr); gap: 18px }
+  .replay-analysis { gap: 30px }
+  .climb-replay .climbs-cells b { font-size: 1.15rem }
+  .replay-heading { margin: 0 0 6px }
+  .climb-replay .climbs-try { padding-top: 6px }
+}
+@media (max-width: 620px) {
+  .climbs-tools { gap: 5px }
+  .climbs-tools .climb3d-button, .climbs-tools .pills button, .climbs-enlarge { padding: 5px 8px; font-size: .84rem }
+  .climbs-tools .climb3d-button svg { display: none }
+  .climb3d-corner { padding: 3px 6px 5px; width: min(172px,61%); left: 6px; top: 6px }
+  .climb3d-corner p:not([hidden]) { gap: 4px; font-size: .75rem; line-height: 1.6 }
+  .climb3d-corner select { font-size: .84rem; min-height: 30px; margin: 0 }
+  .replay-zoom { top: 6px; right: 6px; gap: 3px }
+  .replay-zoom .climb3d-mini { width: 34px; height: 34px }
+  .replay-caption { bottom: 6px; left: 6px; font-size: .71rem }
+  .replay-transport { gap: 8px; grid-template-columns: 76px 1fr 62px }
+  .replay-transport .main, .replay-transport select { font-size: .9rem; gap: 3px; padding-inline: 5px }
+  .replay-far { display: none }
+}
+@media (max-width: 374px) {
+  .climbs-tools .climb3d-button, .climbs-tools .pills button, .climbs-enlarge { padding: 5px; font-size: .78rem }
+  .climb-replay .climbs-cells b { font-size: 1rem }
+}
+
+.replay-values { display: flex; flex-wrap: wrap; gap: 3px 22px; font-size: .9rem; margin: 0 0 8px; font-variant-numeric: tabular-nums }
+.replay-values > b { flex-basis: 100% }
+.replay-values > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--soft) }
+.replay-values b { color: var(--ink) }
+@media (max-width: 440px) {
+  .replay-values { font-size: .82rem }
+  .replay-values > div { width: 100% }
+  .replay-values > div span { margin-left: auto }
+}
+
+/* The power plot follows elapsed time. The coloured distance slider stays above it. */
+.replay-power { margin-top: 14px; container-type: inline-size; font-variant-numeric: tabular-nums; line-height: 1.25; --inset: 40px }
+.power-legend, .power-legend > span, .power-preview span { display: flex; gap: 7px; align-items: center; white-space: nowrap }
+.power-legend { gap: 10px 24px; flex-wrap: wrap; font-size: .9rem; margin-bottom: 8px; font-weight: 560 }
+.power-legend .power-clock { margin-right: auto; font-weight: 740; font-size: 1.04rem }
+.power-clock span { color: var(--soft); font-weight: 500; font-size: .86rem }
+.power-clock b { font-weight: 650 }
+.power-legend strong { font-size: 1rem; min-width: 5.5ch }
+.power-track, .power-times { position: relative; margin: 0 8px 0 var(--inset); font-size: .77rem; color: var(--soft) }
+.power-track { height: 89px; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; outline-offset: 5px }
+.power-track > * { pointer-events: none }
+.power-track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.power-track .climbs-line { stroke-width: 2.2; stroke-linecap: round }
+.power-track .climbs-line.easy { stroke-width: 2; stroke-dasharray: 5 4 }
+.power-ahead { opacity: .42 }
+.power-rule { position: absolute; width: 100%; height: 1px; background: var(--line) }
+.power-rule span { position: absolute; right: calc(100% + 10px); transform: translateY(-50%) }
+.power-times { display: flex; justify-content: space-between; margin-top: 5px }
+.power-tick { position: absolute; transform: translateX(-50%) }
+.power-cursor, .power-preview { position: absolute; inset-block: 0; width: 2px; transform: translateX(-50%); background: var(--ink) }
+.power-dot { position: absolute; left: 50%; transform: translate(-50%,-50%); width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--page); background: var(--ink); box-shadow: 0 0 0 1px var(--ink) }
+.power-dot.gold { color: var(--gold-line) }
+.power-dot.easy { color: var(--easy) }
+.power-dot.ring { width: 16px; height: 16px; border: 3px solid currentColor; background: var(--page); box-shadow: 0 0 0 1px var(--page) }
+.power-dot:first-child { z-index: 1 }
+.power-preview { background: var(--soft); width: 1px; z-index: 2 }
+.power-preview div { position: absolute; width: max-content; white-space: nowrap; left: 10px; top: 50%; transform: translateY(-50%); display: grid; gap: 3px; background: var(--card); color: var(--ink); box-shadow: 0 2px 10px #12142b33; border: 1px solid var(--line); padding: 7px 10px; border-radius: 9px; font-size: .82rem }
+.power-preview.left div { left: auto; right: 10px }
+@container (max-width: 525px) {
+  .power-track { height: 78px }
+  .power-legend { gap: 6px 12px; font-size: .82rem }
+  .power-legend .power-clock, .power-legend strong { font-size: .9rem }
+  .power-legend > span { gap: 5px }
+  .replay-power .climbs-swatch { width: 16px; height: 3px }
+  .power-tick:nth-child(odd) { display: none }
+}
+@container (max-width: 395px) {
+  .power-legend { column-gap: 8px; justify-content: space-between }
+  .power-legend .power-clock { flex-basis: 100%; justify-content: space-between }
+  .power-track, .power-times { margin-left: 33px; font-size: .72rem }
+  .power-times .power-tick { display: none }
+  .power-times .power-tick:nth-child(4) { display: inline }
+}
+
+/* The selected effort stays on the same elapsed axis as both riders. */
+.moment-band { position: absolute; inset-block: 0; border-inline: 1px solid var(--easy); background: color-mix(in srgb, var(--easy) 12%, transparent) }
+.moments { margin-top: 13px; border-top: 1px solid var(--line); font-size: .88rem }
+.moment-heading, .moment-actions, .moment-ride { display: flex; align-items: center; gap: 8px }
+.moment-heading { padding: 8px 0 5px; flex-wrap: wrap; min-height: 44px; gap: 4px 14px }
+.moment-heading b { font-size: 1rem; font-weight: 730 }
+.moment-heading span { color: var(--soft) }
+.moment-heading .moment-status { font-weight: 600; color: var(--ink) }
+.moment-status:empty, .moment-actions[hidden] { display: none }
+.moment-actions { margin-left: auto; gap: 3px }
+.moments button { min-height: 34px; border: 0; border-radius: 7px; background: var(--wash); color: var(--ink); font-weight: 670; font-size: inherit; padding: 4px; cursor: pointer }
+.moment-actions button { padding-inline: 10px; color: var(--easy); background: transparent }
+.moment-actions button:first-child { background: var(--easy); color: white }
+.moment-grid { display: grid; align-items: center; gap: 5px 7px; grid-template-columns: minmax(85px,1fr) repeat(var(--durations), minmax(0,1.4fr)); text-align: center }
+.moment-grid > span:not(.moment-ride), .moment-grid strong { font-size: .82rem; font-weight: 620; color: var(--soft) }
+.moment-grid strong { text-align: left }
+.moment-ride { font-weight: 600; overflow-wrap: anywhere; text-align: left }
+.moment-ride i { width: 18px; flex: none }
+.moment-grid button { position: relative; white-space: nowrap }
+.moment-grid button.in-effort::after { content: ''; position: absolute; inset: auto 20% 0; height: 3px; border-radius: 4px; background: var(--workout) }
+.moment-grid button:is(:hover,[aria-pressed=true]) { box-shadow: inset 0 0 0 1.5px var(--easy); color: var(--easy) }
+.moment-grid button[aria-pressed=true] { background: color-mix(in srgb,var(--easy) 11%,var(--card)) }
+.moment-empty { display: block; color: var(--soft); margin-top: 8px; font-size: .84rem }
+@container (max-width: 560px) {
+  .moment-heading { align-items: baseline }
+  .moment-heading span { font-size: .82rem }
+  .moment-actions { margin-left: 0 }
+  .moment-grid { font-size: .81rem; gap: 4px; grid-template-columns: 20% repeat(var(--durations),minmax(0,1fr)) }
+  .moment-grid strong, .moment-grid > span:not(.moment-ride) { font-size: .75rem }
+  .moment-grid button { padding: 3px 0; min-height: 38px }
+  .moment-ride { display: grid; gap: 3px; font-size: .76rem }
+}
+@container (max-width: 330px) {
+  .moment-grid { font-size: .72rem; gap: 3px }
+}

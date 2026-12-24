@@ -1,0 +1,32 @@
+/* The selected step stays readable after lifting a finger or moving to the arrow buttons. */
+.plan-chart.workout-profile { margin: 16px 0; font-variant-numeric: tabular-nums }
+.profile-step { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 14px;
+  padding: 10px 14px; border-radius: 10px; background: var(--wash); line-height: 1.32 }
+.profile-step b { font-size: 1.1rem; font-weight: 720 }
+.profile-step span { color: var(--soft); font-size: .9rem }
+.profile-step :nth-child(even) { text-align: right }
+.profile-plot { position: relative }
+.profile-plot .tip { top: 2px; width: max-content; max-width: 100%; padding: 4px 10px; font-weight: 650; white-space: nowrap }
+.profile-plot .plan-big { display: block; width: 100%; height: auto; outline-offset: 2px; -webkit-tap-highlight-color: transparent }
+.profile-plot .plan-mark { fill: var(--gold); fill-opacity: .7; stroke: var(--ink); stroke-width: 1.5; opacity: 1 }
+.profile-sprint { fill: var(--workout); fill-opacity: .2; stroke: var(--workout); stroke-width: 2; stroke-dasharray: 4 3 }
+.profile-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; color: var(--soft); font-size: .88rem }
+.profile-controls button { display: inline-grid; place-items: center; cursor: pointer; padding: 0 10px; color: var(--ink); background: var(--wash);
+  border: 1px solid var(--line); border-radius: 9px; min-width: 44px; min-height: 44px; font-size: 1.15rem; font-weight: 650 }
+.profile-controls button.profile-zoom { font-size: .88rem }
+.profile-controls button[aria-disabled=true] { color: var(--soft); opacity: .5; cursor: default }
+.profile-controls button:hover:not([aria-disabled=true]) { border-color: var(--ink) }
+.profile-threshold { margin-right: auto }
+.profile-threshold::before { content: ''; display: inline-block; width: 26px; border-top: 2px dashed currentColor; vertical-align: middle; margin-right: 6px }
+.profile-position { margin: 0 5px }
+@media (max-width: 540px) {
+  .profile-position { margin-left: auto }
+  .profile-threshold { flex-basis: 100% }
+  .profile-step { padding: 9px 10px; gap: 3px 6px }
+  .profile-step b { font-size: 1rem }
+  .profile-step span, .profile-controls { font-size: .82rem }
+}
+@media (max-width: 370px) {
+  .profile-position { font-size: .76rem; margin-right: 0 }
+  .profile-controls button.profile-zoom { padding: 0 7px; font-size: .81rem }
+}

@@ -1,0 +1,36 @@
+/* Only for the rides page. Shared rules are in ../style.css. */
+.rides-title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 40px } .rides-title h1 { margin: 0 }
+.rides-picture { margin-bottom: 26px } .rides-about { margin: 10px 0 0; max-width: 96ch }
+.rides-views { display: flex; gap: 4px 26px; margin: -12px 0 14px; border-bottom: 2px solid var(--line) } .rides-views button { border: 0; background: none; padding: 8px 0; min-height: 46px; margin-bottom: -2px; border-bottom: 4px solid transparent; font-size: 1.2rem; font-weight: 700; color: var(--soft); cursor: pointer } .rides-views button:hover { color: var(--ink) } .rides-views button[aria-pressed=true] { color: var(--ink); border-color: var(--gold) }
+.rides-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 10px } .rides-key { margin: 0; font-size: .85rem }
+.rides-pills { margin: 0; gap: 6px } .rides-pills button { padding: 6px 13px; min-height: 40px; border-color: var(--line); white-space: nowrap } .rides-pills button:hover:enabled { border-color: currentcolor }
+.rides-pills button[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink) }
+.rides-pills button:disabled, .rides-months button:disabled { opacity: .45; cursor: default }
+.rides-n { margin-left: 7px; font-weight: 500; font-size: .86em; opacity: .75; font-variant-numeric: tabular-nums }
+
+.rides-strip { touch-action: manipulation; border-radius: 8px }
+.rides-col.on { fill: var(--gold); opacity: .28 }
+.rides-dots { stroke: var(--page); stroke-width: .6 } .rides-dots.easy { fill: var(--easy) } .rides-dots.workout { fill: var(--workout) } .rides-dots.race { fill: var(--race) }
+.rides-months { display: grid; background: var(--wash); border-radius: 10px; margin-bottom: 10px } .rides-months button:hover:enabled { outline: 2px solid var(--ink) }
+.rides-months button { border: 0; background: none; border-radius: 8px; padding: 3px 0; min-height: 44px; font-weight: 650; font-size: .92rem; line-height: 1.2; cursor: pointer } .rides-months button:hover:enabled:not([aria-pressed=true]) { background: var(--wash) } .rides-months button[aria-pressed=true] { background: var(--gold); color: #12142b } .rides-months .rides-n { display: block; margin: 0 }
+
+.rides-controls { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; margin-bottom: 22px } .rides-controls label { display: flex; align-items: center; gap: 10px } .rides-break { flex: 0 0 100%; height: 0 } .rides-status:empty { display: none } .rides-label { font-weight: 600; font-size: .92rem }
+.rides-search { flex: 1 1 300px; max-width: 420px } .rides-search input { flex: 1; min-height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card) }
+.rides-sort select { background: var(--card); color: var(--ink); border: 2px solid var(--line); min-height: 44px; max-width: none }
+.rides-small { min-height: 40px; font-size: .92rem; color: var(--soft); cursor: pointer } .rides-small input { width: 20px; height: 20px; accent-color: var(--easy); flex: none }
+.rides-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 44px; margin-bottom: 14px } .rides-clear { padding: 7px 14px; min-height: 40px; font-weight: 600 }
+.rides-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 6px } .rides-head h2 { margin: 0 } .rides-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px }
+
+.rides-list { display: grid; gap: 4px }
+.rides-row { display: grid; grid-template-columns: 74px minmax(0, 1.7fr) minmax(90px, 1fr) 88px 122px; gap: 4px 18px; align-items: center; text-decoration: none; padding: 10px 12px; border-radius: 10px; border-left: 6px solid var(--easy); scroll-margin: 80px }
+.rides-row.workout { border-color: var(--workout) } .rides-row.race { border-color: var(--race) } .rides-row:hover, .rides-last { background: var(--wash) }
+.rides-when { color: var(--soft); font-size: .88rem } .rides-when b { display: block; color: var(--ink); font-weight: 600; font-size: .95rem } .rides-what > b { display: block; font-weight: 680; line-height: 1.3; overflow-wrap: anywhere }
+.rides-traits { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: .88rem; color: var(--soft) } .rides-traits > span + span::before { content: '·'; margin-right: 8px }
+.rides-kind { color: var(--ink); font-weight: 700 } .rides-mark { display: inline-block; margin-top: 4px; background: var(--gold); color: #12142b; border-radius: 6px; padding: 1px 8px; font-weight: 650; font-size: .83rem }
+.rides-nums { font-size: .88rem; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums } .rides-nums b { display: block; color: var(--ink); font-size: 1rem } .rides-nums span { display: block; white-space: nowrap }
+@media (max-width: 700px) {
+  .rides-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 10px 8px 12px 12px } .rides-when, .rides-when b { display: inline; font-size: .86rem } .rides-when b { margin-right: 6px } .rides-what, .rides-row .thumb { grid-column: 1 / -1 } .rides-row .thumb { order: 2; height: 34px } .rides-none { display: none }
+  .rides-nums { display: flex; gap: 10px; align-items: baseline } .rides-nums b { font-size: .92rem } .rides-when + .rides-what { order: 1 } .rides-nums:last-child { order: 3 } .rides-row .rides-nums:nth-last-child(2) { order: 0 } 
+  .rides-views { gap: 18px } .rides-views button { font-size: 1.02rem } .rides-break { display: none } .rides-controls { gap: 8px } .rides-controls .rides-pills, .rides-years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); flex: 1 1 100%; gap: 5px } .rides-controls .rides-pills button, .rides-years button { border-radius: 12px; padding: 4px 4px; font-size: .88rem; line-height: 1.25; min-height: 48px } .rides-controls .rides-pills .rides-n, .rides-years .rides-n { display: block; margin: 0 }
+  .rides-label { display: none } .rides-search { flex: 1 1 150px } .rides-search input { width: 100% } .rides-sort { flex: 1 1 130px } .rides-sort select { width: 100% } .rides-small { line-height: 1.35 } .rides-status { margin-bottom: 6px }
+}

@@ -1,0 +1,130 @@
+/* Switch between two recordings and a temporary pacing estimate on the same road. */
+.climbs-readout { container-type: inline-size }
+.climbs-readout .replay-heading .pills {
+  margin: 0; padding: 3px; gap: 2px; background: var(--wash); border-radius: 10px; flex-wrap: nowrap;
+}
+.climbs-readout .replay-heading .pills button {
+  border: 0; padding: 4px 14px; font-size: .94rem; font-weight: 680; min-height: 36px; border-radius: 8px;
+}
+.climbs-picture, .replay-focus { scroll-margin-top: 10px }
+.replay-focus:empty { display: none }
+.replay-focus {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+  margin: -16px 0 26px; padding: 6px 8px 6px 16px; background: var(--wash); border-radius: 12px;
+}
+.replay-focus div { display: flex; align-items: center; gap: 6px }
+.replay-focus span { color: var(--soft); padding-left: 8px; font-variant-numeric: tabular-nums }
+.replay-focus button, .pace-modes button {
+  cursor: pointer; border: 1px solid var(--line); border-radius: 9px; background: var(--card);
+  font-weight: 650; min-height: 40px; min-width: 40px; padding: 5px 12px;
+}
+.replay-focus button { font-size: 1.12rem }
+.replay-focus button:last-child { font-size: .93rem; color: var(--easy); padding-inline: 16px }
+.replay-focus button:disabled { opacity: .4; cursor: default }
+.replay-focus button:enabled:hover, .pace-modes button:hover { border-color: var(--soft) }
+@media (max-width: 560px) {
+  .replay-focus { padding: 8px 10px }
+  .replay-focus div { width: 100% }
+  .replay-focus span, .replay-focus button:last-child { margin-left: auto }
+  .replay-focus span { font-size: .9rem }
+}
+
+.pace-panel { font-variant-numeric: tabular-nums; font-size: .94rem; line-height: 1.35 }
+.pace-source, .pace-adjust { display: block; font-weight: 650 }
+.pace-source select {
+  display: block; background: var(--card); color: var(--ink); margin-top: 6px; width: 100%;
+  max-width: none; border: 1px solid var(--line); border-radius: 10px; font-weight: 580; cursor: pointer;
+}
+.pace-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 14px 0 }
+.pace-modes button {
+  display: flex; gap: 8px; align-items: center; font-size: .9rem; text-align: left; line-height: 1.2;
+  min-height: 44px; padding: 7px 10px;
+}
+.pace-modes svg { width: 24px; flex: none; stroke: var(--soft); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+.pace-modes button[aria-pressed=true] { border-color: var(--easy); box-shadow: inset 0 0 0 1px var(--easy); background: var(--wash) }
+.pace-modes button[aria-pressed=true] svg { stroke: var(--easy) }
+.pace-adjust span { display: flex; gap: 8px; align-items: baseline; justify-content: space-between }
+.pace-adjust b { color: var(--easy); font-size: 1.1rem; font-weight: 740 }
+.pace-adjust input { display: block; width: 100%; cursor: pointer; margin: 0; height: 34px; accent-color: var(--easy) }
+.pace-explain { margin: 0 0 14px; line-height: 1.4 }
+.pace-output { background: var(--wash); border-radius: 13px; overflow: hidden }
+.pace-total {
+  display: grid; align-items: center; grid-template-columns: auto 1fr; column-gap: 8px;
+  color: #fff; background: var(--blue); padding: 10px 15px; line-height: 1.2;
+}
+.pace-total span { font-size: .85rem; font-weight: 570; grid-column: 1/-1 }
+.pace-total strong { font-size: 1.85rem; letter-spacing: -.025em }
+.pace-total b { text-align: right; color: #ffdf72; font-size: 1.06rem }
+.pace-comparison { padding: 10px 14px 12px; display: grid; gap: 6px }
+.pace-comparison > div {
+  display: grid; grid-template-columns: minmax(0,1fr) 5ch 9ch 7ch; column-gap: 6px;
+  text-align: right; align-items: baseline; white-space: nowrap; font-size: .9rem;
+}
+.pace-comparison > div:first-child span { font-size: .8rem; color: var(--soft) }
+.pace-comparison > div span:first-child { text-align: left; display: flex; gap: 6px; align-items: center; font-weight: 580 }
+.pace-comparison .climbs-swatch { width: 19px; height: 3px }
+.pace-target { font-size: .9rem; margin: 0; padding: 0 14px 12px }
+.pace-unavailable { background: var(--wash); border-radius: 12px; margin: 0; padding: 14px 16px }
+.pace-race {
+  display: flex; align-items: center; gap: 7px; justify-content: center; cursor: pointer; width: 100%;
+  font-weight: 720; margin: 12px 0 0; min-height: 44px; background: var(--gold); color: #12142b; border: 0; border-radius: 10px;
+}
+.pace-race[hidden] { display: none }
+.pace-race svg { width: 15px; height: 15px; fill: currentColor }
+.pace-race:hover { filter: brightness(.97) }
+.pace-about { font-size: .88rem; color: var(--soft); margin-top: 4px }
+.pace-about summary { padding: 10px 0; font-weight: 650; cursor: pointer; color: var(--easy) }
+.pace-about p { margin: 0 0 8px; line-height: 1.45 }
+@container (max-width: 365px) {
+  .climbs-readout .replay-heading .pills button { padding-inline: 9px; font-size: .86rem }
+  .replay-heading .replay-swap { font-size: .85rem }
+  .pace-modes button { font-size: .83rem; padding-inline: 7px; gap: 6px }
+  .pace-modes svg { width: 19px }
+  .pace-comparison { padding-inline: 9px }
+  .pace-comparison > div { font-size: .8rem; column-gap: 4px }
+  .pace-comparison > div:first-child span { font-size: .74rem }
+  .pace-comparison .climbs-swatch { width: 13px }
+}
+@container (min-width: 650px) {
+  .pace-panel { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px }
+}
+@media (min-width: 861px) {
+  .climb-replay.expanded .climbs-readout.pacing-open { display: block }
+  .climb-replay.expanded .pacing-open .replay-heading { margin-bottom: 12px }
+}
+
+.pace-adjust .pace-limits { color: var(--soft); font-size: .93rem; font-weight: 570; margin: -3px 0 8px }
+.pace-source select { text-overflow: ellipsis }
+.pace-time, .pace-time label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 650; font-size: .89rem }
+.pace-time input, .pace-time button { min-height: 38px; font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 5px 9px; background: var(--card); color: var(--ink) }
+.pace-time input { width: 10ch; text-align: center }
+.pace-time button { cursor: pointer; background: var(--ink); color: var(--page); border: 0 }
+.pace-time .pace-best { color: var(--easy); background: var(--wash) }
+.pace-error { color: var(--ink); font-size: .88rem; font-weight: 500 }
+.pace-error:empty, .pace-explain:empty { display: none }
+.pace-pb { font-size: .88rem; margin: 4px 0 3px; font-weight: 610 }
+.pace-impact { margin-top: 13px; border-top: 1px solid var(--line); padding: 12px 0 0; container-type: inline-size; font-variant-numeric: tabular-nums }
+.pace-impact-head, .pace-axis { display: flex; justify-content: space-between; gap: 3px 10px; flex-wrap: wrap; align-items: baseline }
+.pace-impact-head b { font-weight: 730 }
+.pace-impact-head span { font-size: .88rem; color: var(--soft); font-weight: 590 }
+.pace-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 4px; margin: 8px 0 5px }
+.pace-bar { display: flex; position: relative; height: 74px; align-items: flex-end; padding: 4px 1px; justify-content: center; min-width: 0;
+  background: var(--wash); border-radius: 7px; border: 1px solid transparent; color: var(--ink); cursor: pointer; font-size: .85rem }
+.pace-bar:hover, .pace-bar[aria-current] { border-color: var(--easy); box-shadow: inset 0 0 0 1px var(--easy) }
+.pace-bar::before { position: absolute; content: ""; top: 50%; inset-inline: 0; height: 1px; background: color-mix(in srgb, var(--soft) 45%, transparent) }
+.pace-bar i { position: absolute; bottom: 50%; width: 72%; background: var(--easy); height: var(--amount); border-radius: 4px 4px 0 0 }
+.pace-bar.less { align-items: flex-start }
+.pace-bar.less i { top: calc(50% + 1px); background: var(--gold-line); border-radius: 0 0 4px 4px }
+.pace-axis { font-size: .82rem; color: var(--soft) }
+@container (max-width: 520px) {
+  .pace-bars { gap: 2px }
+  .pace-bar { font-size: .7rem; line-height: 1.08; border-radius: 5px; height: 80px }
+  .pace-bar b { max-width: 100% }
+  .pace-impact-head span { font-size: .78rem }
+  .pace-axis { font-size: .74rem }
+}
+@container (max-width: 380px) {
+  .pace-axis span:nth-child(2) { order: 1; flex-basis: 100% }
+  .pace-time, .pace-time label { font-size: .84rem }
+  .pace-time button { padding-inline: 7px }
+}

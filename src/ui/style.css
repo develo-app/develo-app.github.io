@@ -1,0 +1,84 @@
+/* Colors come from race jerseys: yellow marks your best, red is climbs and races, green is workouts, blue is everyday riding. */
+:root { color-scheme: light dark; --page: #fff; --card: #fff; --wash: #f2f4fb; --ink: #12142b; --soft: #5a5e78; --line: #dfe2ee;
+  --blue: #33457f; --green: #2b5f58; --red: #7d3a48; --night: #12142b; --easy: #2348f5; --workout: #00a88a; --race: #e8274b; --gold: #ffc61a; --gold-line: #d99a00; --other: #a3a8bf; --base: #7a5cff;
+  --g1: #43b02a; --g2: #ffdd00; --g3: #ff8a00; --g4: #e3001b; --g5: #8b0000 }
+/* The dark colors, for a dark device and for the dark choice in Settings. The two lists must stay the same. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --page: #0f1120; --card: #171a2b; --wash: #1b1f35; --ink: #f3f4fb; --soft: #a8adc8; --line: #2c3150;
+  --blue: #26335f; --green: #20463f; --red: #5c2c38; --night: #1b1f35; --easy: #6f8cff; --workout: #1fb79a; --race: #f03a56; --gold-line: #ffc61a; --other: #6c7190; --base: #a996ff; --g5: #a81414 } }
+:root[data-theme=dark] { --page: #0f1120; --card: #171a2b; --wash: #1b1f35; --ink: #f3f4fb; --soft: #a8adc8; --line: #2c3150;
+  --blue: #26335f; --green: #20463f; --red: #5c2c38; --night: #1b1f35; --easy: #6f8cff; --workout: #1fb79a; --race: #f03a56; --gold-line: #ffc61a; --other: #6c7190; --base: #a996ff; --g5: #a81414 }
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html { scroll-padding-top: 12px }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 'Archivo Variable', system-ui, sans-serif; overflow-x: clip }
+.wrap { max-width: 1360px; margin: 0 auto; padding: 0 20px }
+h1, h2, h3, .figures b, .verdict { font-stretch: 112%; letter-spacing: -.015em }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.05; font-weight: 800; margin: 0 0 12px; text-wrap: balance }
+h2 { font-size: 1.45rem; line-height: 1.2; font-weight: 750; margin: 0 0 8px }
+h3 { font-size: 1rem; font-weight: 650; margin: 12px 0 4px }
+p { margin: 0 0 12px; max-width: 68ch } .lead { font-size: 1.15rem } .note { color: var(--soft); font-size: .9rem }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 2px; text-decoration-color: var(--easy) }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px }
+button, select, input { font: inherit; color: inherit }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+header { background: var(--night); color: #fff } header .wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap }
+.brand { font-size: 1.55rem; font-weight: 850; font-stretch: 122%; letter-spacing: -.05em; text-decoration: none; padding: 10px 0 }
+nav { position: relative; display: flex; overflow-x: auto; flex: 1; scrollbar-width: none } nav a { flex: none; white-space: nowrap; text-decoration: none; padding: 17px 12px 13px; font-weight: 600; font-size: .95rem; color: #c9cdea; border-bottom: 4px solid transparent } nav a:hover { color: #fff } nav a[aria-current] { color: #fff; border-color: var(--gold) }
+select { background: #262a4a; color: #fff; border: 0; border-radius: 8px; min-height: 40px; padding: 6px 10px; max-width: 190px }
+@media (max-width: 760px) { header .wrap { gap: 0 12px } .brand { flex: 1 } nav { order: 3; flex: 0 0 100%; margin: 0 -8px } nav a { padding: 8px 10px 10px } }
+
+.hero { color: #fff; padding: 22px 0 24px; background: var(--night) } .hero.blue { background: var(--blue) } .hero.green { background: var(--green) } .hero.red { background: var(--red) }
+.hero a:not(.button) { text-decoration-color: currentcolor } .hero .lead { margin-bottom: 18px } .back { display: inline-block; margin-bottom: 10px; font-weight: 600 } .back::before { content: '← ' }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 32px; align-items: center } @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr) } }
+.button { display: inline-block; background: var(--gold); color: #12142b; font-weight: 700; border: 0; border-radius: 10px; padding: 11px 18px; min-height: 44px; text-decoration: none; cursor: pointer } .button:hover { filter: brightness(1.06) } .button.quiet { background: var(--wash); color: var(--ink) }
+.figures { display: flex; flex-wrap: wrap; gap: 14px 34px } .figures div { display: flex; flex-direction: column } .figures b { font-size: 1.75rem; font-weight: 780; line-height: 1.1; font-variant-numeric: tabular-nums } .figures span { font-size: .9rem; opacity: .85 }
+.panel { background: var(--card); color: var(--ink); border-radius: 14px; margin-top: 22px; overflow: hidden }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0 } .pills button { border: 2px solid currentcolor; background: none; border-radius: 99px; padding: 6px 15px; min-height: 42px; font-weight: 600; cursor: pointer } .pills button[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink) } .hero .pills button[aria-pressed=true] { background: #fff; color: #12142b; border-color: #fff }
+.verdict { display: flex; align-items: center; gap: 12px; font-size: 2.2rem; font-weight: 800; margin: 20px 0 6px } .icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--gold); color: #12142b; font-size: 1.1rem }
+
+.body { padding-top: 30px; padding-bottom: 40px } section { margin: 0 0 44px } .key { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; margin: 8px 0 14px; font-size: .9rem; color: var(--soft) } .key li { display: flex; align-items: center; gap: 7px }
+.key i { width: 14px; height: 14px; border-radius: 3px } .key i.line { height: 4px; width: 22px; border-radius: 2px } .key i.dot { border-radius: 50% }
+i.g1 { background: var(--g1) } i.g2 { background: var(--g2) } i.g3 { background: var(--g3) } i.g4 { background: var(--g4) } i.g5 { background: var(--g5) }
+i.easy { background: var(--easy) } i.workout { background: var(--workout) } i.race { background: var(--race) } i.gold { background: var(--gold-line) } i.faint { background: var(--other) }
+
+.chart { position: relative } svg { display: block; max-width: 100% } .chart svg { overflow: visible }
+.grid-line, line.grid { stroke: var(--line); stroke-width: 1 } .tick { fill: var(--soft); font-size: 12.5px } .value { fill: var(--ink); font-size: 13px; font-weight: 700 }
+.hero .chart line.grid { stroke: #ffffff3d } .hero .chart .tick { fill: #ffffffd9 } .hero .joined { stroke: #ffffff80 } .hero .chart .dot .mark { stroke: none } .hero .dot.other .mark { fill: #ffffffa6 } .hero .dot.recent .mark { fill: var(--gold) }
+.curve { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round } .curve.easy { stroke: var(--easy) } .curve.workout { stroke: var(--workout) } .curve.race { stroke: var(--race) } .curve.gold { stroke: var(--gold-line) } .curve.faint { stroke: var(--other); stroke-width: 1.2; opacity: .6 }
+.pt, .dot { cursor: pointer } .hit { fill: transparent } .pt.easy circle:last-child, .spot.easy { fill: var(--easy) } .pt.workout circle:last-child, .spot.workout { fill: var(--workout) } .pt.race circle:last-child, .spot.race { fill: var(--race) } .pt.gold circle:last-child, .spot.gold { fill: var(--gold-line) } .spot.faint { fill: var(--other) }
+.joined { fill: none; stroke: var(--line); stroke-width: 2 } .mark { stroke: var(--page); stroke-width: 1.5 } .dot.recent .mark { fill: var(--easy) } .dot.base .mark { fill: var(--page); stroke: var(--base); stroke-width: 2 } .dot.other .mark { fill: var(--other) } .dot.gold .mark { fill: var(--gold); stroke: var(--ink) } .dot:hover .mark, .dot:focus .mark { stroke: var(--ink); stroke-width: 2 }
+.avg { stroke-width: 3 } .avg.recent { stroke: var(--easy) } .avg.base { stroke: var(--base); stroke-dasharray: 8 5 } .avglabel { font-size: 13px; font-weight: 700; fill: var(--ink) }
+.tip { position: absolute; z-index: 2; transform: translateX(-50%); width: 176px; pointer-events: none; background: var(--ink); color: var(--page); border-radius: 8px; padding: 8px 11px; font-size: .84rem; line-height: 1.4 }
+.trace { fill: none; stroke-width: 1.8; stroke-linejoin: round } .p1 { stroke: var(--easy) } .p2 { stroke: var(--race) } .p3 { stroke: var(--other) } .block { fill: var(--workout); opacity: .18 } .cursor { stroke: var(--ink) }
+
+polygon.g1 { fill: var(--g1) } polygon.g2 { fill: var(--g2) } polygon.g3 { fill: var(--g3) } polygon.g4 { fill: var(--g4) } polygon.g5 { fill: var(--g5) } .ridge { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round }
+.grade, .peak { fill: var(--ink); font-size: 13px; font-weight: 700 }
+.map { color: var(--ink) } .map polyline { fill: none; stroke: var(--race); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round } .map .foot { fill: var(--page); stroke: var(--ink); stroke-width: 3 } .map .top { fill: var(--ink) }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 18px }
+.climb { display: flex; flex-direction: column; gap: 8px; background: var(--wash); border-radius: 14px; overflow: hidden; padding: 0 16px 14px; text-decoration: none } .climb:hover { outline: 3px solid var(--race) } .climb .profile { width: calc(100% + 32px); max-width: none; height: 96px; margin: 0 -16px; padding-top: 10px } .climb .name b { display: block; font-size: 1.12rem; font-weight: 750; line-height: 1.25 } .climb .name, .size { font-size: .9rem; color: var(--soft) } .climb .name b { color: var(--ink) } .climb .figures { gap: 10px 22px } .climb .figures b { font-size: 1.3rem } .climb.wide .profile { height: 150px }
+.rank { font-size: .88rem; color: var(--soft) } .rank.best, .mark { align-self: start; background: var(--gold); color: #12142b; border-radius: 6px; padding: 2px 8px; font-weight: 650 }
+.aside { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 30px } @media (max-width: 700px) { .aside { grid-template-columns: minmax(0, 1fr) } .mapbox { margin-bottom: 30px } }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 10px 40px }
+
+.rides { display: grid; gap: 4px } .ride { display: grid; grid-template-columns: 62px minmax(0, 1.5fr) minmax(90px, 1fr) 92px 92px; gap: 16px; align-items: center; text-decoration: none; padding: 9px 12px; border-radius: 10px; border-left: 6px solid var(--easy) } .ride.workout { border-color: var(--workout) } .ride.race { border-color: var(--race) } .ride:hover { background: var(--wash) }
+.when { color: var(--soft); font-size: .92rem } .what b { display: block; font-weight: 680; line-height: 1.3 } .tag { font-size: .85rem; color: var(--soft) } .tag.race, .tag.workout { font-weight: 650; color: var(--ink) } .nums { font-size: .88rem; color: var(--soft); text-align: right; font-variant-numeric: tabular-nums } .nums b { display: block; color: var(--ink); font-size: 1rem }
+svg.thumb { width: 100%; height: 46px } .hill { fill: var(--line) } .thumb polyline { fill: none; stroke: var(--easy); stroke-width: 1.6 } .workout .thumb polyline { stroke: var(--workout) } .race .thumb polyline { stroke: var(--race) } .thumb.none { font-size: .85rem; color: var(--soft) }
+@media (max-width: 700px) { .ride { grid-template-columns: minmax(0, 1fr) 78px; gap: 4px 12px } .ride .when { grid-column: 1 } .ride .what { grid-column: 1 } .ride .thumb { grid-column: 1 / -1; grid-row: 3 } .ride .nums { grid-column: 2; grid-row: 1 / 3 } .ride .nums:last-child { display: none } }
+
+.calendar { border-collapse: collapse; width: 100%; max-width: 720px } .calendar td, .calendar th { text-align: center; padding: 4px; height: 48px; font-weight: 500; font-size: .88rem; color: var(--soft) } .calendar th:first-child { text-align: left; white-space: nowrap } .calendar .total { text-align: right; white-space: nowrap; color: var(--ink); font-weight: 650 } .calendar .today { background: var(--wash); border-radius: 12px }
+.day { display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 800; font-size: .78rem; text-decoration: none; vertical-align: middle; background: var(--easy) } .day.workout { background: var(--workout) } .day.race { background: var(--race) } .day:hover { outline: 3px solid var(--gold) } .off { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line); vertical-align: middle }
+@media (max-width: 480px) { .calendar td, .calendar th { padding: 2px; height: 42px } .day { scale: .86 } }
+
+.gauge .sure { fill: var(--easy) } .gauge .unsure { fill: var(--line) } .gauge .zero { stroke: var(--soft); stroke-width: 2 } .gauge .likely { stroke: var(--ink); stroke-width: 6; stroke-linecap: round } .gauge .now { fill: var(--gold); stroke: var(--ink); stroke-width: 3 } .gauge .big { fill: var(--ink); font-size: 18px; font-weight: 800 }
+.try { background: var(--gold); color: #12142b; border-radius: 14px; padding: 20px 24px } .kicker { font-weight: 650; margin: 0 0 2px }
+.scroll { overflow-x: auto } .scroll table { border-collapse: collapse; width: 100%; font-size: .95rem } .scroll th { text-align: left; color: var(--soft); font-weight: 600 } .scroll th, .scroll td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top } .scroll td:first-child { white-space: nowrap } .sub { display: block; font-size: .88rem; color: var(--soft) }
+.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer } .more { margin-top: 14px; background: var(--wash); border: 0; border-radius: 10px; padding: 10px 18px; min-height: 44px; font-weight: 650; cursor: pointer }
+.namer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center } .namer label { flex: 0 0 100%; color: var(--soft) } .namer input { flex: 1 1 220px; min-height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card) }
+summary { cursor: pointer; font-weight: 650 } details p { margin-top: 10px }
+footer { background: var(--wash); color: var(--soft); font-size: .88rem; padding: 22px 0 } footer p { margin: 0 0 6px }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+/* On a narrow screen the menu scrolls sideways, so its edges fade to show that there is more. */
+@media (max-width: 760px) { nav { mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 34px), transparent); padding: 0 14px } }
+.year { fill: var(--ink); font-size: 13px; font-weight: 700 } .year-line { stroke: var(--other); stroke-width: 1; opacity: .7 } .year-band { fill: var(--ink); opacity: .035 } .month-tick { stroke: var(--other); stroke-width: 1 }
+.hero .year { fill: #fff } .hero .year-line, .hero .month-tick { stroke: #ffffff80 } .hero .year-band { fill: #fff; opacity: .06 }

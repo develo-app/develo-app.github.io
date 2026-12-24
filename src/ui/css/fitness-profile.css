@@ -1,0 +1,109 @@
+/* Shared entry point and the profile header. */
+.fp-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; margin-bottom: 14px }
+.fp-heading :is(h1,h2) { margin: 0 }
+.fp-link { display: inline-block; font-weight: 680; background: #ffffff16; text-decoration: none; padding: 9px 16px; border-radius: 9px }
+.fp-link:hover { background: #ffffff2c }
+.fp-controls { display: flex; flex-wrap: wrap; gap: 8px }
+.fp-controls select { color-scheme: light; color: var(--night); background: #fff; font-size: .95rem; font-weight: 640; border: 0; border-radius: 9px; padding: 8px 10px }
+.fp-scope { color: #e5eafd; font-size: .95rem; display: flex; gap: 2px 20px; flex-wrap: wrap }
+.fp-highlights { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 36px }
+.fp-highlights:not(:empty) { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ffffff42 }
+.fp-highlights button { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 0 34px 0 0; text-align: left; border: 0; background: none; font-size: 1.03rem; line-height: 1.4; cursor: pointer }
+.fp-highlights b { color: #ffe480; display: block; font-weight: 760; margin-bottom: 4px }
+.fp-highlights button + button { border-left: 1px solid #ffffff42; padding-left: 30px }
+.fp-highlights button span:last-child { position: absolute; right: 2px; top: 0; font-size: 1.3rem }
+.fp-highlights button:hover b { text-decoration: underline; text-underline-offset: 4px }
+.fp section { margin-bottom: 34px }
+.fp .fp-heading { margin-bottom: 20px }
+.fp-goal { font-size: .93rem; color: var(--soft) }
+.fp-goal button, .fp-work button { border: 0; padding: 4px 0; background: none; font-weight: 670; color: var(--easy); cursor: pointer }
+.fp-work button:disabled { color: var(--soft); cursor: default }
+.fp-goal button:hover, .fp-work button:enabled:hover { text-decoration: underline }
+
+/* The power curve and its inspection panel. */
+.fp-power { display: grid; gap: 36px; grid-template-columns: 1fr 31% }
+.fp-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 22px; margin-bottom: 12px; font-size: .93rem; font-weight: 620 }
+.fp-legend b { color: var(--soft) }
+.fp-legend span { display: flex; align-items: center; gap: 8px }
+.fp-legend i { display: inline-block; position: relative; width: 25px; border-top: 3px solid var(--easy) }
+.fp-legend i::after { content: ''; position: absolute; width: 9px; height: 9px; top: -6px; left: 8px; border-radius: 50%; background: var(--easy) }
+.fp-legend span:last-child i { border-top: 3px dashed var(--gold-line) }
+.fp-legend span:last-child i::after { border-radius: 0; transform: rotate(45deg); background: var(--gold-line) }
+.fp-frame { position: relative }
+.fp-plot { display: block; width: 100%; cursor: crosshair; touch-action: pan-y; overflow: visible }
+.fp-plot text { font-size: 13px; font-variant-numeric: tabular-nums; fill: var(--soft) }
+.fp-grid { stroke: var(--line) }
+.fp-recent { fill: var(--easy); stroke: var(--easy) }
+.fp-history { fill: var(--gold-line); stroke: var(--gold-line) }
+.fp-plot path { fill: none; stroke-width: 3; stroke-linejoin: round }
+.fp-history path { stroke-dasharray: 7 5 }
+.fp-recent circle { stroke: var(--page); stroke-width: 1.5 }
+.fp-column { fill: var(--wash) }
+.fp-stem { stroke: var(--soft); stroke-width: 1; stroke-dasharray: 4 3 }
+.fp-tip { position: absolute; top: 14%; background: var(--night); color: #fff; border-radius: 10px; padding: 10px 14px; pointer-events: none; font-size: .86rem; font-variant-numeric: tabular-nums }
+.fp-tip span { display: block; white-space: nowrap }
+.fp-tip b { color: #ffe480 }
+.fp-durations { display: grid }
+.fp-durations button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0; border: 0; border-radius: 0 0 9px 9px; background: transparent; font-size: .95rem; cursor: pointer }
+.fp-durations button:is(:hover,[aria-pressed=true]) { background: var(--wash) }
+.fp-durations button[aria-pressed=true] b { color: var(--easy) }
+.fp-durations button[aria-pressed=true] { box-shadow: inset 0 -3px var(--easy) }
+.fp-durations button span { color: var(--soft); font-weight: 600; border-radius: 6px; min-width: 26px; padding: 1px 4px }
+.fp-durations span.repeated { background: color-mix(in srgb,var(--workout) 16%,transparent); color: var(--ink) }
+.fp-chart .note { margin: 12px 0 0; max-width: none }
+.fp-detail { border-radius: 15px; background: var(--wash); padding: 20px 24px; font-variant-numeric: tabular-nums }
+.fp h3 { font-size: 1.16rem; font-weight: 740; margin: 0 }
+.fp-detail h4 { margin: 15px 0 4px; font-size: .9rem; color: var(--soft); font-weight: 650 }
+.fp-detail p { line-height: 1.45; font-size: .94rem; margin: 8px 0 }
+.fp-detail a, .fp-sources a { display: grid; gap: 12px; grid-template-columns: 1fr auto auto; padding: 8px 0; border-top: 1px solid var(--line); text-decoration: none; line-height: 1.36 }
+.fp-detail a span:last-child { color: var(--easy); font-weight: 800 }
+.fp-detail summary { padding: 7px 0; font-size: .92rem }
+.fp-detail a:hover, .fp-sources a:hover { color: var(--easy) }
+.fp-value { display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; margin: 10px 0 12px; line-height: 1.24 }
+.fp-value b { font-size: clamp(1.7rem, 3vw, 2.14rem); font-weight: 790; letter-spacing: -.025em; font-stretch: 110% }
+.fp-value span { font-size: .95rem; font-weight: 620; color: var(--soft) }
+
+/* Endurance and prior work have different eligibility rules. */
+.fp-long h2 { display: flex; align-items: center; gap: 18px; margin-bottom: 20px }
+.fp-long h2::after { content: ''; height: 1px; background: var(--line); flex: 1 }
+.fp-long > div { display: grid; grid-template-columns: 1fr 1fr; gap: 24px }
+.fp-long article { border: 1px solid var(--line); padding: 22px 24px; border-radius: 15px }
+.fp-long .note { margin: 12px 0 0 }
+.fp-endurance-time { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: var(--wash); border-radius: 10px; margin: 18px 0; padding: 14px 16px; font-size: .88rem; color: var(--soft) }
+.fp-endurance-time b, .fp-endurance-time a { display: block; font-weight: 720; font-size: 1.14rem; color: var(--ink) }
+.fp-sources a { grid-template-columns: auto 1fr auto; font-size: .9rem }
+.fp-sources a span:nth-child(2) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.fp-sources summary { padding: 7px 0 }
+.fp-work { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: 8px }
+.fp-work button { font-size: .9rem }
+.fp-long input[type=range] { margin: 0; width: 100%; display: block; height: 28px; cursor: pointer; accent-color: var(--easy) }
+.fp-bar { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; margin: 4px 0; font-size: .93rem; font-variant-numeric: tabular-nums }
+.fp-bar > div { background: var(--wash); border-radius: 4px }
+.fp-bar i { display: block; border-radius: 4px; height: 10px }
+.fp-base { background: var(--other) }
+.fp-after { background: var(--easy) }
+.fp-method { border-top: 1px solid var(--line); padding-top: 18px }
+.fp-method p { font-size: .94rem; color: var(--soft); max-width: 90ch }
+
+@media (max-width: 939px) {
+  .fp-power { grid-template-columns: 1fr; gap: 16px }
+  .fp-long > div { grid-template-columns: 1fr; gap: 16px }
+}
+@media (max-width: 700px) {
+  .fp-heading { margin-bottom: 12px }
+  .fp-controls { width: 100% }
+  .fp-controls select { flex: 1; font-size: .9rem; padding: 7px }
+  .fp-scope { font-size: .87rem }
+  .fp-highlights { grid-auto-flow: row; gap: 14px }
+  .fp-highlights button { font-size: .95rem }
+  .fp-highlights button + button { padding-left: 0; border: 0 }
+  .fp-durations button { font-size: .82rem }
+  .fp-legend { font-size: .84rem; gap: 4px 13px }
+  .fp-legend b { display: none }
+  .fp-plot text { font-size: 11px }
+  .fp-detail, .fp-long article { padding: 17px 16px }
+  .fp-bar { gap: 8px; grid-template-columns: 82px 1fr auto; font-size: .87rem }
+  .fp-endurance-time { padding: 12px }
+  .fp-goal { font-size: .89rem }
+  .fp-link { padding: 6px 10px; font-size: .92rem }
+}

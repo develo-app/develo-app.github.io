@@ -1,0 +1,28 @@
+{
+  "name": "develo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "replay": "node check/replay.ts",
+    "recognition": "node check/recognition.ts",
+    "local": "node check/import_local.ts",
+    "fixtures": "Rscript check/make_fixtures.R"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "three": "^0.187.0"
+  }
+}

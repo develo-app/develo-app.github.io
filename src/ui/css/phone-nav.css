@@ -1,0 +1,41 @@
+/* The phone menu uses the width of the header and opens over the page. */
+.phone-nav {
+  flex: 0 0 100%; margin: 0; padding: 0; mask: none; -webkit-mask: none; overflow: visible;
+  display: grid; grid-template-columns: 1fr 1fr 1.35fr 1.4fr;
+}
+.phone-nav > a, #explore {
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px 0 4px; min-height: 44px; font-size: .94rem;
+}
+#explore { gap: 7px; background: none; border: 0; border-bottom: 4px solid transparent; font-weight: 600; color: #c9cdea; cursor: pointer }
+#explore::after { content: ''; width: 6px; height: 6px; border: solid currentcolor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg) }
+#explore[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg) }
+#explore:hover, #explore[aria-expanded=true] { color: #fff }
+#explore.current { color: #fff; border-color: var(--gold) }
+#explore-links {
+  position: absolute; top: 100%; right: 0; z-index: 4; width: min(100%, 14rem);
+  max-height: calc(100dvh - 110px); overflow-y: auto; padding: 6px;
+  background: var(--night); border-radius: 0 0 12px 12px; box-shadow: 0 10px 28px #07092340;
+}
+#explore-links a { display: block; padding: 12px; min-height: 44px; border: 0; border-radius: 8px }
+#explore-links a:hover, #explore-links a:focus-visible { background: #ffffff12 }
+#explore-links a[aria-current] { color: var(--gold) }
+.phone-nav :focus-visible { outline-offset: -3px }
+@media (min-width: 761px) and (max-width: 1000px) {
+  header .wrap { row-gap: 0 }
+  header .brand { flex: 1 }
+}
+@media (max-width: 480px) {
+  header .rider select { max-width: 180px; font-size: .9rem }
+}
+@media (max-width: 380px) {
+  header .wrap { column-gap: 8px }
+  header .brand { font-size: 1.3rem; flex: none }
+  header .rider { flex: 1; text-align: right }
+  header .rider select { max-width: min(100%, 160px); font-size: .9rem }
+  .phone-nav > a, #explore { font-size: .875rem }
+}
+@media (min-width: 1001px) and (max-width: 1100px) {
+  header .wrap { column-gap: 12px }
+  nav a { padding-inline: 8px }
+}
