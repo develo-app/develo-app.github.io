@@ -1,4 +1,5 @@
 // Settings: what describes the rider, what describes the screen, and everything kept in this browser.
+import { mapCredits } from './climb-land.ts'
 import { VIDEO_MINUTES } from './page-video.ts'
 import { version } from '../../package.json'
 import { DAYS } from '../calc/plan.ts'
@@ -12,7 +13,7 @@ import { height } from './format.ts'
 import { cleanPlan, comingWeek, LIMITS, readKept, saveKept } from './plan-choices.ts'
 import { connected, eraseOwn, fromAccount, fromFiles, own, settle } from './own.ts'
 import { list, LONG } from './plan-words.ts'
-import { APPEARANCE, applyTheme, checkFile, contents, eraseAll, isDate, isWatts, meterScopeOf, restore, riderSettings, setRider, settings, settingsFile, setTheme, setUnits, SINCE, snapshot, units, WATTS, type Checked, type Kept, type Theme, type Units } from './settings.ts'
+import { setMaps, APPEARANCE, applyTheme, checkFile, contents, eraseAll, isDate, isWatts, meterScopeOf, restore, riderSettings, setRider, settings, settingsFile, setTheme, setUnits, SINCE, snapshot, units, WATTS, type Checked, type Kept, type Theme, type Units } from './settings.ts'
 import { go, hero, pills, plural, type Kid, type Page } from './shared.ts'
 import { startTour } from './tour.ts'
 import { givenNames, nameClimb, refresh, sources, state } from './state.ts'
@@ -77,7 +78,8 @@ export function settingsPage(): Page {
   /** Buttons for one choice. The chosen one gets the focus back after everything is drawn again. */
   const choice = <K extends string>(name: string, now: K, all: [K, string][], save: (k: K) => boolean) => { const el = pills(name, now, all, k => change(() => save(k), 'Saved', `settings-${name.toLowerCase()}-${k}`)); el.querySelectorAll('button').forEach((b, i) => { b.id = `settings-${name.toLowerCase()}-${all[i]![0]}` }); return el }
   const display = () => section('Display', 'For every rider on this screen.', APPEARANCE && row('Appearance', '', ['Light or dark colors.'], choice('Appearance', settings().theme, THEMES, setTheme)),
-    row('Units', '', ['For distance, height, speed, and temperature.'], choice('Units', units(), UNITS, setUnits)))
+    row('Units', '', ['For distance, height, speed, and temperature.'], choice('Units', units(), UNITS, setUnits)),
+    row('Real terrain', '', ['Shows climbs you rode outdoors on a map with hills, towns, and roads. OpenFreeMap and Amazon Web Services then see your IP address and the area around the climb. ', ...mapCredits()], choice('Real terrain', settings().maps ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], v => setMaps(v === 'on'))))
 
   function names() {
     const { mine, others } = givenNames(), more = others > 0 && h('p', { class: 'note' }, `${plural(others, 'more name')} ${others === 1 ? 'belongs' : 'belong'} to climbs this rider has not ridden.`)

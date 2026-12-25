@@ -203,3 +203,11 @@
 @container (max-width: 330px) {
   .moment-grid { font-size: .72rem; gap: 3px }
 }
+/* Names on the real land */
+.climb3d-label.land > span, .land-name > span { background: none; box-shadow: none; padding: 0 2px; gap: 4px; font-size: 13px; font-weight: 700; color: #12142b; text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 8px #ffffffc0 } .climb3d-label.land > i { background: #12142b; opacity: .5 }
+.climb3d-label.land small, .land-name small { font-weight: 600; font-size: .92em }
+.climb3d-label.land.town > span, .land-name.town > span { font-size: 14px; font-weight: 800 } .climb3d-label.land.water > span, .land-name.water > span { color: #124a78; font-style: italic; font-weight: 650 } .climb3d-label.land.road > span, .land-name.road > span { font-size: 12px; font-weight: 600; color: #3c4152 }
+.climb3d-label.land.peak > span::before, .land-name.peak > span::before { content: ''; border: 4px solid transparent; border-top: 0; border-bottom: 7px solid #4a3a2c; align-self: center }
+.climb3d-land { position: absolute; inset: 0; opacity: 0; transition: opacity .35s } .climb3d-flat.real .climb3d-land { opacity: 1 } .climb3d-land canvas { position: absolute; inset: 0; width: 100%; height: 100%; mask: none } .climb3d-flat.real > svg { position: relative }
+.land-name { position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1.2 } .land-name > span { display: inline-flex; align-items: center }
+.climbs-land { margin: 0 0 12px } .climbs-land > p { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center } .climbs-land .land-ask p { margin: 0 0 4px } .climbs-land .more { margin: 0 } .land-credits { margin: 8px 0 0; font-size: .78rem } .land-ask { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; background: var(--wash); border-radius: 14px; padding: 14px 18px } .land-ask > div:first-child { flex: 1 1 380px } .land-ask .plan-row { margin: 0 }

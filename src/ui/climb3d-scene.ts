@@ -1,7 +1,7 @@
 // Draws the 3-D climb. Loaded only when a climb is opened, since the drawing library is large.
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, DirectionalLight, DoubleSide, HalfFloatType, HemisphereLight, LinearFilter, Mesh, MeshDepthMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RedFormat, RGBADepthPacking, Scene, ShaderMaterial, ShadowMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three'
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, DoubleSide, HalfFloatType, HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RedFormat, RGBADepthPacking, Scene, ShaderMaterial, ShadowMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three'
 import type { Material } from 'three'
-import { relief } from './climb-terrain.ts'
+import { relief, type RealRelief } from './climb-terrain.ts'
 import { clamp } from './climb3d-road.ts'
 import type { Pose, Road3 } from './climb3d-road.ts'
 
@@ -9,6 +9,8 @@ import type { Pose, Road3 } from './climb3d-road.ts'
 export interface Look { dark: boolean; page: string; bands: string[]; lines: string[] }
 export interface Stage {
   relief(on: boolean): void
+  /** Puts the real land in place of the drawn hills. */
+  land(l: RealRelief, map: HTMLCanvasElement): void
   look(l: Look): void
   size(width: number, height: number, ratio: number): void
   /** Draws a line along the middle of the road from one share of the climb to another, in the color of an attempt, or white for -1. `wide` and `edge` are the widths of the line and of its dark border in pixels. */
@@ -31,7 +33,7 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
   const renderer = new WebGLRenderer({ canvas, context, antialias: true, alpha: true })
   renderer.setClearColor(0, 0); renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false
   const scene = new Scene(), camera = new PerspectiveCamera(35, 1, 1, 4000), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x }
-  const shared = { uBands: { value: null as DataTexture | null }, uDark: { value: 0 }, uMark: { value: 1000 }, uRung: { value: marks.rung }, uLong: { value: r.meters }, uFoot: { value: new Vector2(r.y[0]!, r.y[0]!) }, uTop: { value: r.box.hi[1] }, uWide: { value: r.width / r.scale } }
+  const shared = { uBands: { value: null as DataTexture | null }, uDark: { value: 0 }, uMark: { value: 1000 }, uRung: { value: marks.rung }, uLong: { value: r.meters }, uFoot: { value: new Vector2(r.y[0]!, r.y[0]!) }, uTop: { value: r.box.hi[1] }, uWide: { value: r.width / r.scale }, /** How far the sides of the road reach down. */ uDeep: { value: 1e6 }, uBase: { value: r.base } }
 
   // Steepness along the road, as a strip of colors. 
   const strip = new Uint8Array(1024 * 4), bands = keep(new DataTexture(strip, 1024, 1)); bands.colorSpace = SRGBColorSpace; bands.minFilter = bands.magFilter = LinearFilter; shared.uBands.value = bands
@@ -41,7 +43,7 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, shared)
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aShare, aAcross; varying float vShare, vUp, vAcross;').replace('#include <begin_vertex>', 'vec3 transformed = position; vShare = aShare; vAcross = aAcross; vUp = transformed.y;')
-      if (color) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uBands; uniform float uDark, uMark, uRung, uLong, uTop, uWide; uniform vec2 uFoot; varying float vShare, vUp, vAcross;\n${LINE}`).replace('#include <color_fragment>', color).replace('#include <opaque_fragment>', `float bright = dot(outgoingLight, vec3(1.0)) / max(dot(diffuseColor.rgb, vec3(1.0)), 1e-3); outgoingLight = diffuseColor.rgb * mix(${least.toFixed(2)}, 1.0, smoothstep(0.42, 1.0, bright));\n#include <opaque_fragment>`)
+      if (color) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D uBands; uniform float uDark, uMark, uRung, uLong, uTop, uWide, uDeep, uBase; uniform vec2 uFoot; varying float vShare, vUp, vAcross;\n${LINE}`).replace('#include <color_fragment>', color).replace('#include <opaque_fragment>', `float bright = dot(outgoingLight, vec3(1.0)) / max(dot(diffuseColor.rgb, vec3(1.0)), 1e-3); outgoingLight = diffuseColor.rgb * mix(${least.toFixed(2)}, 1.0, smoothstep(0.42, 1.0, bright));\n#include <opaque_fragment>`)
     }
     return keep(m)
   }
@@ -58,6 +60,7 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
     c = mix(c, vec3(cell), step(meters, uWide * 0.48) * inside); diffuseColor.rgb = c;`, 0.7)
   const side = patch(new MeshLambertMaterial({ side: DoubleSide }), `
     vec3 band = texture2D(uBands, vec2(vShare, 0.5)).rgb; float meters = vShare * uLong;
+    if ((vUp - uBase) * (1. / max(vAcross, 1e-3) - 1.) > uDeep) discard;
     vec3 c = band * mix(0.8, 1.0, smoothstep(0.0, 0.7, clamp(vAcross, 0.0, 1.0)));
     c = mix(c, vec3(1.0), every(vUp - uFoot.x, uRung, 0.05, 0.5) * 0.2);
     c = mix(c, vec3(1.0), every(meters, uMark, uWide * 0.05, 0.5) * step(uMark * 0.5, meters) * 0.42);
@@ -104,6 +107,7 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
   const mountain = new Mesh(reliefShape, land)
   mountain.receiveShadow = true
   scene.add(mountain)
+  let real: Mesh | null = null, on = true
 
 
   // The ground: a soft pool of light around the road that fades into the page. It shows no real land.
@@ -156,7 +160,32 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
   })
   let paint: Color[] = []; const at = new Vector3(), white = new Color('#fff')
   return {
-    relief(on) { mountain.visible = on },
+    relief(v) { on = v; mountain.visible = on && !real; if (real) real.visible = on; ground.visible = shade.visible = !(real && on); shared.uDeep.value = real && on ? r.width * 1.2 : 1e6 },
+    land(l, map) {
+      const g = keep(new BufferGeometry()), paint = keep(new CanvasTexture(map)); paint.colorSpace = SRGBColorSpace; paint.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+      g.setAttribute('position', new BufferAttribute(l.positions, 3)); g.setAttribute('uv', new BufferAttribute(l.uvs, 2)); g.setIndex(l.triangles); g.computeVertexNormals()
+      const m = keep(new MeshLambertMaterial({ transparent: true }))
+      m.onBeforeCompile = s => {
+        Object.assign(s.uniforms, shared, { uMap: { value: paint }, uLow: { value: l.low }, uHigh: { value: l.high }, uSea: { value: l.sea } })
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float altitude; varying vec2 vOn;').replace('#include <begin_vertex>', 'vec3 transformed = position; altitude = position.y; vOn = uv;')
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+          uniform float uLow, uHigh, uSea, uDark, uRung; uniform sampler2D uMap; varying float altitude; varying vec2 vOn;
+          ${LINE}`).replace('#include <color_fragment>', `
+          // Round at the corners and soft at the edge, like the drawn hills.
+          vec2 q = abs(vOn * 2. - 1.); float rim = pow(pow(q.x, 5.) + pow(q.y, 5.), .2); if (rim > .995) discard;
+          diffuseColor.a = 1. - smoothstep(.8, .99, rim);
+          float v = clamp((altitude - uLow) / max(1., uHigh - uLow), 0., 1.);
+          vec3 base = mix(vec3(.064,.224,.225), vec3(.225,.465,.348), smoothstep(0.,.43,v));
+          base = mix(base, vec3(.59,.65,.45), smoothstep(.38,.73,v));
+          base = mix(base, vec3(.89,.89,.77), smoothstep(.7,.99,v));
+          vec4 over = texture2D(uMap, vOn); float contour = every(altitude - uSea, uRung * .5, .03, .65) * .2 + every(altitude - uSea, uRung, .04, .7) * .2;
+          base = mix(base, base * .4, contour); base = mix(base, over.rgb, over.a);
+          base *= mix(1., .52, uDark); diffuseColor.rgb = base;`)
+      }
+      // The land is drawn into the depth first, so that a road behind it does not shine through where it fades.
+      const veil = keep(new MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })), back = new Mesh(g, veil); back.renderOrder = -10
+      real = new Mesh(g, m); real.receiveShadow = true; real.add(back); scene.add(real); this.relief(on)
+    },
     look(l) {
       const tint = l.bands.map(c => new Color(c)), block = (v: number) => Math.max(0, r.blocks.findIndex(b => v < b.to))
       for (let i = 0; i < 1024; i++) { const c = tint[block((i + 0.5) / 1024)]!.getHex(SRGBColorSpace); strip.set([c >> 16, c >> 8 & 255, c & 255, 255], i * 4) }

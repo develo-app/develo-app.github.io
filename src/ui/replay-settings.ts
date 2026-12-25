@@ -1,6 +1,6 @@
 // One recent comparison per road and rider. No coordinates, names or streams.
 export const REPLAYS = 'develo.replays.'
-export type Overlay = 'gap' | 'power' | 'hr' | 'grade'
+export type Overlay = 'gap' | 'power' | 'hr' | 'grade' | 'elevation'
 export interface Replay {
   road: string; a: string; b: string; at: number | null
   view: 'space' | 'above'; terrain: boolean; overlay: Overlay; speed: number; large: boolean
@@ -15,7 +15,7 @@ export function cleanReplays(raw: unknown): Replay[] {
     rows.push({ road: x.road, a: id(x.a), b: id(x.b),
       at: typeof x.at === 'number' && x.at >= 0 && x.at <= 1 ? x.at : null,
       view: x.view === 'above' ? 'above' : 'space', terrain: x.terrain !== false,
-      overlay: ['grade', 'power', 'hr'].includes(x.overlay) ? x.overlay : 'gap',
+      overlay: ['grade', 'power', 'hr', 'elevation'].includes(x.overlay) ? x.overlay : 'gap',
       speed: [.5, 2].includes(x.speed) ? x.speed : 1, large: x.large === true })
     if (rows.length === 32) break
   }

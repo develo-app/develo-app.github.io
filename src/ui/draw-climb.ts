@@ -110,7 +110,7 @@ export function outline(c: Climb, wide: number, perMeter: number, height: number
 }
 
 /** The road from above, with a ring at the foot and a solid dot at the top. With a `height` it fills that size, keeps clear of the top left `corner`, and can be drawn on. */
-export interface RoadMap { svg: SVGElement; /** The space in pixels between stretches of road that run beside each other, as in hairpins. */ room: number; xy: (share: number) => [x: number, y: number]; /** The points of the road between two places. */ line: (from: number, to: number) => string; /** The place nearest to a point, or null when the road is farther away than `reach`. */ nearest: (x: number, y: number, reach: number) => number | null }
+export interface RoadMap { svg: SVGElement; /** The space in pixels between stretches of road that run beside each other, as in hairpins. */ room: number; xy: (share: number) => [x: number, y: number]; /** Where a place on earth is in the picture, and the place on earth of a point in it. */ place: (lat: number, lng: number) => [x: number, y: number]; earth: (x: number, y: number) => [lat: number, lng: number]; /** The points of the road between two places. */ line: (from: number, to: number) => string; /** The place nearest to a point, or null when the road is farther away than `reach`. */ nearest: (x: number, y: number, reach: number) => number | null }
 export function roadMap(c: Climb, width: number, height = 0, corner: [number, number] = [0, 0]): RoadMap | null {
   const d = c.detail, path: ArrayLike<number>[] = height && (d?.road.length ?? 0) >= 10 ? d!.road : d?.path ?? []; if (path.length < 10) return null
   const pad = height ? 24 : 8, k = Math.cos(path[0]![0]! * Math.PI / 180), x = path.map(p => p[1]! * k), y = path.map(p => -p[0]!), x0 = Math.min(...x), y0 = Math.min(...y), w = Math.max(...x) - x0, t = Math.max(...y) - y0
@@ -126,7 +126,8 @@ export function roadMap(c: Climb, width: number, height = 0, corner: [number, nu
   const gaps: number[] = [], hop = Math.max(1, Math.round(last / 250)), gone = [0]; for (let i = 1; i <= last; i++) gone.push(gone[i - 1]! + Math.hypot(P[i]![0] - P[i - 1]![0], P[i]![1] - P[i - 1]![1]))
   if (height) for (let i = 0; i <= last; i += hop) { let near = Infinity; for (let j = 0; j <= last; j += hop) { const arc = Math.abs(gone[i]! - gone[j]!), q = Math.hypot(P[i]![0] - P[j]![0], P[i]![1] - P[j]![1]); if (arc > 12 && arc > q * 2.2 && q < near) near = q } gaps.push(near) }
   const room = gaps.sort((a, b) => a - b)[Math.floor(gaps.length * 0.15)] ?? Infinity
-  return { svg, xy, room,
+  const ox = P[0]![0] - x[0]! * scale, oy = P[0]![1] - y[0]! * scale
+  return { svg, xy, room, place: (lat, lng) => [lng * k * scale + ox, -lat * scale + oy], earth: (px, py) => [(oy - py) / scale, (px - ox) / scale / k],
     line: (from, to) => { const a = xy(from), b = xy(to), i = Math.floor(from * last) + 1, j = Math.ceil(to * last) - 1; return [`${a[0].toFixed(2)},${a[1].toFixed(2)}`, ...text.slice(i, j + 1), `${b[0].toFixed(2)},${b[1].toFixed(2)}`].join(' ') },
     nearest: (px, py, reach) => { let least = reach, found: number | null = null; for (let i = 0; i < last; i++) { const p = P[i]!, q = P[i + 1]!, ex = q[0] - p[0], ey = q[1] - p[1], v = Math.max(0, Math.min(1, ((px - p[0]) * ex + (py - p[1]) * ey) / (ex * ex + ey * ey || 1))), far = Math.hypot(p[0] + ex * v - px, p[1] + ey * v - py); if (far < least) { least = far; found = (i + v) / last } } return found } }
 }

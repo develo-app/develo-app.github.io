@@ -7,7 +7,7 @@ import type { Attempt, Player } from './climb-play.ts'
 import { h, s } from './dom.ts'
 import { bands, gradesOf } from './draw-climb.ts'
 import type { Replay, Overlay } from './replay-settings.ts'
-import { bpm, clock, distance } from './format.ts'
+import { bpm, clock, distance, height } from './format.ts'
 import './css/climb3d.css'
 
 export const ICONS = { play: 'M4 1.8 L14 8 L4 14.2 Z', pause: 'M3 2h4v12H3zM9 2h4v12H9z', follow: 'M8 1a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z', reset: 'M3 8a5 5 0 1 0 1.6-3.7M4.8 1.2v3.4h3.4' }
@@ -21,7 +21,7 @@ export const label = (b: HTMLElement, name: string, shape: keyof typeof ICONS) =
 /** The part of a name before the comma, when that is enough to tell the attempts apart. */
 const shortName = (name: string, all: Attempt[]) => { const cut = (v: string) => v.split(',')[0]!; return all.every((a, i) => all.every((b, k) => i === k || cut(a.name) !== cut(b.name))) ? cut(name) : name }
 
-export interface ViewOptions { road: Climb; section?: boolean; pacing?: boolean; replay: Replay; save: () => void }
+export interface ViewOptions { road: Climb; section?: boolean; pacing?: boolean; replay: Replay; save: () => void; /** The climb is on real land, so a map can show it. */ real?: boolean; /** The foot of the climb above the sea in meters, once the map has told. */ foot?: number }
 export const gapLabel = (v: number) => Math.abs(Math.round(v)) < 60 ? `${Math.abs(Math.round(v))} s` : clock(Math.abs(v))
 
 /** Power and heart rate follow each marker. The gap and grade refer to the common distance. */
@@ -37,7 +37,7 @@ export function dash(climbs: Attempt[], play: Player, press: () => void, choose:
   const transport = h('div', {}, h('div', { class: 'replay-transport' }, start, slider, far, speed), power.el)
   const marks = climbs.map((v, i) => h('div', { class: `climb3d-mark ${i ? 'ring' : 'bead'} ${v.css}` }, h('b')))
   const readings = climbs.map(() => h('strong'))
-  const modes: [Overlay, string][] = [['gap', play.duo ? 'Time gap' : 'Time'], ['power', 'Power'], ['hr', 'Heart rate'], ['grade', 'Gradient']]
+  const modes: [Overlay, string][] = [['gap', play.duo ? 'Time gap' : 'Time'], ['power', 'Power'], ['hr', 'Heart rate'], ['grade', 'Gradient'], ['elevation', 'Elevation']]
   const overlay = h('select', { 'aria-label': 'Replay overlay', change: () => { replay.overlay = overlay.value as Overlay; update(); save() } },
     ...modes.map(([id, name]) => h('option', { value: id, selected: replay.overlay === id }, name)))
   const rows = climbs.map((v, i) => h('p', {}, h('i', { class: `climb3d-dot ${i ? 'ring' : 'bead'} ${v.css}` }),
@@ -53,11 +53,12 @@ export function dash(climbs: Attempt[], play: Player, press: () => void, choose:
     const where = distance(c.meters * place, 2)
     const slope = percent(grades[Math.min(grades.length - 1, Math.floor(place * grades.length))]!)
     put(far, where); slider.setAttribute('aria-valuetext', `${where}, gradient ${slope}`)
-    grade.hidden = mode !== 'grade'
-    if (!grade.hidden) put(grade, slope)
+    grade.hidden = mode !== 'grade' && mode !== 'elevation'
+    if (mode === 'grade') put(grade, slope)
+    else if (mode === 'elevation') { const up = along(c.detail!.meters, place) - c.detail!.meters[0]!; put(grade, options.foot === undefined ? `${height(up)} up` : `${height(options.foot + up)}, ${height(up)} up`) }
     const gap = play.duo ? Math.round(play.timeAt(1, place) - play.timeAt(0, place)) : 0
     rows.forEach((row, i) => {
-      row.hidden = mode === 'grade'
+      row.hidden = mode === 'grade' || mode === 'elevation'
       if (row.hidden) return
       const d = climbs[i]!.climb.detail!, diff = i ? -gap : gap
       if (mode === 'gap') put(readings[i]!, !play.duo ? clock(play.timeAt(i, place)) : diff > 0 ? gapLabel(diff) + ' ahead' : diff < 0 ? gapLabel(diff) + ' behind' : 'Level')

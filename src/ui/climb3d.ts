@@ -8,6 +8,9 @@ import type { Attempt, Player } from './climb-play.ts'
 import { along, aside, buildRoad, clamp, eyeOf, fit, hidden, mix, mixOrbit, mixVec, overview, pick, placeOn, poseOf, project, sway, track, trackPose } from './climb3d-road.ts'
 import type { Frame, Orbit, Pose, Road3, Track, Vec } from './climb3d-road.ts'
 import type { Stage } from './climb3d-scene.ts'
+import { areaAround, type Name } from '../calc/land.ts'
+import { behindLand, liftOver, realRelief, type RealRelief } from './climb-terrain.ts'
+import { landAllowed, landFor, nameTag, paintMap } from './land.ts'
 import { h } from './dom.ts'
 import { shade } from './draw-climb.ts'
 import { height as heightOf, inUnits, measure as unitsNow } from './format.ts'
@@ -39,7 +42,7 @@ const TURN = { degrees: 14, secs: 2.4 }, DRIFT = 14
 const saved: Saved[] = [], live = new Set<Climb3d>()
 let watcher: MutationObserver | null = null
 
-interface Label { el: HTMLElement; stem: HTMLElement; share: number; rank: number; w: number; h: number; long: number; side: number; on: boolean; must: boolean; clearAt: number }
+interface Label { el: HTMLElement; stem: HTMLElement; share: number; rank: number; w: number; h: number; long: number; side: number; on: boolean; must: boolean; clearAt: number; /** A place away from the road. */ spot?: Vec }
 /** `play` is the clock. Without one, the view starts its own. */
 export function climb3d(climbs: Attempt[], title: string, width: number, play: Player, options: ViewOptions): Climb3d | null {
   const first = climbs[0], road = first && buildRoad(options.road)
@@ -57,13 +60,14 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
   const { replay } = options
   const ride = button('', () => trail()), reset = mini('Reset view', ICONS.reset, () => goHome())
   const terrain = button('Terrain', () => {
-    replay.terrain = !replay.terrain; stage?.relief(replay.terrain); describe(); options.save(); wake()
+    replay.terrain = !replay.terrain; stage?.relief(replay.terrain); describe(); options.save(); if (real) { relabel(); refit() } sort = true; wake()
   })
   const measures = unitsNow(), rung = inUnits([50, 100, 200, 250, 500, 1000], [20, 50, 100, 200, 250, 500]).find(q => (Math.max(...up) - Math.min(...up)) * measures.high / q <= 9) ?? inUnits(2000, 1000)
   const note = h('span', { class: 'replay-caption' })
+  let real: RealRelief | null = null, names: Name[] = [], state = '', lifted = 0
   function describe() {
     terrain.setAttribute('aria-pressed', String(replay.terrain))
-    note.textContent = [replay.terrain ? 'Illustrative terrain' : 'Road only', r.tall === 1 ? 'True scale' : `Heights × ${r.tall}`].join(' · ')
+    note.textContent = [!replay.terrain ? 'Road only' : real ? 'Real terrain' : state || 'Illustrative terrain', r.tall === 1 ? 'True scale' : `Heights × ${r.tall}`].join(' · ')
   }
   describe()
   const zoom = h('div', { class: 'replay-zoom' },
@@ -79,10 +83,17 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
   const whole = length / measures.per, level = (share: number) => along(up, share)
   function relabel() {
     const room = clamp(W / 190, 3, 6); unit = [0.1, 0.25, 0.5, 1, 2, 5].find(u => whole / u <= room) ?? 10
-    const now = `${large} ${unit} ${W > 570} ${W > 490}`; if (now === built) return; built = now; labels = []; layer.replaceChildren(...[...marks].reverse())
+    const now = `${large} ${unit} ${W > 570} ${W > 490} ${!!real && replay.terrain} ${options.foot !== undefined}`; if (now === built) return; built = now; labels = []; layer.replaceChildren(...[...marks].reverse())
     const label = (css: string, share: number, rank: number, must: boolean, ...kids: (Node | string)[]) => { const stem = h('i', {}), box = h('div', { class: `climb3d-label ${css}` }, h('span', {}, ...kids), stem); layer.append(box); labels.push({ el: box, stem, share, rank, w: 0, h: 0, long: 12, side: 0, on: false, must, clearAt: 0 }) }
-    label('top', 1, 3, true, h('i', { class: 'climb3d-dots' }), h('b', {}, options.section ? 'End' : 'Top'), W > 570 ? ` ${heightOf(up.at(-1)! - up[0]!)} up` : '')
-    if (W > 490) label('start', 0, 4.5, true, h('b', {}, 'Start'))
+    label('top', 1, 3, true, h('i', { class: 'climb3d-dots' }), h('b', {}, options.section ? 'End' : 'Top'), W > 570 ? options.foot === undefined ? ` ${heightOf(up.at(-1)! - up[0]!)} up` : ` ${heightOf(options.foot + up.at(-1)! - up[0]!)} · ${heightOf(up.at(-1)! - up[0]!)} up` : '')
+    if (W > 490) label('start', 0, 4.5, true, h('b', {}, 'Start'), options.foot !== undefined && W > 570 ? ` ${heightOf(options.foot)}` : '')
+    if (real && replay.terrain) {
+      const most: Record<string, number> = W > 570 ? { town: 6, peak: 5, water: 4, road: 5 } : { town: 3, peak: 2, water: 1, road: 1 }, ranks = { town: 5.5, peak: 6, water: 8, road: 12 }
+      for (const n of names) if (most[n.kind]!-- > 0) {
+        const [x, z] = r.spot(...n.at), stem = h('i', {}), box = h('div', { class: `climb3d-label land ${n.kind}` }, nameTag(n).firstElementChild!, stem); layer.append(box)
+        labels.push({ el: box, stem, share: 0, rank: ranks[n.kind] + n.rank / 10, w: 0, h: 0, long: 12, side: 0, on: false, must: false, clearAt: 0, spot: [x, real.ground(x, z), z] })
+      }
+    }
     const worst = r.grades.indexOf(Math.max(...r.grades)), share = (worst + 0.5) / r.grades.length
     if (W > 570) label('steep', share, 5, true, h('i', { class: `swatch ${shade(r.grades[worst]!)}` }), 'Steepest ', h('b', {}, percent(r.grades[worst]!)))
     if (W > 570) {
@@ -91,6 +102,29 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
       for (let q = unit; q < whole - unit * 0.3; q += unit) label('mile', q / whole, 20 + Math.round(q / unit) % 2, false, `${+q.toFixed(2)} ${measures.far}`)
     }
     stage?.spacing(unit * measures.per); measure()
+  }
+  const pointOf = (l: Label): Vec => l.spot ?? placeOn(r, l.share)
+  /** Turns the camera high enough to see most of the road over the hills in front of it. */
+  function outlook(f: Frame): Orbit {
+    const flat = fit(r, best!.turn, best!.tilt, FOV, f); if (!real || !replay.terrain) return flat
+    const some = r.few.filter((_, i) => i % 6 === 0); let top = flat, most = -1
+    for (const turn of [0, .5, -.5, 1, -1]) for (let tilt = best!.tilt; tilt < 1.12; tilt += .08) { const o = fit(r, best!.turn + turn, tilt, FOV, f), at = poseOf(o, FOV).at, seen = some.filter(p => !behindLand(real!.ground, at, [p[0], p[1] + .5, p[2]])).length / some.length - Math.abs(turn) * .06 - (tilt - best!.tilt) * .22; if (seen > most + 1e-6) { most = seen; top = o } }
+    return top
+  }
+  function refit() {
+    if (!frameNow || !best) return; home = outlook(frameNow); stage?.sunFrom(home.turn)
+    if (mode === 'tour') aimStart(); else if (mode === 'still' && !moved) goHome()
+  }
+  /** Loads the real land and puts it in place of the drawn hills. */
+  async function bring() {
+    if (!options.real || real || !landAllowed()) return; state = 'Loading the real terrain'; describe()
+    try {
+      const k = await landFor(areaAround(d.road, .42, Math.min(1100, 62 / r.scale)), c); if (gone || !stage) return
+      real = realRelief(r, k); stage.land(real, paintMap(k, W < 600 ? 1024 : 2048)); options.foot = k.foot
+      const { area } = k.grid, edge = (p: readonly [number, number]) => Math.max(Math.abs((p[0] - area.south) / (area.north - area.south) * 2 - 1), Math.abs((p[1] - area.west) / (area.east - area.west) * 2 - 1)); names = k.names.filter(n => edge(n.at) < .84)
+      state = ''; relabel(); refit(); ui.update()
+    } catch { state = 'Illustrative terrain · The real one could not be loaded' }
+    if (!gone) { describe(); sort = true; wake() }
   }
   const measure = () => { for (const l of labels) { l.w = l.el.offsetWidth; l.h = (l.el.firstElementChild as HTMLElement).offsetHeight } }
 
@@ -173,6 +207,10 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
       }
       aim = poseOf(orbit, FOV)
     }
+    if (real && replay.terrain) {
+      const need = liftOver(real.ground, aim.at, aim.to) - aim.at[1]; lifted += (need - lifted) * (!shown || still.matches ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(need - lifted) > .02) busy = true
+      aim = { ...aim, at: [aim.at[0], Math.max(aim.at[1] + lifted, real.ground(aim.at[0], aim.at[2]) + 1), aim.at[2]] }
+    }
     const stirred = !shown || Math.hypot(...aim.at.map((v, i) => v - shown!.at[i]!), ...aim.to.map((v, i) => v - shown!.to[i]!)) > 1e-3
     if (quiet && mode === 'still' && !busy) { quiet = false; sort = true; layer.classList.remove('quiet') }
     const want = quiet ? 0 : 1; if (clear !== want) { clear = still.matches ? want : clamp(clear + (want ? dt / 0.3 : -1), 0, 1); busy = true }
@@ -205,11 +243,11 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
     if (mode === 'follow') { for (const l of labels) shownAs(l, false); return false }
     const taken: Box[] = [[0, 0, corner.offsetWidth + 17, corner.offsetHeight + 18], [W - 51, 0, W, W < 580 ? 120 : 148], [0, H - 36, note.offsetWidth + 16, H]], free = (a: Box) => taken.every(b => a[0] > b[2] + 8 || a[2] < b[0] - 8 || a[1] > b[3] + 5 || a[3] < b[1] - 5); let again = false
     for (const l of [...labels].sort((a, b) => a.rank - b.rank)) {
-      const p = placeOn(r, l.share), q = onScreen(e, p)
-      if (!(q[2] > 1 && q[0] > -10 && q[0] < W + 10 && q[1] > 14 && q[1] < H + 4) || (!l.must && hidden(r, e.pose.at, p))) { shownAs(l, false); continue }
-      const inset = clamp(q[0], l.w / 2 + 2, W - l.w / 2 - (q[1] < 190 ? 64 : 2)) - q[0], lengths = l.rank === 3 ? [30, 22, 14] : l.must ? [22, 40, 58, 78] : [22, 40, 58]
+      const p = pointOf(l), q = onScreen(e, p), over = real && replay.terrain ? real.ground : null
+      if (!(q[2] > 1 && q[0] > -10 && q[0] < W + 10 && q[1] > 14 && q[1] < H + 4) || (!l.must && (over ? behindLand(over, e.pose.at, [p[0], p[1] + .4, p[2]]) : hidden(r, e.pose.at, p)))) { shownAs(l, false); continue }
+      const inset = clamp(q[0], l.w / 2 + 2, W - l.w / 2 - (q[1] < 190 ? 64 : 2)) - q[0], lengths = l.spot ? [10, 20, 34] : l.rank === 3 ? [30, 22, 14] : l.must ? [22, 40, 58, 78] : [22, 40, 58]
       // A label that is up already keeps its side while there is room.
-      const sides: [side: number, long: number][] = [...(l.on ? [[l.side, l.long] as [number, number]] : []), ...lengths.map((v): [number, number] => [inset, v])]
+      const sides: [side: number, long: number][] = [...(l.on ? [[l.side, l.long] as [number, number]] : []), ...lengths.map((v): [number, number] => [inset, v]), ...(l.spot ? [[l.w / 2 + 9, 2], [-l.w / 2 - 9, 2], [l.w / 2 + 9, -18], [-l.w / 2 - 9, -18]] as [number, number][] : [])]
       const box = ([side, long]: [number, number]): Box => [q[0] + side - l.w / 2, q[1] - long - l.h, q[0] + side + l.w / 2, q[1] - long]
       const found = sides.find(v => { const b = box(v); return b[1] > 1 && b[0] >= 0 && b[2] <= W && free(b) })
       if (!found) { shownAs(l, false); continue }
@@ -223,7 +261,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
     let waiting = false
     for (const l of labels) {
       if (!l.on) continue
-      const q = onScreen(e, placeOn(r, l.share)), x = q[0] + l.side, y = q[1] - l.long - l.h
+      const q = onScreen(e, pointOf(l)), x = q[0] + l.side, y = q[1] - l.long - l.h
       if (beads.some(b => x - l.w / 2 < b[2] && x + l.w / 2 > b[0] && y < b[3] && y + l.h > b[1])) l.clearAt = 1.6; else if (l.clearAt > 0) { l.clearAt -= dt; waiting = true }
       l.el.classList.toggle('aside', l.clearAt > 0); l.el.style.visibility = q[2] > 1 ? '' : 'hidden'
       l.el.style.transform = `translate3d(${(x - l.w / 2).toFixed(2)}px, ${y.toFixed(2)}px, 0)`; l.stem.style.height = `${Math.max(0, l.long).toFixed(1)}px`; l.stem.style.left = `${clamp(l.w / 2 - l.side, 6, l.w - 6).toFixed(1)}px`
@@ -240,7 +278,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
     const w = stageBox.clientWidth, t = stageBox.clientHeight; if (!stage || !w || !t || (w === W && t === H && home)) return
     W = w; H = t; stage.size(w, t, Math.min(2, Math.max(1, devicePixelRatio))); relabel()
     const narrow = w < 600, before = home; frameNow = { width: w, height: t, top: narrow ? 36 : 22, right: narrow ? 52 : 83, bottom: narrow ? 47 : 48, left: narrow ? 22 : 58, weight: 1, flag: 42 }
-    best ??= overview(r, FOV, FRAMES); home = fit(r, best.turn, best.tilt, FOV, frameNow); calm = drift = null; if (mode === 'tour') aimStart(); stage.sunFrom(home.turn)
+    best ??= overview(r, FOV, FRAMES); home = outlook(frameNow); calm = drift = null; if (mode === 'tour') aimStart(); stage.sunFrom(home.turn)
     // A view that was turned by hand keeps its direction and how close it is.
     if (moved && before && goal) { const k = home.far / before.far; goal = { ...goal, far: goal.far * k }; orbit = orbit && { ...orbit, far: orbit.far * k } } else if (mode !== 'tour') orbit = goal = null
     if (play.playing && mode === 'still') sway2()
@@ -254,7 +292,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
     try {
       if (!scene) throw new Error('not loaded')
       stage = scene.createStage(target, r, { rung: rung / measures.high * r.scale * r.tall }, climbs.length)
-      stage.relief(replay.terrain); ride.disabled = terrain.disabled = false
+      stage.relief(replay.terrain); ride.disabled = terrain.disabled = false; void bring()
     } catch { if (el.unavailable) { el.unavailable(); return } el.classList.add('none'); el.replaceChildren(h('p', { class: 'note' }, scene ? 'This browser can’t draw the 3-D view. The profile and the view from above have the same road.' : 'The 3-D view could not be loaded. The profile and the view from above have the same road.')); dispose(false); return }
     target.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!gone) { cancelAnimationFrame(frame); frame = 0; say('The 3-D view was stopped by the browser.', true) } })
     target.addEventListener('webglcontextrestored', () => { wait.hidden = true; layer.hidden = false; colors(); if (home) stage?.sunFrom(home.turn); wake() })

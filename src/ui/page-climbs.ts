@@ -11,6 +11,7 @@ import { along } from './climb3d-road.ts'
 import { dash, gapLabel, percent } from './climb-dash.ts'
 import { rememberReplay, replayFor } from './replay-settings.ts'
 import { climbMap } from './climb-map.ts'
+import { landCredits, landLine } from './climb-land.ts'
 import { player, type Attempt as Played } from './climb-play.ts'
 import { climb3d } from './climb3d.ts'
 import { day } from '../words.ts'
@@ -140,6 +141,8 @@ export function climbPage(id: string, width: number, render: () => void, first =
   const short = (t: Time) => t === best && again ? 'Best' : t === last && again ? 'Latest' : day(t.ride.date)
   const whole = wholeOf(r)
   const title = h('div', { class: 'climbs-title' }), heading = h('h1', { class: titleOf(r).length > 32 ? 'climbs-long' : '' }, titleOf(r)), rename = h('button', { type: 'button', class: 'climbs-rename', click: () => { const f = namer(r, render, () => { title.replaceChildren(heading, rename); rename.focus() }); title.replaceChildren(heading, f); f.querySelector('input')!.focus() } }, r.named ? 'Rename' : 'Name this climb'); title.append(heading, rename)
+  // The roads of Zwift lie somewhere else than their positions say, and the made-up riders ride made-up roads.
+  const real = state.source.own && !r.indoor && (c.detail?.road.length ?? 0) >= 20, land = real ? landLine(c, r.named, name => { nameClimb(r, name); render() }, render) : null
   const wide = width > 820, side = wide ? Math.max(316, Math.round(width * .31)) : width
   const split = h('div'), list = h('div'), chartBox = h('div', { class: 'climbs-chart' }), gains = h('div', { class: 'replay-splits' })
   const readout = h('div', { class: 'climbs-readout' }), picture = h('div', { class: 'climbs-picture' })
@@ -198,7 +201,7 @@ export function climbPage(id: string, width: number, render: () => void, first =
     const runs = section ? all.map(t => ({ ...t, climb: cut(t.climb) })) : all
     const course = choice ? source.climb : c
     const current = cut(course), grades = gradesOf(current)
-    const options = { road: current, replay, save, section: !!section, pacing: !!choice }
+    const options = { road: current, replay, save, section: !!section, pacing: !!choice, real }
     const position = section ? climbPlace(0) : choice ? climbPlace(view.at) : place
     const idParts = [rider, r!.id, duel.a, duel.b, index, choice?.source, choice?.mode, pacing?.value]
     const play = player(runs, position.get(), { id: JSON.stringify(idParts), speed: replay.speed,
@@ -366,7 +369,7 @@ export function climbPage(id: string, width: number, render: () => void, first =
         picture.querySelector<HTMLElement>('.pills [aria-pressed=true]')?.focus({ preventScroll: true })
       })
       tools.append(unavailable ? h('span', { class: 'note' }, 'Map view · 3D unavailable') : toggle, ...(space ? space.tools : []), expand)
-      picture.replaceChildren(tools, h('div', { class: 'climbs-space' }, space || above!.el), ...impact)
+      picture.replaceChildren(...(land ? [land] : []), tools, h('div', { class: 'climbs-space' }, space || above!.el), ...(land ? landCredits() : []), ...impact)
     }
     road()
     if (start) restart()

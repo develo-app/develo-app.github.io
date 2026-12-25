@@ -58,6 +58,10 @@ export interface Road3 {
   /** Average steepness in 60 even steps, and the stretches that share a color. */
   grades: number[]; blocks: Block[]
   box: { lo: Vec; hi: Vec }
+  /** Turns a place on the map into a place in the picture, and back. */
+  spot(lat: number, lng: number): [x: number, z: number]; place(x: number, z: number): [lat: number, lng: number]
+  /** The height in the picture of so many meters above the foot. */
+  level(up: number): number
   /** The road in fewer pieces, to find what is hidden behind what. */
   few: Vec[]
 }
@@ -98,7 +102,8 @@ export function buildRoad(c: Climb): Road3 | null {
   const every = Math.max(1, Math.floor(n / 260)), few: Vec[] = []
   for (let i = 0; i <= n; i += every) few.push([x[i]!, y[i]!, z[i]!])
   if ((few.length - 1) * every < n) few.push([x[n]!, y[n]!, z[n]!])
-  return { n, x, y, z, ax, az, left: edge(-1), right: edge(1), width, base: 0, slab, meters: c.meters, scale, tall, grades: gradesOf(c), blocks: blocksOf(c), box: { lo: [Math.min(...x), 0, Math.min(...z)], hi: [Math.max(...x), Math.max(...y), Math.max(...z)] }, few }
+  return { n, x, y, z, ax, az, left: edge(-1), right: edge(1), width, base: 0, slab, meters: c.meters, scale, tall, grades: gradesOf(c), blocks: blocksOf(c), box: { lo: [Math.min(...x), 0, Math.min(...z)], hi: [Math.max(...x), Math.max(...y), Math.max(...z)] }, few,
+    spot: (lat, lng) => [((lng - lng0) * east - cx) * scale, (-(lat - lat0) * 111195 - cz) * scale], place: (px, pz) => [lat0 - (pz / scale + cz) / 111195, lng0 + (px / scale + cx) / east], level: v => slab + (v - low) * scale * tall }
 }
 
 export function placeOn(r: Road3, share: number, side = 0): Vec {

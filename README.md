@@ -48,7 +48,7 @@ The replay also shows the steady power assessment available that morning. A sepa
 
 On a climb, **Climb history** compares elapsed time, average power or pacing over two periods. Select an attempt to replay it, or choose **Plan for this climb** to set a date.
 
-On Climbs, pick two attempts to replay them together. The markers and power lines share one clock. Drag across the power chart to replay a surge or a recovery. The chart uses five-second averages when they match the climb clock and the timed climb samples otherwise. **Compare rides** shows both attempts at the same distance. The replay follows the recorded road. Surrounding terrain is illustrative and can be switched off. The view shows how much it exaggerates elevation.
+On Climbs, pick two attempts to replay them together. The markers and power lines share one clock. Drag across the power chart to replay a surge or a recovery. The chart uses five-second averages when they match the climb clock and the timed climb samples otherwise. **Compare rides** shows both attempts at the same distance. The replay follows the recorded road. Around it, the hills are drawn until the rider turns on **Real terrain**. Climbs ridden outdoors then lie on the real land, with towns, peaks, water, roads, and elevations above sea level, in both the 3D and the map view. The page also says which road the climb follows and which town is near, and offers that as a name. Elevations come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) and the map from [OpenFreeMap](https://openfreemap.org), with data from OpenStreetMap. The browser asks these services only after the rider agrees, because the tiles show them roughly where the climb is. Climbs in Zwift and those of the made-up riders keep the drawn hills. The view shows how much it exaggerates elevation.
 
 Select a bar under **Time gained and lost** to compare the same stretch of both attempts. The table shows the gradient, split times, time-weighted power and heart rate, and power for each half of the distance. **Replay section** starts both clocks at zero on that stretch. Use the arrows to move between sections or **Whole climb** to return. Single rides show elapsed time for each section.
 
@@ -130,7 +130,7 @@ The calculations were first written in R, and the two versions are compared on m
 
 ## Privacy
 
-Develo runs entirely in the browser, and rides and settings are kept there. There are no analytics, and the built page is set to block anything from other websites, apart from requests to intervals.icu. All of the rides in this repository are made up. The [privacy page](privacy.html) covers what is kept in the browser and what is read from intervals.icu.
+Develo runs entirely in the browser, and rides and settings are kept there. There are no analytics, and the built page is set to block anything from other websites, apart from requests to intervals.icu and, after the rider turns on real terrain, to the two map services. All of the rides in this repository are made up. The [privacy page](privacy.html) covers what is kept in the browser and what is read from intervals.icu.
 
 ## License
 
