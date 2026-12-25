@@ -2,6 +2,7 @@
 import { suggestedName, type Where } from '../calc/land.ts'
 import type { Climb } from '../calc/climbs.ts'
 import { h } from './dom.ts'
+import { countStep } from './count.ts'
 import { distance } from './format.ts'
 import { landAllowed, language, whereFor } from './land.ts'
 import { setMaps, settings } from './settings.ts'
@@ -31,7 +32,7 @@ export function placeLine(c: Climb): HTMLElement | null {
 /** Who made the map. It stands below the picture. */
 export const landCredits = () => landAllowed() ? [h('p', { class: 'note land-credits' }, ...mapCredits())] : []
 export function landLine(c: Climb, named: boolean, rename: (name: string) => void, render: () => void): HTMLElement {
-  const box = h('div', { class: 'climbs-land' }), answer = (yes: boolean) => { setMaps(yes); if (yes) render(); else draw() }
+  const box = h('div', { class: 'climbs-land' }), answer = (yes: boolean) => { setMaps(yes); if (yes) countStep('real terrain on'); if (yes) render(); else draw() }
   function draw() {
     if (landAllowed()) {
       const text = h('p', {}, h('span', { class: 'note' }, 'Looking up where this is')); box.replaceChildren(text)

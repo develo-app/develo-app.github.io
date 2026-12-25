@@ -3,6 +3,7 @@ import { icuText } from '../calc/icu-workout.ts'
 import { dayOf, isoOf } from '../calc/plan.ts'
 import { idOf, printOf, syncCalendar, type CalendarProblem, type Entry, type Written } from '../connect/calendar.ts'
 import { day } from '../words.ts'
+import { countStep } from './count.ts'
 import { h } from './dom.ts'
 import { planTime } from './draw-plan.ts'
 import { watts } from './format.ts'
@@ -88,7 +89,7 @@ export function calendarButton(host: HTMLElement, c: Coming, k: Kept): HTMLEleme
       ready && !s.on && h('p', { class: 'note' }, 'If Develo does not have permission for your calendar yet, Intervals.icu asks you for it first.'),
       h('div', { class: 'plan-row' }, ...(s.on ? [h('button', { type: 'button', class: 'button', id: 'sync-now', click: () => { const v = read(); save({ ...v, written: Object.fromEntries(Object.entries(v.written).filter(([, x]) => x !== 'gone')), last: '', problem: null }); close(); void send(want, isoOf(c.start)) } }, 'Send now'), quiet('sync-stop', 'Stop and leave the entries', () => { void stop(false, c); close() }), quiet('sync-remove', 'Stop and remove upcoming entries', () => { void stop(true, c); close() })]
         : ready ? [h('button', { type: 'button', class: 'button', id: 'sync-on', click: async () => {
-          save({ ...EMPTY, on: true }); const access = await calendarAccess(); if (access?.may) { close(); void send(want, isoOf(c.start)) } else { const why = await connectCalendar(); if (why) { save(EMPTY); modal.querySelector('.plan-row')?.before(h('p', { role: 'alert' }, why)) } }
+          save({ ...EMPTY, on: true }); const access = await calendarAccess(); if (access?.may) { countStep('calendar on'); close(); void send(want, isoOf(c.start)) } else { const why = await connectCalendar(); if (why) { save(EMPTY); modal.querySelector('.plan-row')?.before(h('p', { role: 'alert' }, why)) } }
         } }, 'Send my plan')] : []), quiet('sync-close', s.on ? 'Close' : 'Not now', close)))
     host.append(modal); modal.showModal()
   }

@@ -1,5 +1,8 @@
 // The first page a visitor sees: what Develo does, two pictures of a made-up rider, and the choice of a rider to look around with.
 import { canConnect } from '../connect/connect.ts'
+import { connectButton } from './connect-button.ts'
+import { newsForm } from './news.ts'
+import { HEADLINE } from './share.ts'
 import { day } from '../words.ts'
 import { h } from './dom.ts'
 import { map, profile } from './draw-climb.ts'
@@ -34,11 +37,12 @@ export function welcomePage(width: number): Page {
     if (c) drawClimb(c.road, c.climb); else climb.box.remove()
   })
 
-  return { hero: hero('welcome-hero', h('h1', {}, 'Cycling fitness from everyday rides'),
-      h('p', { class: 'lead' }, 'Develo uses the power and heart rate in your rides to show how your fitness is changing. It also compares your times on climbs and plans your workouts for the week.'),
-      h('div', { class: 'welcome-jump' }, h('button', { type: 'button', class: 'button', click: toChoices }, 'Choose a made-up rider'), h('a', { class: 'button quiet', href: go('your-rides') }, 'Use your own rides'), h('a', { class: 'button quiet', href: go('video') }, `Watch the video (${VIDEO_MINUTES} min)`))),
+  return { hero: hero('welcome-hero', h('h1', {}, HEADLINE),
+      h('p', { class: 'lead' }, 'Develo reads the power and heart rate in your rides. It shows whether you are getting fitter, suggests workouts for the next seven days, and compares every time you rode a climb. It is free and runs in your browser.'),
+      h('div', { class: 'welcome-jump' }, connectButton() || h('a', { class: 'button', href: go('your-rides') }, 'Use your own rides'), h('button', { type: 'button', class: 'button quiet', click: toChoices }, 'Try it with a made-up rider'), h('a', { class: 'button quiet', href: go('video') }, `Watch the video (${VIDEO_MINUTES} min)`)),
+      h('p', { class: 'welcome-how' }, canConnect() && 'Intervals.icu is a free training platform that can collect your rides from other apps and bike computers. ', h('a', { href: go('your-rides') }, canConnect() ? 'Or open ride files' : 'Open ride files'))),
     body: [h('div', { class: 'welcome-pictures' }, fitness.box, climb.box),
-      h('div', { class: 'welcome-start' }, choices, ownRides())] }
+      h('div', { class: 'welcome-start' }, choices, ownRides()), newsForm()] }
 }
 
 /** A picture's place on the page, held open until the picture is ready. */
@@ -51,7 +55,7 @@ function picture(title: string, [more, page]: [string, string], shown: Source) {
 
 function ownRides() {
   return h('section', { class: 'welcome-own' }, h('h2', {}, 'Your own rides'),
-    h('div', { class: 'welcome-ways' }, h('a', { class: 'button', href: go('your-rides') }, 'Open ride files'), canConnect() && h('a', { class: 'button quiet', href: go('your-rides') }, 'Connect intervals.icu')),
+    h('div', { class: 'welcome-ways' }, connectButton(), h('a', { class: 'button quiet', href: go('your-rides') }, 'Open ride files')),
     h('dl', {}, h('dt', {}, 'Power meter'), h('dd', {}, 'Needed for almost everything, on the road or on a trainer.'),
       h('dt', {}, 'Heart rate'), h('dd', {}, 'Needed for the fitness comparison.'),
       h('dt', {}, 'Privacy'), h('dd', {}, 'Rides stay in your browser. ', h('a', { href: './privacy.html' }, 'Privacy page'))))

@@ -3,6 +3,7 @@
 import { sortCopies } from '../calc/clean.ts'
 import type { RideSummary } from '../calc/evaluate.ts'
 import { fromGarmin, type Origin } from '../connect/activity.ts'
+import { countStep } from './count.ts'
 import { mayWrite } from '../connect/calendar.ts'
 import { finishSignIn, openAccount, originsOf, SIGN_IN_WHY, startSignIn, type Account, type Answer, type SignedIn, type SignInProblem, type Status } from '../connect/connect.ts'
 import { localDate } from '../demo.ts'
@@ -140,6 +141,7 @@ async function run(job: Job, heard: (r: Reading) => void) {
 }
 /** Files chosen while others are being read have to wait for their turn. */
 export async function addFiles(files: readonly File[]): Promise<void> {
+  if (files.length) countStep('files opened')
   if (!files.length) return
   waiting.push(...files); if (own.reading?.running) return
   while (waiting.length) {
@@ -190,7 +192,7 @@ async function finish(answer: Answer) {
   own.signingIn = true; tell('account')
   const r = own.signedIn = await finishSignIn(answer, store!); own.signingIn = false
   if (r.ok) {
-    await name()
+    countStep('connected'); await name()
     // A number for every ride made sense while there were only files. The account has an estimate for each ride, so from here on
     // the rider's own number counts for the last six weeks, as it does when it is entered in Settings.
     const t = riderSettings('own').threshold; if (t?.from === SINCE) { setRider('own', { threshold: null }); saveThreshold(t.watts) }
@@ -252,7 +254,7 @@ export function arriving(): string {
 }
 
 /** One line on a page, with a link to what helps. `to` is a page. */
-export interface Line { text: string; link: string; to: string }
+export interface Line { text: string; link: string; to: string; /** Nothing is on its way, so the page can offer the connection. */ offer?: true }
 /** Updates have to fail on this many days in a row before the pages say so. */
 const FAILING_DAYS = 3
 /** Why new rides do not come in from intervals.icu, for the pages that depend on them. Null when they do. */
@@ -275,7 +277,7 @@ export function demoLine(first = false, has = sources[0]!.own, s = own.status): 
   if (s?.at === 'failed' && s.why === 'withdrawn') return line(`Intervals.icu no longer accepts the connection. ${MADE_UP}`, 'Connect again')
   // An account that was read to the end without a usable ride is not waited for.
   if (s && s.at !== 'off' && s.at !== 'done' && s.at !== 'stopped' && !(s.checked && !s.counts.toFetch)) return s.at === 'waiting' || s.at === 'failed' ? line(`Your rides could not be downloaded yet. ${MADE_UP}`, 'See why') : line('Your rides are on their way. Until they are here, you see a made-up rider.', 'See the progress')
-  return line(MADE_UP, 'Use your own rides')
+  return { ...line(MADE_UP, 'Use your own rides'), offer: true }
 }
 
 /** Days without a ride after which the pages say so. */

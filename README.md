@@ -1,6 +1,6 @@
 # Develo
 
-Develo is a web app for tracking changes in cycling fitness, using power and heart rate from everyday rides. Fitness progress tracks several parts of fitness over time, from a 5-second sprint to power late in a long ride.
+Develo is a free web app for cyclists. It tracks changes in fitness from the power and heart rate of rides, plans the training week, and replays climbs in 3D. Fitness progress tracks several parts of fitness over time, from a 5-second sprint to power late in a long ride.
 
 Rides differ so much from day to day that it's hard to see progress by looking at them one at a time. In Develo, steady riding from recent weeks is compared with earlier steady riding at the same heart rate. The result is better, about the same, or slipping when there is a clear answer. Otherwise it is "Not enough rides yet" when there is too little to compare, or "Too close to call" when the change could still be chance. A change that is too close to call comes with its size or its likely range, and with the change that a clear answer needs. Every ride in the comparison is listed below the answer, along with the rides that were left out and the reason for each.
 
@@ -132,7 +132,7 @@ The calculations were first written in R, and the two versions are compared on m
 
 ## Privacy
 
-Develo runs entirely in the browser, and rides and settings are kept there. There are no analytics, and the built page is set to block anything from other websites, apart from requests to intervals.icu and, after the rider turns on real terrain, to the two map services. All of the rides in this repository are made up. The [privacy page](privacy.html) covers what is kept in the browser and what is read from intervals.icu.
+Develo runs entirely in the browser, and rides and settings are kept there. The built page is set to block anything from other websites, apart from requests to intervals.icu and, after the rider turns on real terrain, to the two map services. Visits can be counted with GoatCounter, and emails about Develo can be collected with Buttondown. Both are off until their names are set in `src/connect/services.ts`, and the [privacy page](privacy.html) says which of them a build uses. All of the rides in this repository are made up. The [privacy page](privacy.html) covers what is kept in the browser and what is read from intervals.icu.
 
 ## License
 

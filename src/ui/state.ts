@@ -3,6 +3,7 @@ import { asRidden } from '../calc/planned.ts'
 import { firstPartOf, sameRoad, type Climb } from '../calc/climbs.ts'
 import { evaluate, summarize, type Comparison, type Result, type RideSummary } from '../calc/evaluate.ts'
 import { withoutCopies, withoutSpikes } from '../calc/clean.ts'
+import { countStep } from './count.ts'
 import { allAttempts } from '../calc/attempts.ts'
 import { timedClimb, timedMiss, worldOf } from '../calc/places.ts'
 import { groupBy } from '../calc/stats.ts'
@@ -59,6 +60,7 @@ const PICKED = 'develo.demoRider'
 export const pickedRider = () => { try { const id = localStorage.getItem(PICKED); return sources.find(s => s.id === id && !s.own) } catch { return undefined } }
 export function pickRider(s: Source) {
   choose(s)
+  if (!s.own) countStep('made-up rider')
   if (!s.own) try { localStorage.setItem(PICKED, s.id) } catch { /* the welcome page is shown again next time */ }
 }
 

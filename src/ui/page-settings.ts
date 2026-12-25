@@ -1,4 +1,7 @@
 // Settings: what describes the rider, what describes the screen, and everything kept in this browser.
+import { COUNTER } from '../connect/services.ts'
+import { countOff, setCountOff } from './count.ts'
+import { shareButton } from './share.ts'
 import { mapCredits } from './climb-land.ts'
 import { VIDEO_MINUTES } from './page-video.ts'
 import { version } from '../../package.json'
@@ -118,7 +121,7 @@ export function settingsPage(): Page {
     tell(why ? `The rides could not be erased. ${WHY[why]}` : !ok ? BLOCKED : told ? 'Everything kept in this browser was erased' : 'Everything here was erased. Intervals.icu could not be told, so remove Develo in its settings as well.', null)
   }
 
-  const about = () => section('About', '', row('Tour', '', ['About a minute through the main pages, one part at a time.'], button('settings-tour', 'Take the tour', startTour)), row('Video', '', [`${VIDEO_MINUTES} minutes about what Develo does.`], h('a', { class: 'more', href: '#/video' }, 'Open')), h('div', { class: 'settings-about' }, h('p', {}, h('b', {}, `Develo ${version}`), '. Free to use and change under the MIT License. Copyright 2026 Jared Huling.'), h('p', {}, 'This is not medical advice.'), h('p', {}, 'Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift.', !canConnect() && ' Connecting an intervals.icu account is not possible yet.'), h('p', {}, h('a', { href: './privacy.html' }, 'Privacy'))))
+  const about = () => section('About', '', row('Tour', '', ['About a minute through the main pages, one part at a time.'], button('settings-tour', 'Take the tour', startTour)), row('Share', '', ['Send the link to someone who would like Develo.'], shareButton()), ...(COUNTER ? [row('Count visits', '', ['Develo counts how many people use each page, without cookies and without your rides or your name.'], choice('Count visits', countOff() ? 'off' : 'on', [['on', 'On'], ['off', 'Off']], v => setCountOff(v === 'off')))] : []), row('Video', '', [`${VIDEO_MINUTES} minutes about what Develo does.`], h('a', { class: 'more', href: '#/video' }, 'Open')), h('div', { class: 'settings-about' }, h('p', {}, h('b', {}, `Develo ${version}`), '. Free to use and change under the MIT License. Copyright 2026 Jared Huling.'), h('p', {}, 'This is not medical advice.'), h('p', {}, 'Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift.', !canConnect() && ' Connecting an intervals.icu account is not possible yet.'), h('p', {}, h('a', { href: './privacy.html' }, 'Privacy'))))
 
   const parts = () => [riding(), plan(), display(), names(), data(), about()]
   box.append(...parts())

@@ -37,7 +37,10 @@ import { idsOf } from './same-ride.ts'
 import { closeHelp, go, hero, plural, type Kid, type Page } from './shared.ts'
 import { applyTheme } from './settings.ts'
 import { resolveRoad } from './climb-links.ts'
+import { connectButton } from './connect-button.ts'
+import { countPage } from './count.ts'
 import { videoPage } from './page-video.ts'
+import { share, shareButton } from './share.ts'
 import { startTour, stopTour, tourHasFocus, tourKnows, tourOn } from './tour.ts'
 import { choose, loaded, makeSource, pickedRider, pickRider, presentTime, setOwn, sources, state, type Source } from './state.ts'
 
@@ -62,7 +65,7 @@ function navigation(here: string) {
   const more = PAGES.filter(([key]) => !['now', 'plan', 'better'].includes(key))
   const inside = here === 'video' || more.some(([key]) => key === here)
   const panel = h('div', { id: 'explore-links', hidden: true, click: () => { show(false); button.focus({ preventScroll: true }) } },
-    ...more.map(([key, name]) => link(key, name)), link('video', 'Help and video'))
+    ...more.map(([key, name]) => link(key, name)), link('video', 'Help and video'), h('button', { type: 'button', class: 'explore-share', click: share }, 'Share Develo'))
   const button = h('button', {
     id: 'explore', type: 'button', 'aria-controls': panel.id, 'aria-expanded': 'false',
     class: inside ? 'current' : undefined, 'aria-current': inside && 'true',
@@ -122,7 +125,7 @@ function riderMenu() {
     showRider(sources.find(s => s.id === id)!)
   } }, ...sources.map(s => h('option', { value: s.id, selected: s === p }, s.own ? s.label : `Demo: ${s.label.toLowerCase()}`)), h('option', { value: ADD }, sources[0]!.own ? 'Add rides' : 'Your own rides')))
 }
-const settingsWay = (page: string) => h('span', { class: 'header-ways' }, !phone.matches && h('a', { class: 'settings-way', href: '#/video', 'aria-current': page === 'video' && 'page' }, 'Help'),
+const settingsWay = (page: string) => h('span', { class: 'header-ways' }, !phone.matches && shareButton('settings-way'), !phone.matches && h('a', { class: 'settings-way', href: '#/video', 'aria-current': page === 'video' && 'page' }, 'Help'),
   h('a', { class: 'settings-way', href: '#/settings', 'aria-current': page === 'settings' && 'page' }, gear(), 'Settings'))
 const headerOf = (rider: HTMLElement | false, settings: HTMLElement, menu: HTMLElement) => h('header', {}, h('div', { class: 'wrap' }, h('a', { class: 'brand', href: state.source.own ? '#/now' : '#/welcome' }, 'develo'), ...(phone.matches ? [rider, settings, menu] : [menu, rider, settings])))
 
@@ -143,7 +146,7 @@ function readFirst(page: string) {
 function footerFor(page: string) {
   const p = state.source, about = page === 'welcome' || page === 'video' ? 'The riders on this page and their rides are made up.' : page === 'your-rides' ? 'Your rides are kept in this browser and are not sent to Develo.'
     : !p.own ? `This rider and their rides are made up. ${p.about}` : own.shown.length ? `Your rides are kept in this browser and are not sent to Develo. ${p.about}` : `These rides were read from files on this computer. ${p.about}`
-  return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('button', { type: 'button', class: 'tour-link', click: startTour }, 'Tour'), ' · ', h('a', { href: '#/video' }, 'Help and video'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
+  return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('button', { type: 'button', class: 'tour-link', click: startTour }, 'Tour'), ' · ', h('a', { href: '#/video' }, 'Help and video'), ' · ', h('button', { type: 'button', class: 'tour-link', click: share }, 'Share'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
 }
 
 const withLink = (l: Line, attrs = {}) => [l.text, ' ', h('a', { href: go(l.to), ...attrs }, l.link)]
@@ -160,6 +163,7 @@ function ownLines(page: string, part: string): Kid[] {
 /** One thin line while a made-up rider is on screen. The welcome page and Your rides say it themselves. */
 function demoLines(page: string): Kid[] {
   if (state.source.own || page === 'welcome' || page === 'your-rides' || page === 'video') return []
+  const l = demoLine(first), go2 = connectButton('button small'); if (l.offer && go2) return [h('div', { class: 'wrap demo-offer' }, h('p', {}, l.text, ' ', h('span', {}, 'See your own rides here.')), go2, h('a', { href: '#/your-rides' }, 'Or open ride files'))]
   const has = sources[0]!.own; return [h('p', { class: 'wrap' }, ...withLink(demoLine(first), has ? { click: (e: Event) => { e.preventDefault(); install(); showRider(sources[0]!) } } : {}))]
 }
 
@@ -200,7 +204,7 @@ function draw(navigating: boolean) {
   const width = Math.max(270, Math.min(app.clientWidth, 1360) - 40), here = page === 'replay' ? 'plan' : page === 'ride' ? 'rides' : page === 'climb' ? 'climbs' : page
   const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width) : page === 'video' ? videoPage() : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(idsOf(plain(id))[0]!, width, render, a === 'profile' ? b : undefined) : page === 'climb' ? linkedClimb(width, id, a, b) : page === 'settings' ? settingsPage() : found[2](width)
   document.title = `${view.title ?? view.hero.querySelector('h1')!.textContent} | Develo`
-  shownPage = page; shownPart = id
+  shownPage = page; shownPart = id; countPage(page, state.source.own)
   const menu = navigation(here), about = !['welcome', 'your-rides', 'settings', 'ride', 'video'].includes(page) && state.source.own && own.shown.length > 0
   const credit = about && garminLine(); if (credit) view.hero.querySelector('.wrap')?.append(h('p', { class: 'own-credit' }, credit))
   // The welcome page has the same choice in full.
