@@ -101,6 +101,7 @@ test('tired and morning answers move the actual selected format and clear stale 
 
 test('a hard or incomplete ride cannot lead to a longer automatic follow-up', () => {
   const last = ride('twelve'), { k } = setup('sustain', [last])
+  k.training.steady = 'same'
   assert.equal(comingWeek(k).plan[0]!.session, 'twelve')
   k.said[last.id] = { date: last.date, effort: 9 }
   k.training.favorite = 'twelve'
@@ -137,6 +138,7 @@ test('a mismatched prescription stays excluded throughout the ride history windo
 
 test('the longest formats require a matching full ride and racing experience for embedded sprints', () => {
   const { k } = setup('sit', [ride('embedded'), ride('long', 12)])
+  k.training.steady = 'same'
   const history = comingWeek(k).history
   assert.ok(!allowed(k.training, history).includes('embedded'))
   k.training.experience = 'racer'
@@ -152,6 +154,7 @@ test('the longest formats require a matching full ride and racing experience for
 test('a second open day can use another format and a day with less time gets a full workout', () => {
   const { k } = setup('sustain')
   k.most = 2
+  k.training.steady = 'same'
   k.week!.hardDays = ['Wed', 'Fri']
   assert.deepEqual(comingWeek(k).plan.filter(d => d.kind === 'hard').map(d => d.session), ['twelve', 'two'])
   k.minutes[today] = 60
@@ -169,7 +172,7 @@ test('goals and time limits never override rest, a race, a taper or the weekly b
     k.week!.total = 2
     k.most = 2
     for (const mark of ['none', 'ill', 'race', 'off', 'taper'] as const) {
-      k.marks = mark === 'none' ? {} : mark === 'taper' ? { [isoOf(day + 5)]: { what: 'race', hours: 1, main: true } } : { [today]: { what: mark, hours: null, main: false } }
+      k.marks = mark === 'none' ? {} : mark === 'taper' ? { [isoOf(day + 5)]: { what: 'race', hours: 1, priority: 'A' } } : { [today]: { what: mark, hours: null } }
       const c = comingWeek(k)
       assert.deepEqual(planFaults(c.plan, c.start, c.used, c.marks, c.done), [], `${focus} ${cap} ${mark}`)
       if (mark !== 'none' && mark !== 'taper') assert.notEqual(c.plan[0]!.kind, 'hard')
@@ -209,7 +212,7 @@ test('a repeatable VO₂max workout outranks a single newer match until the ride
   assert.equal(comingWeek(k).plan[0]!.session, 'even')
   k.picks[today] = 'five'
   assert.equal(comingWeek(k).plan[0]!.session, 'five')
-  k.marks[today] = { what: 'off', hours: null, main: false }
+  k.marks[today] = { what: 'off', hours: null }
   assert.equal(comingWeek(k).plan[0]!.kind, 'rest')
 })
 
@@ -261,6 +264,7 @@ test('only consecutive full workouts at the requested power count, with separate
 
 test('a time interruption never turns into a failed workout, and an old pattern cannot displace recovery', () => {
   const last = ride('twelve', 7), { k } = setup('sustain', [last, ride('3 x 15', 15), ride('3 x 15', 27)])
+  k.training.steady = 'same'
   k.said[last.id] = { date: last.date, effort: 10, why: 'other' }
   assert.equal(comingWeek(k).plan[0]!.session, '3 x 15')
   k.said[last.id] = { date: last.date, effort: 10, why: 'tooHard' }
@@ -293,7 +297,13 @@ test('two hard days can use two successful formats without predicting that the f
   assert.equal(c.options[day + 2]!.reason, 'familiar')
   k.minutes[today] = 45
   assert.equal(comingWeek(k).plan[0]!.session, 'fast')
-  k.marks[isoOf(day + 5)] = { what: 'race', main: true, hours: 1 }
+  k.marks[isoOf(day + 5)] = { what: 'race', priority: 'A', hours: 1 }
   const next = comingWeek(k)
   for (const d of next.plan) if (d.blocks !== null) assert.equal(next.options[d.date]!.reason, 'taper')
+})
+
+test('the longer intervals build up unless the rider chooses to repeat them', () => {
+  const { k } = setup('sustain', [ride('twelve')]), c = comingWeek(k)
+  assert.equal(k.training.steady, 'threshold'); assert.equal(c.plan[0]!.session, '3 x 15'); assert.equal(c.options[day]!.reason, 'step')
+  k.training.steady = 'same'; assert.equal((cleanPlan(k) as { training: { steady: string } }).training.steady, 'same')
 })

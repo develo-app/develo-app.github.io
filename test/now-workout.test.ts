@@ -89,7 +89,7 @@ test('a workout comparison requires matching pacing, setting, interval count and
 test('rest, race and recovery stay visible even when another workout is coming', () => {
   const k = setup([])
   for (const what of ['off', 'ill', 'race'] as const) {
-    k.marks[today] = { what, main: false, hours: 1 }
+    k.marks[today] = { what, hours: 1 }
     const w = upcoming(k, comingWeek(k))[0]!
     assert.equal(w.day.kind, what === 'race' ? 'race' : 'rest')
     assert.equal(w.steps.length, 0)

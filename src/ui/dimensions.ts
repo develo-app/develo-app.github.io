@@ -17,12 +17,12 @@ export const NAME: Record<Key, string> = { sprint: 'Sprint', oneMinute: 'One-min
 /** For the buttons on a phone. */
 export const SHORT_NAME: Record<Key, string> = { sprint: 'Sprint', oneMinute: '1 minute', fiveMinutes: '5 minutes', threshold: '20 minutes', easy: 'Steady', late: 'Late' }
 export const WHAT: Record<Key, string> = {
-  sprint: 'Best 5 seconds. It matters in finishes and when closing a gap.',
-  oneMinute: 'Best minute. It matters on short hills and in attacks.',
-  fiveMinutes: 'Best 5 minutes. It matters on climbs of a few minutes.',
-  threshold: 'Best 20 minutes. It matters on long climbs and in time trials.',
-  easy: 'Power at the same heart rate in steady riding. It matters on every long ride.',
-  late: 'Best 5 minutes after a lot of work. It matters at the end of long races.',
+  sprint: 'Best 5 seconds. It is important for sprint finishes and for closing gaps.',
+  oneMinute: 'Best minute. It is important on short hills and in attacks.',
+  fiveMinutes: 'Best 5 minutes. It is important on climbs of a few minutes.',
+  threshold: 'Best 20 minutes. It is important on long climbs and in time trials.',
+  easy: 'Power at the same heart rate in steady riding. It is important on every long ride.',
+  late: 'Best 5 minutes after a lot of work. It is important at the end of long races.',
 }
 
 // Kept for as long as the loaded rides stay the same, so a changed setting is seen at once.

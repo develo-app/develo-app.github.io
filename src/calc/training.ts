@@ -1,9 +1,10 @@
 // A goal can use several workouts and one workout can serve more than one goal.
 // The weekly rules choose the days first. This step can remove intensity, never add it.
-import { finished, GOAL, type AdaptedDay, type GoalSession } from './adapt.ts'
+import { finished, GOAL, taperBlocks, type AdaptedDay, type GoalSession } from './adapt.ts'
 import { daysSinceHard, heldAttempt, spacingText, workoutResponse } from './response.ts'
 import type { RideSummary } from './evaluate.ts'
-import { LIBRARY, minSeconds, type Physiology } from './library.ts'
+import { isDecreasing, LIBRARY, minSeconds, type Physiology } from './library.ts'
+import { isSteady, progressOn, STARTS, STEADY, STEPS, type Ladder, type Progress, type Steady } from './progression.ts'
 import { dayOf, INTERVALS, isInterval, isoOf, mondayBefore, type Done, type Interval, type Swap } from './plan.ts'
 
 export const FOCUS = {
@@ -12,10 +13,10 @@ export const FOCUS = {
 }
 export type Focus = keyof typeof FOCUS
 export const FORMATS: Record<Focus, Interval[]> = {
-  usual: ['4 x 8', '30/15', '3 x 15', 'twelve', 'four', 'two'],
-  aerobic: ['4 x 8', 'five', 'four', '30/15', 'fast', 'even', 'vary', 'down'],
-  sustain: ['twelve', '3 x 15', 'long', 'two'],
-  surge: ['30/15', 'minute', 'vary', 'fixed', 'down'],
+  usual: ['4 x 8', '30/15', '3 x 15', 'twelve', 'four', 'two', 'three', 'long', 'sweet15', 'sweet20', 'sweet25', 'sweet60'],
+  aerobic: ['4 x 8', 'five', 'four', '30/15', 'fast', 'even', 'vary', 'down', 'down2', 'down3'],
+  sustain: ['twelve', '3 x 15', 'long', 'two', 'three', 'sweet15', 'sweet20', 'sweet25', 'sweet60'],
+  surge: ['30/15', 'minute', 'vary', 'fixed', 'down', 'down2', 'down3'],
   sprint: ['sprint', 'ten', 'dense'], sit: ['thirty', 'twenty', 'embedded'], distance: []
 }
 export interface Training {
@@ -25,6 +26,8 @@ export interface Training {
   noSprints: boolean
   useHistory: boolean
   favorite: Interval | null
+  /** How the longer intervals build up. */ steady: Steady
+  /** Sets of the decreasing intervals, or null to follow the rider's workouts. */ sets: 1 | 2 | 3 | null
   avoid: Interval[]
   power: Physiology
 }
@@ -32,16 +35,19 @@ export type History = Record<Interval, GoalSession[]>
 export interface Recommendation {
   advice?: string
   options: Interval[]
-  reason: 'chosen' | 'favorite' | 'consistent' | 'familiar' | 'time' | 'usual' | 'goal' | 'moved' | 'lighter' | 'longer' | 'different' | 'recover' | 'taper' | 'unavailable'
+  reason: 'chosen' | 'favorite' | 'consistent' | 'familiar' | 'time' | 'usual' | 'goal' | 'moved' | 'lighter' | 'longer' | 'different' | 'recover' | 'taper' | 'step' | 'unavailable'
   minutes: number
+  /** The step of a workout that builds up. */ progress?: Progress
 }
-export const trainingDefaults = (): Training => ({ focus: 'usual', experience: 'regular', where: 'both', noSprints: false, useHistory: true, favorite: null, avoid: [], power: {} })
+export const trainingDefaults = (): Training => ({ focus: 'usual', experience: 'regular', where: 'both', noSprints: false, useHistory: true, favorite: null, steady: 'threshold', sets: null, avoid: [], power: {} })
 export function readTraining(x: Partial<Training> | null | undefined): Training {
   const t = trainingDefaults()
   if (typeof x?.focus === 'string' && Object.hasOwn(FOCUS, x.focus)) t.focus = x.focus
   if (x?.experience === 'new' || x?.experience === 'racer') t.experience = x.experience
   if (x?.where === 'in' || x?.where === 'out') t.where = x.where
   t.noSprints = x?.noSprints === true
+  if (typeof x?.steady === 'string' && Object.hasOwn(STEADY, x.steady)) t.steady = x.steady
+  if (x?.sets === 1 || x?.sets === 2 || x?.sets === 3) t.sets = x.sets
   t.useHistory = x?.useHistory !== false
   if (Array.isArray(x?.avoid)) t.avoid = INTERVALS.filter(id => x.avoid!.includes(id))
   if (isInterval(x?.favorite) && !t.avoid.includes(x.favorite) && FORMATS[t.focus].includes(x.favorite)) t.favorite = x.favorite
@@ -71,13 +77,22 @@ export function riderPower(rides: RideSummary[], t: Training, today: string): Ph
 export function readyForLonger(history: History) {
   const two = history.twelve.slice(-2); return two.length === 2 && two.every(s => s.planned === LIBRARY.twelve.blocks && heldAttempt('twelve', s))
 }
+/** The steps of one kind the rider has not left out. */
+export const stepsOf = (t: Training, ladder: Ladder) => STEPS[ladder].filter(id => !t.avoid.includes(id))
+/** The step for `day`. A number of sets the rider chose stands. */
+export function stepOn(ladder: Ladder, t: Training, history: History, day: number, excluded?: ReadonlySet<string>): Progress | null {
+  const steps = stepsOf(t, ladder), first = STEPS[ladder][STARTS[ladder][t.experience === 'racer' ? 'racer' : 'regular']]!, start = Math.max(0, steps.indexOf(first as never))
+  const p = progressOn(ladder, steps, history, day, start, excluded)
+  if (p && ladder === 'sets' && t.sets) { const at = steps.indexOf(STEPS.sets[t.sets - 1]! as never); if (at >= 0) return { ...p, at, due: at, code: 'chosen' } }
+  return p
+}
 export function allowed(t: Training, history: History): Interval[] {
   if (t.experience === 'new') return []
   return FORMATS[t.focus].filter(id => {
     if (t.avoid.includes(id) || t.noSprints && LIBRARY[id].sprint) return false
     if (id === 'embedded' || id === 'long') {
       const last = history[id].at(-1)
-      if (id === 'long' && !last) return readyForLonger(history)
+      if (id === 'long' && (t.steady === 'threshold' || !last)) return t.steady === 'threshold' || readyForLonger(history)
       return (id !== 'embedded' || t.experience === 'racer') && !!last && last.planned === LIBRARY[id].blocks && finished(last)
     }
     return true
@@ -129,7 +144,7 @@ const alternate: Partial<Record<Interval, Interval>> = {
 }
 /** Work in seconds. Race times and completed rides take precedence over workouts. */
 export function selectWorkouts(days: AdaptedDay[], t: Training, picks: Record<string, Interval>, history: History,
-  done: Done[], swaps: Swap[], weeklyHours: number, records: WorkoutRecords): Record<number, Recommendation> {
+  done: Done[], swaps: Swap[], weeklyHours: number, records: WorkoutRecords, excluded: ReadonlySet<string> = new Set()): Record<number, Recommendation> {
   const result: Record<number, Recommendation> = {}, formats = allowed(t, history)
   const room = new Map<number, number>()
   const spend = (day: number, hours: number) => {
@@ -141,10 +156,10 @@ export function selectWorkouts(days: AdaptedDay[], t: Training, picks: Record<st
   for (const d of days) {
     if (d.kind !== 'hard') continue
     const seconds = Math.max(0, Math.min(Math.floor(d.hours * 3600 + 1e-7), room.get(mondayBefore(d.date)) ?? Math.floor(weeklyHours * 3600)))
-    const taper = d.blocks !== null
+    const race = d.before ?? (d.blocks !== null ? 'A' : null), taper = race !== null, blocksOf = (id: Interval) => race ? taperBlocks(id, race) : undefined
     const options = formats.filter(id => {
-      if (taper && (id === 'down' || id === 'embedded' || LIBRARY[id].blocks <= 2)) return false
-      return minSeconds(id, d.blocks ?? undefined) <= seconds
+      if (taper && (isDecreasing(id) || id === 'embedded' || race === 'A' && LIBRARY[id].blocks <= 2)) return false
+      return minSeconds(id, blocksOf(id)) <= seconds
     })
     const from = swaps.find(s => s.to === d.date)
     const moved = from && (picks[isoOf(from.from)] ?? from.workout)
@@ -170,8 +185,19 @@ export function selectWorkouts(days: AdaptedDay[], t: Training, picks: Record<st
       return Number(used(a)) - Number(used(b)) || y.consecutive - x.consecutive ||
         y.rated - x.rated || y.rides[0]!.date.localeCompare(x.rides[0]!.date)
     })[0]
-    let choice: Interval | undefined, reason: Recommendation['reason'] = 'goal'
+    let choice: Interval | undefined, reason: Recommendation['reason'] = 'goal', progress: Progress | undefined
+    /** The step due on this day, or the longest one below it that fits. */
+    const climb = (ladder: Ladder): Interval | undefined => {
+      const p = stepOn(ladder, t, history, d.date, excluded); if (!p) return
+      let at = p.due; while (at >= 0 && !fits(p.steps[at])) at--
+      if (at < 0) return
+      progress = { ...p, at }; return p.steps[at]
+    }
+    // Before a race the steps wait, because shorter workouts say little about the next one.
+    const builds = t.steady !== 'same' && !taper && (moved && isInterval(moved) ? isSteady(moved) && !picks[isoOf(from!.from)] : t.favorite ? false : usual ? original === '3 x 15' : t.focus === 'sustain')
+    const step = builds && !fits(selected) ? climb(t.steady as Ladder) : undefined
     if (fits(selected)) { choice = selected; reason = 'chosen' }
+    else if (step) { choice = step; reason = from ? 'moved' : 'step' }
     else if (fits(moved)) { choice = moved; reason = 'moved' }
     else if (preferred && struggled(preferred)) {
       choice = shorter[preferred]?.find(id => fits(id) && !struggled(id))
@@ -189,18 +215,23 @@ export function selectWorkouts(days: AdaptedDay[], t: Training, picks: Record<st
       if (!choice && options.length) reason = 'recover'
       else if (preferred && !fits(preferred)) reason = 'time'
     }
+    // The decreasing intervals grow by whole sets.
+    if (choice && isDecreasing(choice) && reason !== 'chosen' && (choice === 'down' || t.favorite !== choice)) { const sets = climb('sets'); if (sets) choice = sets }
     // Only adjust automatic choices after an actual hard ride. A rider's own
     // selection, a move, a recovery decision and race preparation take priority.
     let advice: string | undefined
     if (choice && t.useHistory && !usual && !taper && d.why !== 'moved' && !from &&
         reason !== 'chosen' && reason !== 'favorite' && reason !== 'lighter' && daysSinceHard(done, d.date) === 2) {
-      const last = records[choice].attempts[0]
-      const pattern = last && dayOf(last.date) < d.date && d.date - dayOf(last.date) < GOAL.gap && workoutResponse(choice, { records, done }).spacing
+      // In a progression the pattern belongs to the step ridden last. One step below it has less hard riding.
+      const steps = progress && progress.ladder !== 'sets' && progress.lastStep >= 0 ? progress : undefined, ridden = steps ? steps.steps[steps.lastStep]! : choice
+      const last = records[ridden].attempts[0]
+      const pattern = last && dayOf(last.date) < d.date && d.date - dayOf(last.date) < GOAL.gap && workoutResponse(ridden, { records, done }).spacing
       if (pattern) {
-        const name = LIBRARY[choice].title
-        choice = shorter[choice]?.find(id => fits(id) && !struggled(id) && candidates.includes(id) &&
+        const name = LIBRARY[ridden].title, below = steps?.steps[steps.lastStep - 1]
+        choice = steps ? fits(below) ? below : undefined : shorter[choice]?.find(id => fits(id) && !struggled(id) && candidates.includes(id) &&
           !workoutResponse(id, { records, done }).spacing)
         reason = choice ? 'lighter' : 'recover'
+        progress = undefined
         advice = (choice ? `This has less hard riding than ${name}.` : `The plan leaves out ${name} this time.`) + ' ' + spacingText(pattern)
       }
     }
@@ -214,11 +245,12 @@ export function selectWorkouts(days: AdaptedDay[], t: Training, picks: Record<st
     } else {
       d.session = choice
       d.hours = seconds / 3600
+      const n = blocksOf(choice); d.blocks = n !== undefined && n < LIBRARY[choice].blocks ? n : null
       if (from) from.workout = choice
       if (taper) reason = 'taper'
       spend(d.date, d.hours)
     }
-    result[d.date] = { reason, options, minutes: seconds / 60, ...(advice && { advice }) }
+    result[d.date] = { reason, options, minutes: seconds / 60, ...(advice && { advice }), ...(choice && progress && { progress }) }
   }
   // A whole week can already be used up by the time a later ride is added.
   for (const d of days) if (d.kind === 'easy') {

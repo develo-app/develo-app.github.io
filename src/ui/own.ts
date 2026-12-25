@@ -275,7 +275,7 @@ const QUIET_DAYS = 28
 export function missing(rides: readonly RideSummary[] = own.shown, today = localDate(), hasThreshold = !!riderSettings('own').threshold || fromAccount() > 0 && !!details?.ftp): string {
   if (!rides.length) return ''
   const power = rides.filter(r => r.facts), newest = spanOf(rides)[1], number = hasThreshold ? '' : ` The plan uses ${suggestionFrom(rides)?.watts ?? BEGIN} W for now, which you can change in Settings.`
-  if (!power.length) return `None of these rides has power. A power meter or a smart trainer is needed for watts in workouts and for fitness.${hasThreshold ? '' : ' Until then, the plan goes by effort.'}`
+  if (!power.length) return `None of these rides has power. A power meter or a smart trainer is needed for watts in workouts and for fitness.${hasThreshold ? '' : ' Until then, the plan is based on effort.'}`
   if (Date.parse(today) - Date.parse(newest) > QUIET_DAYS * 864e5) return `The newest ride here is from ${day(newest, true)}. Add newer rides to bring these pages up to date.`
   if (power.every(r => r.reason === 'noHr')) return 'None of these rides has heart rate. Wear a heart rate strap or a watch to see fitness over time.'
   return hasThreshold || suggestionFrom(rides) ? '' : `None of these rides has 20 minutes of power, so there is no estimate of your FTP.${number}`

@@ -13,6 +13,7 @@ import { connected, eraseOwn, fromAccount, fromFiles, own, settle } from './own.
 import { list, LONG } from './plan-words.ts'
 import { APPEARANCE, applyTheme, checkFile, contents, eraseAll, isDate, isWatts, meterScopeOf, restore, riderSettings, setRider, settings, settingsFile, setTheme, setUnits, SINCE, snapshot, units, WATTS, type Checked, type Kept, type Theme, type Units } from './settings.ts'
 import { go, hero, pills, plural, type Kid, type Page } from './shared.ts'
+import { startTour } from './tour.ts'
 import { givenNames, nameClimb, refresh, sources, state } from './state.ts'
 
 const THEMES: [Theme, string][] = [['system', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']], UNITS: [Units, string][] = [['miles', 'Miles and feet'], ['kilometers', 'Kilometers and meters']]
@@ -66,7 +67,7 @@ export function settingsPage(): Page {
   }
 
   function plan() {
-    const k = readKept(), { week } = comingWeek(k), able = week.hours.map(v => Math.min(v, week.longest)), hours = Math.min(week.total, able.reduce((a, v) => a + v, 0)), days = DAYS.filter(d => week.hardDays.includes(d)).map(d => LONG[d]), c = comingWeek(k), from = (own: boolean) => own ? 'Your own choice.' : c.suggested.general && !k.base ? 'A general starting point, since there are too few recent rides to go by.' : 'Suggested from your rides.', way = (id: string, what: string) => h('a', { id, class: 'button quiet', href: go('plan'), 'aria-label': `Change ${what} on the Plan page` }, 'Change on Plan')
+    const k = readKept(), { week } = comingWeek(k), able = week.hours.map(v => Math.min(v, week.longest)), hours = Math.min(week.total, able.reduce((a, v) => a + v, 0)), days = DAYS.filter(d => week.hardDays.includes(d)).map(d => LONG[d]), c = comingWeek(k), from = (own: boolean) => own ? 'Your own choice.' : c.suggested.general && !k.base ? 'A general starting point, because there are too few recent rides to learn your usual week.' : 'Suggested from your rides.', way = (id: string, what: string) => h('a', { id, class: 'button quiet', href: go('plan'), 'aria-label': `Change ${what} on the Plan page` }, 'Change on Plan')
     return section('Plan', 'These are changed on the Plan page, where the next seven days show the effect.',
       row('Hard days a week', '', [from(k.most !== null)], h('b', { class: 'settings-value' }, plural(week.most, 'hard day')), way('settings-plan-hard', 'hard days a week')),
       row('Usual week', '', [from(!!k.week), days.length ? ` Hard workouts are usually on ${list(days)}.` : ''], h('b', { class: 'settings-value' }, `${planTime(hours)} over ${plural(able.filter(v => v > 0).length, 'day')}`), way('settings-plan-week', 'your usual week')))
@@ -114,7 +115,7 @@ export function settingsPage(): Page {
     tell(why ? `The rides could not be erased. ${WHY[why]}` : !ok ? BLOCKED : told ? 'Everything kept in this browser was erased' : 'Everything here was erased. Intervals.icu could not be told, so remove Develo in its settings as well.', null)
   }
 
-  const about = () => section('About', '', h('div', { class: 'settings-about' }, h('p', {}, h('b', {}, `Develo ${version}`), '. Free to use and change under the MIT License. Copyright 2026 Jared Huling.'), h('p', {}, 'This is not medical advice.'), h('p', {}, 'Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift.', !canConnect() && ' Connecting an intervals.icu account is not possible yet.'), h('p', {}, h('a', { href: './privacy.html' }, 'Privacy'))))
+  const about = () => section('About', '', row('Tour', '', ['About a minute through the main pages, one part at a time.'], button('settings-tour', 'Take the tour', startTour)), h('div', { class: 'settings-about' }, h('p', {}, h('b', {}, `Develo ${version}`), '. Free to use and change under the MIT License. Copyright 2026 Jared Huling.'), h('p', {}, 'This is not medical advice.'), h('p', {}, 'Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift.', !canConnect() && ' Connecting an intervals.icu account is not possible yet.'), h('p', {}, h('a', { href: './privacy.html' }, 'Privacy'))))
 
   const parts = () => [riding(), plan(), display(), names(), data(), about()]
   box.append(...parts())

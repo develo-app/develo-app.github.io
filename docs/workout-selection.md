@@ -1,19 +1,23 @@
 # How Develo chooses a workout
 
-On **Plan**, choose a training goal. The usual rotation stays in place until you change it. **Training preferences** lets you choose which rides inform power targets, enter test results, or leave out individual workouts. **Workout library** previews all 20 formats without changing the plan. Use **Compare with** to see two profiles on the same power scale. Each chart spans the duration of its own ride. Open a day to change just that workout or reduce the time available.
+On **Plan**, choose a training goal. The usual rotation stays in place until you change it. **Training preferences** lets you choose which rides inform power targets, enter test results, or leave out individual workouts. **Workout library** previews all 27 formats without changing the plan. Use **Compare with** to see two profiles on the same power scale. Each chart spans the duration of its own ride. Open a day to change just that workout or reduce the time available.
 
 ## Goals and workouts
 
 | Goal | Formats |
 | --- | --- |
-| Aerobic power (VO₂max) | 4 × 8, 5 × 5, 4 × 4, 30/15s, 4 × 3 with hard starts or even pacing, 6 × 5 with surges, decreasing intervals |
-| Sustained climbs | 3 × 12, 3 × 15, 4 × 12, 2 × 10 |
+| Aerobic power (VO₂max) | 4 × 8, 5 × 5, 4 × 4, 30/15s, 4 × 3 with hard starts or even pacing, 6 × 5 with surges, one to three sets of decreasing intervals |
+| Sustained climbs | 3 × 12, 3 × 15, 4 × 12, 2 × 10, 3 × 10, and sweet spot workouts of 2 × 15, 2 × 20, 2 × 25 and 3 × 20 |
 | Repeated surges | 30/15s, 8 × 1, 6 × 5 with surges or even pacing, decreasing intervals |
 | Sprint finish | Three sets of four seated 6-second sprints, or four 10-second sprints with 2 or 4 minutes of recovery |
 | Sprint intervals (SIT) | Four 30-second sprints, three 20-second sprints, or three sets of three 30-second sprints during a longer ride |
 | Longer easy rides | Easy riding within the planned hours. Scheduled races remain on the calendar. |
 
 A hard start changes how the rider paces an interval. In the 3-minute version the rider starts hard for a minute and backs off for two. The even version has the same average power and recovery. A rider who switches from repeated surges to VO₂max keeps the same history for 30/15s.
+
+## Longer intervals
+
+Under **Longer intervals** in Plan settings, choose whether the steady workouts build up as a threshold progression (the default) or a sweet spot progression, or stay the same. The page shows every step, the present one, and why it is planned. The [rules](adaptive-intervals.md#workouts-that-build-up-practice) are common coaching practice.
 
 ## How a day gets its workout
 

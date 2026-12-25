@@ -80,7 +80,7 @@ Turns are three weeks long and are counted from January 1, 2024. 30/15s and 4 x 
 
 The 6 percent is a judgment. Pacing varies by about 1.5 percent and ability by about 2 percent from day to day. Together that is 2.5 percent, so 6 percent leaves room for two such differences and a small change in fitness. Without a target from the last six weeks, the starting share of FTP is used for comparison, with 10 percent of room, because riders differ more from it.
 
-An effort of 9 or 10 is what riding by feel asks for, so it does not hold the result back. After that workout, the normal target rules apply. If it was not finished, they apply with the last target. If the rider is too tired that day, the workout by feel waits for the next one of that turn. It is not used in the two weeks before a main race. The rider can choose a set target for one workout or for all of them.
+An effort of 9 or 10 is what riding by feel asks for, so it does not hold the result back. After that workout, the normal target rules apply. If it was not finished, they apply with the last target. If the rider is too tired that day, the workout by feel waits for the next one of that turn. It is not used in the days of a taper before a race. The rider can choose a set target for one workout or for all of them.
 
 The simulation assumes that riders pace within about 1.5 percent. Riders who pace less evenly would get less steady targets, and this was not simulated.
 
@@ -98,15 +98,47 @@ The page keeps the workouts it plans for the coming days, with their targets. Wh
 - Time above FTP makes a day hard only after four weeks with power, with an FTP estimate from intervals.icu, or with a number from the rider. An FTP from a handful of easy rides is too low, and an easy ride would then look hard.
 - The usual week comes from the first suggestion and is kept. When riding differs from it by a clear amount for a month, the page offers a new one. Without this, missed rides made the next plan smaller each time, although the rider had chosen nothing.
 
-### Easier days after a break, being sick, or a main race (practice)
+### Easier days after a break, being sick, or a race (practice)
 
 | Before | Easier days |
 |---|---|
 | 10 to 20 days without a ride, or 4 or more sick days | A week with three quarters of the usual hours and at most one workout, none in the first 4 days |
-| 21 days or more | A week with half the hours and no workout, then a week with three quarters and at most one |
-| A main race | 3 days without a workout and with three quarters of the hours, or 5 days after 3 hours or more of racing |
+| 21 to 55 days | A week with half the hours and no workout, then a week with three quarters and at most one |
+| 56 days or more | Four weeks with 50, 60, 70, and 85 percent of the hours, no workout in the first and at most one a week after that |
+| Sick for 4 days or more, called mild | 4 days with three quarters of the hours, no workout in the first 2 |
+| Sick with a fever, or for a week or more | Two weeks as after 21 days off, however many days were missed |
+| An A race | 3 days without a workout and with three quarters of the hours, or 5 days after 3 hours or more of racing |
+| A B race | The same for 2 days, or 3 days after 3 hours or more of racing |
 
 A rider with fewer than 1.5 rides a week needs 21 days without a ride. Every one of these can be skipped, and skipping can be taken back. The numbers are common habits. No trial that compares them was found.
+
+A consensus statement of the International Olympic Committee bases the return after a respiratory infection on its severity and on how the athlete responds, and not on a fixed number of days [8]. Develo asks how the sickness was and does not clear anyone to ride. The page names the symptoms that need a doctor first.
+
+### Targets after time off (reasoned)
+
+After 14, 28, or 56 days without any ride, targets start 4, 8, or 10 percent lower until a hard workout has been done. In a meta-analysis, VO2max fell by 3.9 percent in up to 30 days and by 9.4 percent after longer breaks [9]. In 10 elite cyclists who stopped for 5 weeks, power at the second lactate threshold fell by 11.5 percent [10]. Riders differ a lot, so the first workout sets the target again. Riding less is not the same as not riding, so this needs days without any ride.
+
+### Weekly hours to reach (practice)
+
+A rider can enter the weekly hours they want. The plan then goes there in steps.
+
+- Each week starts from the hours ridden the week before. If that week was more than 20 percent below the one before it, the start is the average of the two, so a missed week leads down. Easier weeks taken on purpose are passed over.
+- The steps are 20 percent a week when eight weeks in a row within the last three years averaged at least 80 percent of the goal, and 10 percent otherwise. The smallest step is half an hour. This is how a rider with a strong history gets another plan than a new rider with the same hours now. The rider can choose either size.
+- After a break or being sick, the easier weeks above come first. Their shares count from the hours before the break.
+- The longest ride grows by the same share, or half an hour, from the longest one of the last 30 days.
+
+**No trial has tested a rate for this in cyclists.** In 532 new runners, a plan with steps of 10 percent a week led to about as many injuries as a standard one (20.8 and 20.3 percent) [11]. In 5,205 runners, injuries were more common when one run was much longer than the longest of the past 30 days, and the change from week to week showed no such link [12]. That is why the longest ride has its own limit. It is also not shown that trained people regain fitness faster than others gain it. The larger steps rest on what the rider has handled before, which is a judgment.
+
+### Heart rate at the same easy power (reasoned, checked in simulation)
+
+When the last three or more comparable easy rides within 14 days were all above the rider's usual heart rate at the same power, by 4 bpm on average or more, the page asks how the rider feels. For a rider whose heart rate varies more, the limit is higher. Indoor and outdoor rides are not mixed, and outdoor rides in much warmer weather are left out.
+
+- Until the rider answers, targets do not go up. Nothing else changes.
+- "Sick" marks today as sick. "Tired" brings days with three quarters of the hours and no workout until the heart rate is normal on at least two rides, then three lighter days. This ends after 14 days at the latest, or after 8 days when no new rides can tell.
+- "Fine" changes nothing, and the question stays away for 14 days.
+- A lower heart rate never adds training, because it can also come from fatigue.
+
+`check/drift_alarms.ts` tries this on made-up riders. With nothing wrong, the question came up 0.01 to 0.7 times in three months, depending on how much heart rate varied. A rise of 6 bpm was found within 14 days in 84 to 97 percent of cases, after about 6 days. In real riding, a question can also come from heat, altitude, or a different power meter.
 
 ### Hard days (reasoned)
 
@@ -131,9 +163,43 @@ The trials with cyclists cited here used two or three a week [4, 5]. A small tri
 
 Easier weeks were part of every group in one of the trials above [5] and of the fixed plan in another [1], so those trials can't show whether they help.
 
-### Before a main race (tested in trials)
+### Before a race (A tested in trials, B reasoned)
 
-For the 14 days before a main race, hours are half the usual. Power in hard workouts stays the same, with two blocks or sets in each, and there is no hard workout the day before. For a second main race within four weeks, this lasts 7 days. Pooled trials with trained endurance athletes support a cut of 41 to 60 percent with the same intensity and number of sessions [7]. Only 18 athletes were in tapers of 8 to 14 days. An equal share on each day, the two blocks, and the four-week limit are judgments. More than three main races in a year would take away much of the training, so the page can point that out.
+The rider says how much each race matters. An event saved before there were three kinds counts as an A race if it was marked as a priority, and as a C race otherwise.
+
+| Race | Days before it | Hours | Workouts |
+|---|---|---|---|
+| A, a main race | 14 | Half the usual | Same power, about half the sets or intervals, at least two |
+| B, an important race | 7 | 30 percent less | Same power, one set or interval fewer, at least two |
+| C, a training race | None | The usual | The race takes the place of one workout of the week, and the others move so that no two hard days are in a row |
+
+No race has a hard workout the day before or after it. When a day falls before both an A and a B race, the larger cut counts. For a second A race within four weeks, this lasts 7 days. Pooled trials with trained endurance athletes support a cut of 41 to 60 percent with the same intensity and number of sessions [7]. Only 18 athletes were in tapers of 8 to 14 days. An equal share on each day, the number of blocks, and the four-week limit are judgments.
+
+The taper before a B race is a compromise that keeps more training. In the same review, tapers of up to 7 days improved time trials (standardized difference -0.36, 95 percent interval -0.63 to -0.08, 105 athletes). Cuts of 21 to 40 percent had an estimate of -0.45 with an interval from -0.90 to 0.00 in 40 athletes, so their effect is less certain than that of larger cuts [7]. The combination of 7 days and 30 percent was not tested by itself.
+
+More than three A races in a year would take away much of the training, so the page can point that out.
+
+### Workouts that build up (practice)
+
+Endurance training works by adding work as the body adapts, which is called progressive overload. The steady workouts therefore build up, in the usual rotation and with the goal of sustained climbs. The threshold progression is the default. A rider can choose the sweet spot progression, or repeat the same workouts. The shorter intervals keep their format, and their target power goes up after workouts held to the end (see the rules for the next target).
+
+| Progression | Steps | Power |
+|---|---|---|
+| Threshold | 2 x 10, 3 x 10, 3 x 12, 3 x 15, 4 x 12 minutes | Carries over from step to step. On the last step the target follows the usual rules. |
+| Sweet spot | 2 x 15, 2 x 20, 2 x 25, 3 x 20 minutes | 90 percent of FTP |
+| Decreasing intervals | 1, 2, 3 sets | Lower for two and three sets |
+
+- The next step comes after a full workout with even power, the target reached, and an effort of 7 or less. The first step up waits until 5 days after the present step was first done.
+- A workout that was cut short or rated 9 or 10 leads one step back. Anything in between repeats the step.
+- Without such a workout in the past six weeks, the plan starts at the second threshold step or the first sweet spot step. Riders with racing experience start one step higher.
+- When the step does not fit the day, the longest one below it that fits is used, and the page says so.
+- When a rider has repeatedly struggled with a workout two days after a hard ride, a lighter workout or an easy ride takes the place of the step on such a day.
+- The steps wait during a taper. A rider can choose any step for a day.
+- Sweet spot efforts are found in a recording only when the plan asked for them, because they look like steady riding.
+
+The principle is well established. The size and order of these steps come from coaching practice, and no trial that compares them with other steps was found. "Sweet spot" is a coaching term.
+
+The study of the decreasing intervals tested one set to exhaustion. For more sets, the part of the power above critical power is 85 percent (two sets) or 80 percent (three sets) of that for one set. In a model of the work a rider can do above critical power, with 5 minutes easy between sets, 89 to 97 percent would use up all of it. That model can overstate the recovery between very hard sets, so the values here are lower. They were not tested on riders.
 
 ## Example sentences
 
@@ -169,7 +235,7 @@ For the 14 days before a main race, hours are half the usual. Power in hard work
 | `chosen` | You chose three hard days a week. |
 | `threeWeeks` | You have had three normal weeks. Would you like an easier one? |
 | `tooTired` (easier week) | You were too tired for two workouts in the last 14 days. Would you like an easier week? |
-| `taper` | Your main race is in 9 days, so rides are half as long as usual. |
+| `taper` | Shorter before your A race on Saturday, Jan 9. |
 
 ## Simulation
 
@@ -300,7 +366,7 @@ Five of eight rarely mistakes a rider used to two, and still finds most riders u
 - Easier days after a break, the general first week, and the question after a workout were checked with made-up riders, but no table above covers them.
 - Workouts cut very short, with one set of 30/15s or fewer than three long blocks, are not recognized in the ride and do not change the target.
 - For three days after a press of "Too tired," a workout is swapped again when no other signal is available, unless the rider gives a newer answer.
-- The rules for hours before a main race, long gaps, and different indoor and outdoor power meters were not simulated.
+- The rules for hours before a race, workouts that build up, long gaps, and different indoor and outdoor power meters were not simulated.
 
 ## References
 
@@ -311,3 +377,8 @@ Five of eight rarely mistakes a rider used to two, and still finds most riders u
 5. Sylta Ø, Tønnessen E, Hammarström D, Danielsen J, Skovereng K, Ravn T, Rønnestad BR, Sandbakk Ø, Seiler S. The effect of different high-intensity periodization models on endurance adaptations. Med Sci Sports Exerc. 2016;48(11):2165-2174. doi:10.1249/MSS.0000000000001007
 6. Lenk M, Matzka M, Lauber L, Kunz P, Sperlich B. Impact of weekly frequency of high-intensity interval training on cardiorespiratory, metabolic, and performance measures in recreational runners: an exploratory study. Physiol Rep. 2025;13(18):e70573. doi:10.14814/phy2.70573
 7. Wang Z, Wang Y, Gao W, Zhong Y. Effects of tapering on performance in endurance athletes: a systematic review and meta-analysis. PLoS One. 2023;18(5):e0282838. doi:10.1371/journal.pone.0282838
+8. Schwellnus M, Adami PE, Bougault V, Budgett R, Clemm HH, Derman W, et al. International Olympic Committee (IOC) consensus statement on acute respiratory illness in athletes part 1: acute respiratory infections. Br J Sports Med. 2022;56(19):1066-1088. doi:10.1136/bjsports-2022-105759
+9. Zheng J, Pan T, Jiang Y, Shen Y. Effects of short- and long-term detraining on maximal oxygen uptake in athletes: a systematic review and meta-analysis. Biomed Res Int. 2022;2022:2130993. doi:10.1155/2022/2130993
+10. Maldonado-Martín S, Cámara J, James DVB, Fernández-López JR, Artetxe-Gezuraga X. Effects of long-term training cessation in young top-level road cyclists. J Sports Sci. 2017;35(14):1396-1401. doi:10.1080/02640414.2016.1215502
+11. Buist I, Bredeweg SW, van Mechelen W, Lemmink KA, Pepping GJ, Diercks RL. No effect of a graded training program on the number of running-related injuries in novice runners: a randomized controlled trial. Am J Sports Med. 2008;36(1):33-39. doi:10.1177/0363546507307505
+12. Schuster Brandt Frandsen J, Hulme A, Parner ET, Møller M, Lindman I, Abrahamson J, et al. How much running is too much? Identifying high-risk running sessions in a 5200-person cohort study. Br J Sports Med. 2025;59(17):1203-1210. doi:10.1136/bjsports-2024-109380

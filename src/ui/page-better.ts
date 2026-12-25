@@ -144,7 +144,7 @@ function effortPart(k: Kind, width: number): Kid[] {
 }
 
 function oneKind(k: Kind, r: Result | null, width: number, render: () => void): Page {
-  const about = k.key === 'late' ? `Best 5 minutes after ${LATE()} of work. It matters at the end of long races.` : WHAT[k.key]
+  const about = k.key === 'late' ? `Best 5 minutes after ${LATE()} of work. It is important at the end of long races.` : WHAT[k.key]
   return { hero: hero('ink', h('a', { class: 'back', href: go('better') }, 'Fitness progress'), h('h1', {}, NAME[k.key]), h('p', { class: 'lead better-summary' }, k.key === 'easy' && r ? against(r.comparisons) : about)), body: [
     h('nav', { class: 'better-jump', 'aria-label': 'Kinds of fitness' }, ...ORDER.map(x => h('a', { href: go(`better/${x}`), 'aria-current': x === k.key && 'true', 'aria-label': NAME[x] }, width > 760 ? NAME[x] : SHORT_NAME[x]))),
     ...(k.key !== 'easy' ? effortPart(k, width) : !r ? [h('p', {}, 'None of these rides have enough steady riding with power and heart rate to compare yet. ', firstAnswer(state.source.today)), noWait(loaded().rides)] : [

@@ -105,3 +105,8 @@
   .calendar-dialog .plan-row > * { flex: 1 1 auto }
   .calendar-change { grid-template-columns: minmax(0, 1fr); gap: 3px }
 }
+/* Building up to weekly hours */
+.build-picture { display: block; max-width: 100%; height: auto; margin: 14px 0 6px } .build-picture text { font-size: 12px; fill: var(--soft); font-variant-numeric: tabular-nums } .build-picture .build-name, .build-picture .build-value { font-weight: 700; fill: var(--ink) }
+.build-grid { stroke: var(--line) } .build-target { stroke: #b8860b; stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round }
+.build-past, .build-next { fill: none; stroke: var(--easy); stroke-width: 2 } .build-next { stroke-dasharray: 6 5 }
+.build-dot { fill: var(--easy) } .build-dot.next { fill: var(--card); stroke: var(--easy); stroke-width: 2.5 } .build-hours input { max-width: 9rem }

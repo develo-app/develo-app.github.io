@@ -60,7 +60,7 @@ test('the date of a new meter comes from the rider first, then from the rides', 
 
 test('a file brings everything back as it was', () => {
   setRider('new', { threshold: { watts: 205, from: '2026-11-01' } }); setTheme('dark'); nameClimb(loaded().roads[0]!, 'Windmill'); box.set('develo.ridesView', 'intensity'); saveRideLines(['breathing', 'speed']); assert.ok(markRace(loaded().rides[3]!.id, !loaded().rides[3]!.race))
-  const k = readKept(); k.zwift = 241; k.most = 3; k.marks['2026-12-19'] = { what: 'race', hours: 2, main: false } as typeof k.marks[string]; saveKept(k)
+  const k = readKept(); k.zwift = 241; k.most = 3; k.marks['2026-12-19'] = { what: 'race', hours: 2, priority: 'C' } as typeof k.marks[string]; saveKept(k)
   const was = snapshot(), plan = readKept(), f = settingsFile('2026-12-16'), got = checkFile(f.text, cleanPlan)
   assert.equal(f.name, 'develo-settings-2026-12-16.json'); assert.ok('kept' in got); assert.equal(got.partly, false); assert.equal(contents(got.kept, label).length, contents(was, label).length)
   assert.ok(eraseAll()); assert.deepEqual(snapshot(), {}); assert.ok(restore(got.kept)); refresh()

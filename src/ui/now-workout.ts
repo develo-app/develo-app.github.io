@@ -11,7 +11,7 @@ import { exportPanel } from './export-workout.ts'
 import { bpm, rode, watts } from './format.ts'
 import { recorded, scheduled, upcoming, type Next } from './next-workout.ts'
 import { askAfter, askDid, averagePower, comingWeek, noteAsked, noteVisit, pressTired, readKept, saveKept, undoTired, type Coming, type Kept } from './plan-choices.ts'
-import { didCard, introCard, returnCard, type Decide } from './plan-notices.ts'
+import { didCard, driftCard, introCard, returnCard, type Decide } from './plan-notices.ts'
 import { dowName, goalText, swapLine } from './plan-words.ts'
 import { rideFact } from './ride-fact.ts'
 import { rateRide } from './ride-feedback.ts'
@@ -221,7 +221,7 @@ export function todayPanel(width: number, rides: RideSummary[]) {
     feedback.replaceChildren()
     if (snapshot || c.sickFrom !== null) return
     const decide: Decide = (edit, told) => { const draft = structuredClone(k); edit(draft); commit(draft, told) }
-    feedback.append(...[introCard(c, 'now', decide), didCard(c, 'now', decide), returnCard(c, 'now', decide, false)].filter(v => v !== null))
+    feedback.append(...[introCard(c, 'now', decide), didCard(c, 'now', decide), driftCard(c, 'now', decide), returnCard(c, 'now', decide, false)].filter(v => v !== null))
     const x = askDid(c) ? null : askAfter(k, c)   // one question at a time
     if (x) feedback.append(rateRide(x, 'now', said => {
       const draft = structuredClone(k)

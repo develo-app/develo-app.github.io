@@ -1,7 +1,8 @@
 // The weekly plan: the next seven days, the rider's usual week, and where the target watts come from.
-import { EASIER, FEEL, GOAL, HARD } from '../calc/adapt.ts'
+import { EASIER, FEEL, GOAL, HARD, TAPER } from '../calc/adapt.ts'
 import { DAYS, dayOf, hardDaysThatFit, isoOf, mondayBefore, planFaults, TITLE, titleOf, usualRaces, type PlanDay, type UsualWeek } from '../calc/plan.ts'
 import { LIBRARY } from '../calc/library.ts'
+import { CLIMB } from '../calc/progression.ts'
 import { RETURN } from '../calc/returning.ts'
 import { FORMATS } from '../calc/training.ts'
 import { dailyChoices, powerText, recentWorkouts, selectionText, study, trainingPanel } from './training.ts'
@@ -14,7 +15,10 @@ import { calendar } from './calendar.ts'
 import { dayShape, planTime, targetShape, workoutShape } from './draw-plan.ts'
 import { watts } from './format.ts'
 import { answer, averagePower, askAfter, askDid, askMorning, changeAnswer, comingWeek, extraOffer, LIMITS, noteVisit, pressTired, readKept, rememberWorkout, rideAnyway, saveKept, targetOf, undoTired, workoutOn, type Coming, type Kept, type Marked, type Workout } from './plan-choices.ts'
-import { didCard, introCard, racesCard, returnCard, turnLine, weekCard, type Decide } from './plan-notices.ts'
+import { buildPanel } from './build-panel.ts'
+import { didCard, driftCard, introCard, racesCard, returnCard, wellCard, turnLine, weekCard, type Decide } from './plan-notices.ts'
+import { stepsPart } from './progression.ts'
+import { RACES } from './race-words.ts'
 import { dowName, FEEL_HOW, goalText, list, LONG, dayReason, swapLine } from './plan-words.ts'
 import { figures, go, headed, hero, pills, plural, type Kid, type Page } from './shared.ts'
 import { loaded, state } from './state.ts'
@@ -25,7 +29,7 @@ const MARKED: [Choice, string][] = [['usual', 'As planned'], ['race', 'Race'], [
 // ---- words ----
 const fullDate = (d: number) => new Date(d * 864e5).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
 
-type Part = 'goal' | 'favorite' | 'week' | 'targets' | 'preferences' | 'library' | 'method'
+type Part = 'goal' | 'favorite' | 'steady' | 'build' | 'week' | 'targets' | 'preferences' | 'library' | 'method'
 const unfolded = new Set<Part>()   // which of the settings are open
 let choosing = false             // whether the number of hard days is being changed
 let asking = 0     // the day whose workout may be put off, until the rider confirms
@@ -117,7 +121,7 @@ export function planPage(width: number, render: () => void, requested?: string):
       const iso = isoOf(d.date), small = (id: string, text: string, click: () => void) => h('button', { type: 'button', id, click }, text), race = raced.find(r => r.date === d.date)
       const tell = (text: string) => { decide(`#plan-day-${d.date}`); say.textContent = text }
       return [race && h('div', { class: 'plan-question', role: 'group', 'aria-label': `Race on ${fullDate(d.date)}? You raced on ${race.times} of the last 8 ${dowName(d.date)}s.` }, h('span', {}, 'Race this day?'),
-        small(`plan-raced-${d.date}`, 'Yes', () => { kept.marks[iso] = { what: 'race', hours: race.hours, main: false }; tell(`${dowName(d.date)} is now a race day.`) }), small(`plan-no-race-${d.date}`, 'No', () => { kept.noRace.push(iso); tell(`${dowName(d.date)} stays as planned.`) })),
+        small(`plan-raced-${d.date}`, 'Yes', () => { kept.marks[iso] = { what: 'race', hours: race.hours, priority: 'C' }; tell(`${dowName(d.date)} is now a race day.`) }), small(`plan-no-race-${d.date}`, 'No', () => { kept.noRace.push(iso); tell(`${dowName(d.date)} stays as planned.`) })),
         d.date === today && d.kind === 'hard' && !asking && h('div', { class: 'plan-question' }, small('plan-easy', 'Too tired?', () => ask(today)))]
     }
     function details(shown: Workout) {
@@ -132,17 +136,17 @@ export function planPage(width: number, render: () => void, requested?: string):
         else undoTired(draft, iso)
         if (draft.extra?.date === iso) draft.extra = null
         if (what === 'usual') delete draft.marks[iso]
-        else draft.marks[iso] = { what, hours: null, main: false }
+        else draft.marks[iso] = { what, hours: null }
         week.review(draft, d.date)
       }
       const marksOf = pills<Choice>('This day', tired ? 'tired' : mark?.what ?? 'usual', MARKED.filter(([k]) => k !== 'tired' || tired || d.kind === 'hard'), change); marksOf.id = 'plan-marks'
-      const reason = `${d.date === start ? '' : `${why(d)}. `}${usually ? `You raced on ${usually.times} of the last 8 ${dowName(d.date)}s. ` : ''}${target ? selectionText(target.type, d, now) : d.kind === 'easy' ? 'You should be able to talk the whole way.' : d.kind === 'race' ? 'No hard workout goes next to it.' : ''}`   // the title strip has the reason for the first day
+      const reason = `${d.date === start ? '' : `${why(d)}. `}${usually ? `You raced on ${usually.times} of the last 8 ${dowName(d.date)}s. ` : ''}${target ? selectionText(target.type, d, now) : d.kind === 'easy' ? 'You should be able to talk the whole way.' : d.kind === 'race' ? `${RACES[mark?.priority ?? 'C'].name}: ${RACES[mark?.priority ?? 'C'].plan}` : ''}`   // the title strip has the reason for the first day
       return h('section', { class: `plan-detail ${d.kind}`, tabindex: '-1', 'aria-label': when }, h('h3', { class: 'plan-title', 'aria-live': 'polite' }, `${near(d.date)}: ${title}${Number.isFinite(w) ? ` at ${watts(w)}${averagePower(steps) ? ' average' : ''}` : ''}${d.hours > 0 ? `, ${planTime(hours)}` : ''}`),
         reason.trim() && h('p', {}, reason),
         h('div', { class: 'calendar-options' }, dailyChoices(d, now, draft, () => week.review(draft, d.date)),
           (d.kind === 'hard' || d.kind === 'easy') && press('calendar-move-day', 'Move this ride', () => week.move(d.date), true)),
         target && h('p', {}, LIBRARY[target.type].description, ' ', now.noPower ? '' : feel || !LIBRARY[target.type].increment ? powerText(target.type, now.power) : targetLine(d, target)),
-        feelPart(shown), steps.length > 0 && workoutShape(steps, d.kind, source.ftp, width, 0, undefined, now.noPower), target && recentWorkouts(target.type, now), target && study(target.type), h('div', { class: 'two' }, h('div', {}, h('h3', {}, 'Changes to this day'), marksOf,
+        feelPart(shown), steps.length > 0 && workoutShape(steps, d.kind, source.ftp, width, 0, undefined, now.noPower), target && stepsPart(now.options[d.date]?.progress), target && recentWorkouts(target.type, now), target && study(target.type), h('div', { class: 'two' }, h('div', {}, h('h3', {}, 'Changes to this day'), marksOf,
           asking === d.date && d.kind === 'hard' && tiredStep(iso), d.kind === 'race' && h('p', { class: 'note plan-stays' }, 'Too tired? A race stays in the plan until you choose "As planned" or another mark.'),
           mark?.what === 'race' && press('calendar-day-event', 'Edit event', () => week.event(iso), true)), steps.length > 0 && exportPanel(kept, now, shown, save, 'plan')))
     }
@@ -215,34 +219,36 @@ export function planPage(width: number, render: () => void, requested?: string):
   /** What changes the whole week comes above the days, and questions and suggestions below them. Nothing is marked for the rider. */
   function notices(sickFrom: number | null): [HTMLElement[], HTMLElement[]] {
     const ask = (id: string, text: string, button: string, act: () => void) => h('div', { class: 'plan-notice' }, h('p', {}, text), button && h('button', { type: 'button', class: 'button', id, click: () => { act(); save(); refresh(); coming.querySelector<HTMLElement>('.plan-day')?.focus({ preventScroll: true }) } }, button))
-    if (sickFrom !== null) return [[sickFrom > today ? ask('', `Rides from ${dowName(sickFrom)} on stay easy until you confirm here that you have recovered.`, '', () => {})
-      : ask('plan-well', 'Rides stay easy until you have recovered. After that, two more easy days come before any hard workout.', 'I have recovered', () => { for (const d of Object.keys(kept.marks)) if (kept.marks[d]!.what === 'ill' && dayOf(d) >= today) delete kept.marks[d]; kept.well = isoOf(today) })], []]
     const choose: Decide = (edit, told) => { edit(kept); decide(''); say.textContent = told }
+    if (sickFrom !== null) return [[sickFrom > today ? ask('', `Rides from ${dowName(sickFrom)} on stay easy until you confirm here that you have recovered.`, '', () => {})
+      : wellCard(now, choose)], []]
     const shown = (...x: (HTMLElement | null)[]) => x.filter(v => v !== null)
-    return [shown(introCard(now, 'plan', choose), returnCard(now, 'plan', choose)), shown(didCard(now, 'plan', choose), after(), morning(), weekCard(kept, now, choose), racesCard(now), easierCard())]
+    return [shown(introCard(now, 'plan', choose), driftCard(now, 'plan', choose), returnCard(now, 'plan', choose)), shown(didCard(now, 'plan', choose), after(), morning(), weekCard(kept, now, choose), racesCard(now), easierCard())]
   }
 
   // ---- the usual week ----
-  const onWeek: (() => void)[] = [], change = (edit: (w: UsualWeek) => void) => { const w = { ...now.week, hours: [...now.week.hours], hardDays: [...now.week.hardDays] }; edit(w); kept.week = w; save(); refresh() }
+  const onWeek: (() => void)[] = [], change = (edit: (w: UsualWeek) => void) => { const w = { ...now.usual, hours: [...now.usual.hours], hardDays: [...now.usual.hardDays] }; edit(w); kept.week = w; save(); refresh() }
   const origin = h('p', {}), sums = h('p', { class: 'plan-sums', role: 'status' }), back = h('button', { type: 'button', class: 'more', id: 'plan-reset', click: () => { kept.week = null; kept.base = null; save(); render() } }, 'Use the suggested week')
   const weekLine = h('span', {})
   onWeek.push(() => {
-    const { week } = now, able = week.hours.map(v => Math.min(v, week.longest)), can = sum(able), short = week.hardDays.filter(d => Number.isFinite(now.used.minimumHard) && able[DAYS.indexOf(d)]! < now.used.minimumHard!)
-    origin.textContent = kept.week ? stored ? 'These are your own settings, kept in this browser.' : 'These are your own settings, but this browser did not allow them to be saved.' : !suggested.general ? `This is a starting point from ${suggested.weeks} weeks with riding. It stays the same when you miss rides. Change anything that does not fit.` : 'This is a general starting point, since there are too few recent rides to go by. Change anything that does not fit.'
+    const { usual: week } = now, able = week.hours.map(v => Math.min(v, week.longest)), can = sum(able), short = week.hardDays.filter(d => Number.isFinite(now.used.minimumHard) && able[DAYS.indexOf(d)]! < now.used.minimumHard!)
+    origin.textContent = kept.week ? stored ? 'These are your own settings, kept in this browser.' : 'These are your own settings, but this browser did not allow them to be saved.' : !suggested.general ? `This is a starting point from ${suggested.weeks} weeks with riding. It stays the same when you miss rides. Change anything that does not fit your schedule.` : 'This is a general starting point, because there are too few recent rides to learn your usual week. Change anything that does not fit your schedule.'
     weekLine.textContent = `${kept.week ? '' : !suggested.general ? 'Suggested from your rides: ' : 'Starting point: '}${planTime(Math.min(can, week.total))} over ${plural(able.filter(v => v > 0).length, 'day')}, ${week.hardDays.length ? `usually hard on ${list(week.hardDays.map(d => LONG[d]))}` : 'with no usual hard days'}`
     back.hidden = !kept.week
     sums.textContent = [`Your days add up to ${planTime(can)}${week.hours.some(v => v > week.longest) ? ' with the longest ride as the limit' : ''}.`, can < week.total ? `That is less than the ${planTime(week.total)} set for the week, so the plan stays at ${planTime(can)}.` : can > week.total ? `Easy rides get shorter to fit ${planTime(week.total)}.` : '', short.length ? `${list(short.map(d => LONG[d]))} ${short.length === 1 ? 'has' : 'have'} too little time for these workouts.` : '', short.length ? '' : tooMany(now)].filter(Boolean).join(' ')
   })
   const tiles = DAYS.map((d, k) => {
     const dot = h('span', { class: 'plan-dot', 'aria-hidden': 'true' }), hard = h('button', { type: 'button', class: 'plan-hardday', id: `plan-hard-${d}`, 'aria-label': `${LONG[d]} is a usual hard day`, click: () => change(w => { w.hardDays = DAYS.filter(v => v === d ? !w.hardDays.includes(d) : w.hardDays.includes(v)) }) }, 'Hard', h('span', { class: 'plan-word' }, ' day'))
-    onWeek.push(() => { const { week } = now, size = week.hours[k] ? 12 + 34 * Math.sqrt(Math.min(1, week.hours[k]! / Math.max(2, ...week.hours))) : 8, on = week.hardDays.includes(d); dot.style.width = dot.style.height = `${size}px`; dot.className = `plan-dot ${!week.hours[k] ? 'none' : on ? 'hard' : ''}`; dot.textContent = on && week.hours[k] ? 'H' : ''; hard.setAttribute('aria-pressed', String(on)) })
-    return h('div', { class: 'plan-tile' }, h('b', {}, LONG[d]), h('span', { class: 'plan-hold' }, dot), numberField(`plan-hours-${d}`, 'Hours', now.week.hours[k]!, LIMITS.day, v => change(w => { w.hours[k] = v }), false, LONG[d]), hard)
+    onWeek.push(() => { const { usual: week } = now, size = week.hours[k] ? 12 + 34 * Math.sqrt(Math.min(1, week.hours[k]! / Math.max(2, ...week.hours))) : 8, on = week.hardDays.includes(d); dot.style.width = dot.style.height = `${size}px`; dot.className = `plan-dot ${!week.hours[k] ? 'none' : on ? 'hard' : ''}`; dot.textContent = on && week.hours[k] ? 'H' : ''; hard.setAttribute('aria-pressed', String(on)) })
+    return h('div', { class: 'plan-tile' }, h('b', {}, LONG[d]), h('span', { class: 'plan-hold' }, dot), numberField(`plan-hours-${d}`, 'Hours', now.usual.hours[k]!, LIMITS.day, v => change(w => { w.hours[k] = v }), false, LONG[d]), hard)
   })
 
   const { perWeek, changeHard, step, redo } = hardDaysStep(kept, () => now, suggested, differences, () => { save(); refresh() })
   onWeek.push(redo)
 
   const training = trainingPanel(kept, () => now, () => { save(); refresh() }, width)
+  const building = buildPanel(kept, () => now, () => { save(); refresh() }, width)
+  onWeek.push(building.draw)
   const cards = h('div', { class: 'plan-cards' })
   onWeek.push(training.draw)
   const targetsLine = h('span', {}), feelRule = h('div', { class: 'plan-rule', id: 'plan-feel' })
@@ -253,26 +259,34 @@ export function planPage(width: number, render: () => void, requested?: string):
     cards.replaceChildren(...targets.map(v => h('div', { class: 'plan-card' }, h('h3', {}, TITLE[v.type]), targetShape(v.from ? v.from.ride.facts!.workout!.blocks.map(b => b.w) : [], v.watts), h('p', {}, goalText(v, source.ftp)), v.from && h('p', {}, h('a', { href: go(`ride/${v.from.ride.id}`) }, `Ride of ${day(v.from.date, true)}`)))))
     feelRule.hidden = !targets.length
     const held = feelRule.contains(document.activeElement)
-    feelRule.replaceChildren(h('h3', {}, 'First workout of each three-week turn'), pills('First workout of each three-week turn', kept.byFeel ? 'feel' : 'set', [['feel', 'By feel'], ['set', 'A set target']], v => { kept.byFeel = v === 'feel'; save(); refresh() }), h('p', { class: 'note' }, 'By feel means as hard as you can hold evenly. The average then sets the target, so the targets keep up when your fitness changes. This applies to the first workout of each type in a turn, with a steady target. Sprints are always by feel.'))
+    feelRule.replaceChildren(h('h3', {}, 'First workout of each three-week turn'), pills('First workout of each three-week turn', kept.byFeel ? 'feel' : 'set', [['feel', 'By feel'], ['set', 'A set target']], v => { kept.byFeel = v === 'feel'; save(); refresh() }), h('p', { class: 'note' }, 'By feel means as hard as you can hold evenly. The average then sets the target, so the targets keep up when your fitness changes. This applies to the first workout of each type in a turn, with a steady target. The steps of a threshold progression keep a set target after the first one. Sprints are always by feel.'))
     if (held) feelRule.querySelector<HTMLElement>('[aria-pressed=true]')?.focus({ preventScroll: true })
   })
   refresh()
   const p = (...t: string[]) => t.map(v => h('p', {}, v)), rules: Kid[] = [
-    h('h3', {}, 'Tested in trials with people'), ...p('Fewer hours before a main race. A review of 14 studies with trained endurance athletes supports cutting hours by 41 to 60 percent, with the same power and the same number of workouts. Equal cuts each day and two sets or intervals per workout are choices made here.'),
-    h('h3', {}, 'Reasoned from trials'), ...p('Easy days after high fatigue or soreness. The limits for your answers come from one trial with 30 recreational runners. That trial also used heart rate and heart rate variability, and training was cut only when at least two of the three signals were off. Here only your answers are used, and this version was not tested.',
+    h('h3', {}, 'Tested in trials with people'), ...p('Fewer hours before an A race. A review of 14 studies with trained endurance athletes supports cutting hours by 41 to 60 percent, with the same power and the same number of workouts. Equal cuts each day and about half the sets or intervals are choices made here.'),
+    h('h3', {}, 'Reasoned from trials'), ...p(`A smaller taper before a B race. Rides are ${Math.round(100 * (1 - TAPER.B.share))}% shorter for ${TAPER.B.days} days. In the same review, tapers of up to 7 days helped, and cuts of 21 to 40 percent had a smaller and less certain effect than larger ones. A C race has no taper.`,
+      'Two or three sets of the decreasing intervals. The study tested one set to exhaustion. The power for more sets comes from a model of the work you can do above critical power, with some room to spare.',
+      'Easy days after high fatigue or soreness. The limits for your answers come from one trial with 30 recreational runners. That trial also used heart rate and heart rate variability, and training was cut only when at least two of the three signals were off. Here only your answers are used, and this version was not tested.',
       'Start with up to two hard days a week, including races. Keep an easy day between workouts. You can choose a third day if it fits. A number you chose is never changed.',
       `Targets from the power you held before, in steps of ${100 * GOAL.step}%. A workout that was cut short never raises the target. An effort of ${GOAL.tooHard} or 10 lowers the target. An effort of ${GOAL.light} or less raises it by ${100 * GOAL.lightStep}%.`,
       `The first workout of each type in a three-week turn by feel, with its average as the next target. This was checked only in a simulation, which assumes that riders pace themselves within about 1.5%. The target can change by up to ${100 * FEEL.far}% from a recent target. Two results by feel within ${100 * FEEL.agree}% of each other are used as they are. A fatigue warning rules out an increase. When an interval is missing or the power falls more than ${GOAL.fell}%, the average does not raise the target.`,
       'On a day you are too tired, the workout trades places with an easy day at least two days later. Other workouts stay where they are, and easy rides are a quarter shorter for three days. If no day fits, the workout is left out.'),
-    h('h3', {}, 'Workout choices'), ...p('An easier week after three normal weeks. It is only suggested, and nothing changes unless you accept it.', 'The usual rotation alternates between 30/15s and 4 x 8 minutes every three weeks. The second workout is 3 x 15 minutes when it fits. With a goal, Develo looks for a workout you prefer or have completed recently. The alternatives must fit the same day.',
+    h('h3', {}, 'Workout choices'), ...p(`Threshold and sweet spot progressions add time first and keep the power. Adding work little by little as you adapt is called progressive overload, and it is a basic principle of endurance training. The shorter intervals follow it too: their target power goes up after workouts you hold to the end. You go up after a workout you hold to the end, at most one step in ${CLIMB.days} days, and back one step after a workout that was too hard. The steps wait during a taper.`,
+      'An easier week after three normal weeks. It is only suggested, and nothing changes unless you accept it.', 'The usual rotation alternates between 30/15s and 4 x 8 minutes every three weeks. The second workout has longer intervals, which build up as a threshold progression unless you choose otherwise. With a goal, Develo looks for a workout you prefer or have completed recently. The alternatives must fit the same day.',
       'Rides after being sick stay easy until you have recovered, and for two days after. Hours and workouts lost to being sick do not move to other days.',
-      `Easier days after a break. After ${RETURN.gap} or more days without a ride, or ${RETURN.sick} or more sick days, rides are a quarter shorter for a week and the first ${RETURN.short.easy} days have no hard workout. After ${RETURN.long} or more days without a ride, the first week has half the usual hours and no hard workout, and the second week has three quarters of the hours and at most one. A main race is followed by ${RETURN.race.days} days without a hard workout, or ${RETURN.race.longer} after ${RETURN.race.hours} hours of racing. You can skip any of these.`,
+      `Easier days after a break. After ${RETURN.gap} or more days without a ride, or ${RETURN.sick} or more sick days, rides are a quarter shorter for a week and the first ${RETURN.short.easy} days have no hard workout. After ${RETURN.long} or more days without a ride, the first week has half the usual hours and no hard workout, and the second week has three quarters of the hours and at most one. After ${RETURN.veryLong / 7} weeks or more, the hours come back over four weeks. After a fever or a week of symptoms, the plan uses the two weeks even when you missed fewer days. An A race is followed by ${RETURN.race.days} days without a hard workout, or ${RETURN.race.longer} after ${RETURN.race.hours} hours of racing. After a B race it is ${RETURN.race.B.days} days, or ${RETURN.race.B.longer}. You can skip any of these.`,
+      'Weekly hours to reach. The steps are about 20% a week if your rides show that you handled about these hours before, and 10% otherwise. Each week starts from what you rode the week before.',
+      'Targets after time off. They are 4% lower after two weeks without a ride, 8% after four, and 10% after eight, until your next workout sets them again. Fitness fell by about that much in studies, with large differences between people.',
+      'A higher heart rate at the same easy power on at least three rides in a row. Develo asks about it and holds your targets. The plan gets easier only when you say that you are sick or tired. A lower heart rate never adds training, because it can also come from fatigue.',
       'Your usual week comes from your first weeks of rides and stays the same when you miss rides. Develo offers another one when your riding differs clearly for a month.'),
     h('h3', {}, 'Simulation'), ...p('The rules were tried on made-up riders to see whether the plan stays sensible. The simulation cannot show that these rules make anyone fitter, and no trial has compared them with a good fixed plan.')]
   return { ...view, body: [say, coming, h('section', {}, headed('Plan settings'), training.status, h('div', { class: 'set-rows' },
     fold('goal', 'Training goal', training.names.goal, 'Change', [training.goals]),
     fold('favorite', 'Preferred workout', training.names.favorite, 'Change', [training.favorite]),
-    fold('week', 'Usual week', weekLine, 'Change', [h('p', { class: 'plan-most' }, perWeek, ' ', changeHard), step, origin, h('p', {}, 'Enter the hours you have for riding on each day, or 0 for a day without riding.'), h('div', { class: 'plan-tiles' }, ...tiles), h('div', { class: 'plan-row' }, numberField('plan-total', 'Hours in a week', now.week.total, LIMITS.total, v => change(w => { w.total = v })), numberField('plan-longest', 'Longest ride, in hours', now.week.longest, LIMITS.longest, v => change(w => { w.longest = v }))), sums, back]),
+    fold('steady', 'Longer intervals', training.names.steady, 'Change', [training.steady]),
+    fold('build', 'Weekly hours to reach', building.line, 'Change', [building.body]),
+    fold('week', 'Usual week', weekLine, 'Change', [h('p', { class: 'plan-most' }, perWeek, ' ', changeHard), step, origin, h('p', {}, 'Enter the hours you have for riding on each day, or 0 for a day without riding.'), h('div', { class: 'plan-tiles' }, ...tiles), h('div', { class: 'plan-row' }, numberField('plan-total', 'Hours in a week', now.usual.total, LIMITS.total, v => change(w => { w.total = v })), numberField('plan-longest', 'Longest ride, in hours', now.usual.longest, LIMITS.longest, v => change(w => { w.longest = v }))), sums, back]),
     fold('targets', 'Target watts', targetsLine, 'Change', [feelRule, h('p', {}, 'Dots show each interval or set from your last workout. The dashed line shows your next target. Sprints are ridden by feel. Workouts that vary the power use your test results when available.'), cards]),
     fold('preferences', 'Training preferences', 'Experience, setting, power tests, and workouts to leave out', 'Change', [training.prefs]),
     fold('library', 'Workout library', `${Object.keys(LIBRARY).length} workouts to preview and compare`, 'Open', [training.library], training.browse),

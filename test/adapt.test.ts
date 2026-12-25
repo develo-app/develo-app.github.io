@@ -155,3 +155,12 @@ test('a third day that was earned is offered, not added, and the plan stays at t
   const d2 = hardOn(Array(8).fill(two)), l = steadyLimit(hardDayLimit(d2, mine, ok, TODAY, false), 2); assert.deepEqual([l.limit, l.optional], [2, true]); assert.deepEqual([steadyLimit(hardDayLimit(d2, mine, ok, TODAY, false), 1).limit, steadyLimit(hardDayLimit(d2, mine, ok, TODAY, false), 1).optional], [1, false])
   const c = hardDayLimit(d2, { days: 3, chosen: true }, ok, TODAY, false); assert.deepEqual(steadyLimit(c, 1), c); assert.equal(steadyLimit(hardDayLimit(d2, mine, ok, TODAY, true), 2).limit, 1)
 })
+
+test('a B race has a shorter and smaller taper, and the larger cut counts when two races are near', () => {
+  const race = mondayBefore(T) + 20, b = taper([], isoOf(race - 16), 18, [isoOf(race)])
+  assert.equal(b.days.length, 7); assert.ok(b.days.every(d => d.priority === 'B' && d.share === 0.7 && d.race === race)); assert.deepEqual(b.days.filter(d => d.noHard).map(d => d.date), [race - 1])
+  const both = taper([isoOf(race)], isoOf(race - 16), 18, [isoOf(race - 5)])
+  assert.ok(both.days.every(d => d.date !== race - 5)); assert.ok(both.days.filter(d => d.date >= race - 14).every(d => d.priority === 'A' && d.share === 0.5)); assert.equal(both.days.find(d => d.date === race - 6)!.noHard, true)
+  const after = taper([isoOf(race)], isoOf(race + 1), 14, [isoOf(race + 10)]); assert.equal(after.days.length, 7); assert.ok(after.days.every(d => d.race === race + 10))
+  assert.deepEqual([TAPER.blocks['4 x 8'], TAPER.B.blocks['4 x 8'], TAPER.blocks.minute, TAPER.B.blocks.minute, TAPER.B.blocks.two], [2, 3, 4, 7, 2])
+})

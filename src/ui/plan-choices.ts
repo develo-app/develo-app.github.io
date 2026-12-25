@@ -1,12 +1,15 @@
 // The rider's saved choices for the plan, the seven days that follow from them, and the target watts. The Plan page and the
 // next workout on the Now page both start here, so they always agree.
 import { eventInfo, placements, readPlacements, type EventInfo, type Placements } from '../calc/calendar.ts'
-import { adjustPlan, easyDays, BLOCKS, easierWeek, feelDue, finished, goalHistory, HARD, hardDayLimit, nextGoal, readiness, steadyLimit, TAPER, taper, weekFor, type AdaptedDay, type Answer, type EasierAnswer, type EasierWeek, type Goal, type GoalSession, type HardLimit, type Note, type Readiness } from '../calc/adapt.ts'
+import { adjustPlan, PRIORITIES, easyDays, BLOCKS, easierWeek, feelDue, finished, goalHistory, HARD, hardDayLimit, nextGoal, readiness, steadyLimit, TAPER, taper, weekFor, type AdaptedDay, type Answer, type EasierAnswer, type EasierWeek, type Goal, type GoalSession, type HardLimit, type Note, type Priority, type Readiness } from '../calc/adapt.ts'
 import { ruledOut, withAsked, type Prescribed } from '../calc/asked.ts'
 import type { RideSummary } from '../calc/evaluate.ts'
 import { intervalRide } from '../calc/interval-tags.ts'
 import { LIBRARY, minSeconds, type Physiology } from '../calc/library.ts'
-import { returning, type Returning } from '../calc/returning.ts'
+import { buildUp, levelOf, restedSince, scaleWeek, type BuildUp, type Pace, type Rested, type Target as VolumeTarget } from '../calc/buildup.ts'
+import { drift, type Drift } from '../calc/drift.ts'
+import { asPlanned, carriedGoal, isSteady } from '../calc/progression.ts'
+import { RETURN, returning, type Returning } from '../calc/returning.ts'
 import { allowed, inSetting, minimumHours, readTraining, riderPower, selectWorkouts, trainingDefaults, workoutRecord, type Recommendation, type Training, type WorkoutRecords } from '../calc/training.ts'
 import { workoutId } from '../calc/workouts.ts'
 import { DAYS, dayOf, daysRidden, ENOUGH, dowOf, isInterval, isoOf, last, mondayBefore, planFaults, planForRider, sessionsOf, STEP, stretchOf, suggestWeek, thresholdSure, titleOf, turnOf, workoutSteps, type Done, type Interval, type Mark, type PlanDay, type Step, type Swap, type UsualWeek } from '../calc/plan.ts'
@@ -33,13 +36,16 @@ export interface Kept {
   picks: Record<string, Interval>; minutes: Record<string, number>
   /** Kept so that missed rides do not lower the plan. The rider's own `week` comes first. */ base: Base | null
   /** Returns after a break the rider chose to skip. */ skipReturn: string[]; /** The rider said they are used to intervals. */ knows: boolean
+  /** Weekly hours to build up to. */ target: VolumeTarget | null; /** How the last sickness was. */ illness: 'mild' | 'strong' | null; /** The answer to the question about a high heart rate, and the day it was given. */ strain: { on: string; why: Strain } | null
   week: UsualWeek | null; /** Hard days a week the rider chose, or null to follow the suggestion. */ most: number | null
   moves?: Placements
-  marks: Record<string, EventInfo & { what: Marked; hours: number | null; /** A main race, with shorter days before it. */ main: boolean }>
+  marks: Record<string, EventInfo & { what: Marked; hours: number | null; /** How much a race matters: A has a full taper, B a smaller one, and C none. */ priority?: Priority }>
   /** The day the rider said they had recovered. */ well: string; zwift: number; tired: Press[]; answers: Answer[]; /** The last morning the questions were skipped. */ skipped: string
   said: Record<string, Said>; asked: Record<string, Asked>; /** By date. */ did: Record<string, Did>; easier: EasierAnswer[]; /** One hard day added by the rider. */ extra: { date: string; workout: Interval } | null
   /** The first workout of each three-week turn is ridden by feel. */ byFeel: boolean; /** Days on which the rider chose a set target instead. */ set: string[]; /** Usual race days on which the rider said there is no race. */ noRace: string[]
 }
+export type Strain = 'tired' | 'other'
+const STRAINS: unknown[] = ['tired', 'other'] satisfies Strain[], PACE: unknown[] = ['gentle', 'quick'] satisfies Pace[]
 export const LIMITS = { day: [0.5, 24], total: [0.5, 100], longest: [0.5, 24], race: [0.25, 24], zwift: [50, 600] } as const
 /** Marks and answers are kept this many days. */
 export const KEEP = 28
@@ -58,7 +64,7 @@ export function readKept(): Kept {
 }
 /** The choices as they are stored. Empty parts are left out by JSON, so a settings file compares well with what is stored. */
 function written(k: Kept, perWeek: number | undefined) {
-  const { most, zwift, training, picks, minutes, did, base, skipReturn, knows, noRace, ...rest } = k
+  const { most, zwift, training, picks, minutes, did, base, skipReturn, knows, noRace, target, illness, strain, ...rest } = k
   // Omit empty optional fields so an existing settings file still round-trips exactly.
   const t = readTraining(training)
   return JSON.parse(JSON.stringify({
@@ -66,16 +72,19 @@ function written(k: Kept, perWeek: number | undefined) {
     zwift: Number.isFinite(zwift) ? zwift : null,
     training: JSON.stringify(t) === JSON.stringify(trainingDefaults()) ? undefined : t,
     picks: Object.keys(picks).length ? picks : undefined, minutes: Object.keys(minutes).length ? minutes : undefined,
-    did: Object.keys(did).length ? did : undefined, base: base ?? undefined, skipReturn: skipReturn.length ? skipReturn : undefined, knows: knows || undefined, noRace: noRace.length ? noRace : undefined
+    did: Object.keys(did).length ? did : undefined, base: base ?? undefined, skipReturn: skipReturn.length ? skipReturn : undefined, knows: knows || undefined, noRace: noRace.length ? noRace : undefined,
+    target: target ?? undefined, illness: illness ?? undefined, strain: strain ?? undefined
   }))
 }
 /** The plan choices in a settings file, with only the parts that make sense. */
 export const cleanPlan = (v: unknown): object => written(readChoices(v), whole((v as any)?.hard?.perWeek, 0, 7))
 /** An unsaved plan with no access to the active rider's choices. */
 export const defaultPlan = () => readChoices(null)
+/** Before there were three kinds, an event was either a main one or not. */
+const readPriority = (m: any): Priority => PRIORITIES.includes(m.priority) ? m.priority : m.main === true ? 'A' : 'C'
 function readChoices(v: any): Kept {
   const marks: Kept['marks'] = {}, week = readWeek(v?.week), count = (n: unknown) => whole(n, 0, 7) ?? null, said: Kept['said'] = {}, asked: Kept['asked'] = {}
-  for (const [date, m] of entries(v?.marks)) if (dated(date) && MARKS.includes(m?.what)) marks[date] = { what: m.what, hours: within(m.hours, ...LIMITS.race) ? m.hours : null, main: m.what === 'race' && m.main === true, ...(m.what === 'race' && eventInfo(m)) }
+  for (const [date, m] of entries(v?.marks)) if (dated(date) && MARKS.includes(m?.what)) marks[date] = { what: m.what, hours: within(m.hours, ...LIMITS.race) ? m.hours : null, ...(m.what === 'race' && { priority: readPriority(m), ...eventInfo(m) }) }
   for (const [id, n] of entries(v?.said)) if (dated(n?.date) && id !== '__proto__') said[id] = { date: n.date, effort: whole(n.effort, 0, 10), why: n.why === 'tooHard' || n.why === 'other' ? n.why : undefined, skip: n.skip === true || undefined }
   for (const [date, a] of entries(v?.asked)) if (dated(date) && isInterval(a?.workout) && whole(a.blocks, 1, BLOCKS[a.workout as Interval])) asked[date] = { workout: a.workout, watts: within(a.watts, 1, 2000) ? a.watts : null, blocks: a.blocks, waits: a.waits === true, ...(a.ahead === true ? { ahead: true } : {}) }
   const did = Object.fromEntries(entries(v?.did).filter(([date, d]) => dated(date) && ['all', 'part', 'other'].includes(d))) as Kept['did'], first = readWeek(v?.base?.week)
@@ -88,7 +97,7 @@ function readChoices(v: any): Kept {
   const easier = many(v?.easier).flatMap((a): EasierAnswer[] => dated(a?.week) && (a.answer === 'accepted' || a.answer === 'ignored') ? [{ week: a.week, answer: a.answer }] : [])
   const picks = Object.fromEntries(entries(v?.picks).filter(([date, type]) => dated(date) && isInterval(type)))
   const minutes = Object.fromEntries(entries(v?.minutes).filter(([date, n]) => dated(date) && whole(n, 25, 1440)))
-  return { ...readPlacements(v?.moves), training: readTraining(v?.training), did, base: first && dated(v.base.on) ? { week: first, on: v.base.on } : null, skipReturn: many(v?.skipReturn).filter((x): x is string => typeof x === 'string' && /^(break|sick|race):\d{4}-\d\d-\d\d$/.test(x)), knows: v?.knows === true, picks, minutes, week, most, marks, well: dated(v?.well) ? v.well : '', zwift: within(v?.zwift, ...LIMITS.zwift) ? v.zwift : NaN, tired, answers, skipped: dated(v?.skipped) ? v.skipped : '', said, asked, easier, extra: dated(v?.extra?.date) && isInterval(v.extra.workout) ? { date: v.extra.date, workout: v.extra.workout } : null, byFeel: v?.byFeel !== false, set: many(v?.set).filter(dated), noRace: many(v?.noRace).filter(dated) }
+  return { ...readPlacements(v?.moves), training: readTraining(v?.training), did, base: first && dated(v.base.on) ? { week: first, on: v.base.on } : null, skipReturn: many(v?.skipReturn).filter((x): x is string => typeof x === 'string' && /^(break|sick|race|strain):\d{4}-\d\d-\d\d$/.test(x)), knows: v?.knows === true, target: within(v?.target?.hours, ...LIMITS.total) ? { hours: v.target.hours, pace: PACE.includes(v.target.pace) ? v.target.pace : null } : null, illness: v?.illness === 'mild' || v?.illness === 'strong' ? v.illness : null, strain: dated(v?.strain?.on) && STRAINS.includes(v.strain.why) ? { on: v.strain.on, why: v.strain.why } : null, picks, minutes, week, most, marks, well: dated(v?.well) ? v.well : '', zwift: within(v?.zwift, ...LIMITS.zwift) ? v.zwift : NaN, tired, answers, skipped: dated(v?.skipped) ? v.skipped : '', said, asked, easier, extra: dated(v?.extra?.date) && isInterval(v.extra.workout) ? { date: v.extra.date, workout: v.extra.workout } : null, byFeel: v?.byFeel !== false, set: many(v?.set).filter(dated), noRace: many(v?.noRace).filter(dated) }
 }
 /** False when this browser does not allow anything to be kept. */
 export function saveKept(k: Kept): boolean {
@@ -116,7 +125,8 @@ export interface Coming {
   ftp: number
   records: WorkoutRecords; options: Record<number, Recommendation>; power: Physiology; matched: RideSummary[]
   today: number; start: number; rode: boolean; days: Done[]; done: Done[]; suggested: ReturnType<typeof suggestWeek>
-  /** The rider's own week. `most` is their number, or the suggested one. */ week: UsualWeek; /** The week the rules worked with, which can hold an added hard day. */ used: UsualWeek
+  /** The rider's own week, before any build-up. */ usual: UsualWeek; /** The steps to the weekly hours the rider wants. */ build: BuildUp | null; /** Heart rate at the same power over the last rides, when it says something. */ drift: Drift | null; /** Lower targets after time off, until the next workout. */ rested: Rested | null
+  /** The week the plan is made for. `most` is the rider's number, or the suggested one. */ week: UsualWeek; /** The week the rules worked with, which can hold an added hard day. */ used: UsualWeek
   moved: number[]; marks: Mark[]; plan: AdaptedDay[]; sickFrom: number | null; /** Workouts put off because the rider was too tired. */ swaps: Swap[]
   ready: Readiness; easier: EasierWeek; limit: HardLimit; taper: ReturnType<typeof taper>; /** Monday of a week with a hard day added by the rider, when it fits. */ extra: number | null
   history: Record<Interval, GoalSession[]>; goals: Record<Interval, Goal>; /** Days with a workout by feel. */ feel: number[]; /** Days on which a workout by feel would come, but a set target was chosen or the rider is tired. */ set: number[]
@@ -173,14 +183,23 @@ export function comingWeek(k: Kept, recorded: RideSummary[] = loaded().rides, co
   const iso = context.today, today = dayOf(iso), { days, unsure } = plannedDays(daysRidden(rides, entered || thresholdSure(rides, iso)), rides, k, iso, context.ftp), rode = days.some(d => d.date === today), start = rode ? today + 1 : today, done = days.filter(d => d.date < start)
   // After a long break the last eight weeks are empty, so the weeks before it show what is usual.
   const lastRide = done.reduce((a, d) => Math.max(a, d.date), -Infinity), recent = context.suggested ?? suggestWeek(rides, iso, days), before = recent.general && today - lastRide > 7 && today - lastRide <= 26 * 7 ? suggestWeek(rides, isoOf(mondayBefore(lastRide) + 7), days) : recent, suggested = before.general ? recent : before
-  const chosen = k.most !== null, usual = k.base?.week ?? suggested.week, week: UsualWeek = { ...(k.week ?? usual), most: chosen ? Math.min(HARD.most, Math.max(0, k.most!)) : usual.most }, marks = Object.entries(k.marks).map(([d, m]): Mark => ({ date: dayOf(d), what: m.what, hours: m.hours, ...(m.name && { name: m.name }) }))
+  const chosen = k.most !== null, usual = k.base?.week ?? suggested.week, ownWeek: UsualWeek = { ...(k.week ?? usual), most: chosen ? Math.min(HARD.most, Math.max(0, k.most!)) : usual.most }, marks = Object.entries(k.marks).map(([d, m]): Mark => ({ date: dayOf(d), what: m.what, hours: m.hours, ...(m.name && { name: m.name }) }))
   const matched = matchedRides(rides, k, iso), notes = notesOf(k, matched, iso)
   const power = riderPower(rides, k.training, iso)
   // Only the rider's own answers are used. Heart rate and its variability added more false alarms than help in the simulation.
   const presses = k.tired.filter(t => t.by === 'rider').map(t => ({ date: t.date, session: t.workout })), ready = readiness([], k.answers, iso, { presses }), history = byType(t => goalHistory(matched, t, iso, notes))
-  const mainRaces = Object.keys(k.marks).filter(d => k.marks[d]!.what === 'race' && k.marks[d]!.main).map(dayOf), sickDays = marks.filter(m => m.what === 'ill').map(m => m.date).filter(d => k.well && d < dayOf(k.well))
-  const back = returning(days, start, { mainRaces, skipped: k.skipReturn, sick: sickDays.length ? { from: Math.min(...sickDays), well: dayOf(k.well) } : null }), easing = back && !back.skipped ? back.days : []
-  const race = taper(Object.keys(k.marks).filter(d => k.marks[d]!.main), isoOf(start)), easier = easierWeek(days, marks, k.easier, iso, week.total, { tapering: easing.length > 0 || race.days.some(d => mondayBefore(d.date) === mondayBefore(today)), ready, presses })
+  const racesOf = (p: Priority) => Object.keys(k.marks).filter(d => k.marks[d]!.what === 'race' && k.marks[d]!.priority === p), mainRaces = racesOf('A').map(dayOf), sickDays = marks.filter(m => m.what === 'ill').map(m => m.date).filter(d => k.well && d < dayOf(k.well))
+  const rested = restedSince(days, start), seen = marks.some(m => m.what === 'ill' && !(k.well && m.date < dayOf(k.well))) || rested ? null : drift(rides, iso, { ftp: context.ftp })
+  const on = k.strain?.why === 'tired' ? dayOf(k.strain.on) : NaN, since = today - on < RETURN.strain.most ? Array.from({ length: today - on }, (_, i) => on + 1 + i).map(d => ({ d, x: drift(rides, isoOf(d), { ftp: context.ftp, since: on - 1 }) })) : [], state = since.at(-1)?.x?.state
+  const strain = Number.isFinite(on) ? { on, over: since.find(v => v.x?.state === 'normal')?.d ?? null, high: state === undefined ? null : state !== 'normal' } : null
+  const causes = { mainRaces, important: racesOf('B').map(dayOf), skipped: k.skipReturn, sick: sickDays.length ? { from: Math.min(...sickDays), well: dayOf(k.well), how: k.illness } : null, strain }, back = returning(days, start, causes), easing = back && !back.skipped ? back.days : []
+  // The steps to the hours the rider wants. In easier days after a break or being sick, the shares count from the hours before it.
+  const eased = new Set(k.easier.filter(a => a.answer === 'accepted').map(a => mondayBefore(dayOf(a.week)))), away = easing.length && (back!.cause === 'break' || back!.cause === 'sick')
+  const former = !k.target ? 0 : Math.min(k.target.hours, away ? Math.max(ownWeek.total, levelOf(days, back!.from - back!.size - 1)) : ownWeek.total)
+  const ahead = !k.target || !away ? [] : (() => { const x = returning(days, start, causes, 42)!.days, out: number[] = []; for (let w = mondayBefore(start); ; w += 7) { const v = x.filter(d => d.date >= w && d.date < w + 7); if (!v.length) return out; out.push(former * (sum(v.map(d => d.share)) + 7 - v.length) / 7) } })()
+  const build = k.target ? buildUp(days, start, k.target, { skip: eased, easier: ahead }) : null
+  const lately = Math.max(0, ...rides.filter(r => !r.commute && dayOf(r.date) >= today - 30 && dayOf(r.date) < start).map(r => r.minutes / 60)), week = build ? scaleWeek(ownWeek, k.target!.hours, away ? former : build.now, away ? 0 : lately, build.pace) : ownWeek
+  const race = taper(racesOf('A'), isoOf(start), 7, racesOf('B')), easier = easierWeek(days, marks, k.easier, iso, week.total, { tapering: easing.length > 0 || race.days.some(d => mondayBefore(d.date) === mondayBefore(today)), ready, presses })
   const hours = [...week.hours]
   for (let d = start; d < start + 7; d++) hours[dowOf(d)] = Math.min(hours[dowOf(d)]!, (k.minutes[isoOf(d)] ?? Infinity) / 60)
   // Before a few weeks of rides are here, intervals wait until the rider says they are used to them.
@@ -194,11 +213,13 @@ export function comingWeek(k: Kept, recorded: RideSummary[] = loaded().rides, co
   const pins = placed?.pins ?? []
   // The scheduler uses the new dates. Adaptation and the final safety check see only the
   // original marks, so a move can never exempt a workout from recovery or taper rules.
-  const P = planForRider(start, used, [...marks, ...pins], done, { well, calm: easing.filter(d => d.noHard).map(d => d.date), tired: k.tired.map(t => ({ date: dayOf(t.date), workout: t.workout, to: t.to ? dayOf(t.to) : null, hours: t.hours })), extra: wanted }), extra = wanted && P.plan.some(d => d.date === wanted.date && d.kind === 'hard') ? mondayBefore(wanted.date) : null
+  // In a progression every threshold or sweet spot workout is the steady one the weekly rules know. selectWorkouts() finds its step.
+  const builds = k.training.steady !== 'same' && !k.training.favorite, name = (w: string) => builds ? asPlanned(w)! : w, planned = done.map(d => ({ ...d, type: asPlanned(d.type) }))
+  const P = planForRider(start, used, [...marks, ...pins.map(p => p.name ? { ...p, name: name(p.name) } : p)], planned, { well, calm: easing.filter(d => d.noHard).map(d => d.date), tired: k.tired.map(t => ({ date: dayOf(t.date), workout: name(t.workout), to: t.to ? dayOf(t.to) : null, hours: t.hours })), extra: wanted }), extra = wanted && P.plan.some(d => d.date === wanted.date && d.kind === 'hard') ? mondayBefore(wanted.date) : null
   const plan = adjustPlan(P.plan, marks, done, week.total, { ready, limit, easier, taper: race.days, extra, back: easing }), swaps = P.swaps.map(s => s.to !== null && plan.some(d => d.date === s.to && d.kind !== 'hard') && !P.swaps.some(v => v.from === s.to) ? { ...s, to: null } : s)
   const excluded = new Set(k.tired.map(t => t.date))
   const records = byType(id => workoutRecord(id, history[id], today, excluded))
-  const options = selectWorkouts(plan, training, { ...placed?.picks, ...k.picks }, history, done, swaps, week.total, records)
+  const options = selectWorkouts(plan, training, { ...placed?.picks, ...k.picks }, history, done, swaps, week.total, records, excluded)
   if (pins.length && (pins.some(p => {
     const day = plan[p.date - start]!
     return p.what === 'hardHere' ? day.kind !== 'hard' || P.sickFrom !== null && day.date >= P.sickFrom
@@ -206,12 +227,21 @@ export function comingWeek(k: Kept, recorded: RideSummary[] = loaded().rides, co
   }) || planFaults(plan, start, used, marks, done).length)) return comingWeek({ ...k, moves: undefined }, rides, context)
   for (const swap of swaps) if (swap.to !== null && !plan.some(d => d.date === swap.to && d.kind === 'hard') && !swaps.some(s => s.from === swap.to)) swap.to = null
   // The first workout of each type in a three-week turn is ridden by feel, unless the rider is tired that day, a main race is near, or they chose a set target.
-  const goals = byType(t => nextGoal(t, history[t], ready, iso, context.ftp, presses, power)), feel: number[] = [], set: number[] = []
+  const goals = byType(t => nextGoal(t, history[t], ready, iso, context.ftp * (rested?.share ?? 1), presses, power)), feel: number[] = [], set: number[] = []
+  for (const t of TYPES) {
+    const g = goals[t]
+    // Power from before the time off is too high until a workout shows otherwise.
+    if (rested && g.from && g.code !== 'longGap' && dayOf(g.from.date) <= rested.since) goals[t] = { ...g, watts: Math.round(g.before * rested.share), change: 'down', code: 'rested', rested: rested.days }
+    else if (g.change === 'up' && (seen?.state === 'high' || strain?.high)) goals[t] = { ...g, watts: g.before, change: 'same', code: 'highHeart' }
+  }
+  // In a threshold progression the power carries over from step to step, so only the time changes.
+  if (k.training.steady === 'threshold') { const carried = byType(t => carriedGoal(t, goals, history, today)); for (const t of TYPES) goals[t] = carried[t] ?? goals[t] }
   if (k.byFeel) plan.forEach((d, i) => {
-    if (d.kind !== 'hard' || !isInterval(d.session) || !LIBRARY[d.session].increment || d.blocks !== null || easing.some(v => v.date === d.date && !v.feel) || !feelDue(history[d.session], d.date, presses) || plan.slice(0, i).some(v => v.session === d.session && turnOf(v.date) === turnOf(d.date) && !(set.includes(v.date) && v.date === today && ready.state === 'easy'))) return
+    const p = options[d.date]?.progress; if (p?.ladder === 'threshold' && p.code !== 'start') return
+    if (d.kind !== 'hard' || !isInterval(d.session) || !LIBRARY[d.session].increment || d.blocks !== null || d.before || easing.some(v => v.date === d.date && !v.feel) || !feelDue(history[d.session], d.date, presses) || plan.slice(0, i).some(v => v.session === d.session && turnOf(v.date) === turnOf(d.date) && !(set.includes(v.date) && v.date === today && ready.state === 'easy'))) return
     (k.set.includes(isoOf(d.date)) || d.date === today && ready.state === 'easy' ? set : feel).push(d.date)
   })
-  return { noPower: !entered && (!!context.guess || !!context.own && !rides.some(r => r.facts)), unsure, back, askFirst, ftp: context.ftp, moved: pins.map(p => p.date), records, options, power, matched, today, start, rode, days, done, suggested, week, used, marks, plan, sickFrom: P.sickFrom, swaps, ready, easier, limit, taper: race, extra, history, goals, feel, set }
+  return { usual: ownWeek, build, drift: k.strain && today - dayOf(k.strain.on) < RETURN.strain.most ? null : seen, rested, noPower: !entered && (!!context.guess || !!context.own && !rides.some(r => r.facts)), unsure, back, askFirst, ftp: context.ftp, moved: pins.map(p => p.date), records, options, power, matched, today, start, rode, days, done, suggested, week, used, marks, plan, sickFrom: P.sickFrom, swaps, ready, easier, limit, taper: race, extra, history, goals, feel, set }
 }
 
 /** The choices after "Too tired" on one day. */
@@ -256,7 +286,7 @@ export function noteVisit(k: Kept, c: Coming): boolean {
 /** Another usual week to offer when the rides of the last weeks differ clearly from the one in use. Never changed without a press. */
 export const OFFER = { after: 28, share: 0.2, hours: 1 }
 export function weekOffer(k: Kept, c: Coming): { week: UsualWeek; hours: boolean; hard: boolean } | null {
-  if (!k.base || c.today - dayOf(k.base.on) < OFFER.after || c.suggested.general || c.suggested.weeks < 6 || c.back && !c.back.skipped || c.easier.state === 'accepted' || c.taper.days.length || c.sickFrom !== null) return null
+  if (k.target || !k.base || c.today - dayOf(k.base.on) < OFFER.after || c.suggested.general || c.suggested.weeks < 6 || c.back && !c.back.skipped || c.easier.state === 'accepted' || c.taper.days.length || c.sickFrom !== null) return null
   const now = c.suggested.week, was = k.base.week
   const hours = !k.week && Math.abs(now.total - was.total) >= Math.max(OFFER.hours, OFFER.share * was.total), hard = k.most === null && now.most > was.most
   return hours || hard ? { week: { ...(hours ? now : was), most: hard ? now.most : was.most }, hours, hard } : null
@@ -281,7 +311,7 @@ export function extraOffer(k: Kept, c: Coming): Kept['extra'] {
   if (new Set([...c.done.filter(d => d.hard && d.date >= monday).map(d => d.date), ...hard.filter(d => d < monday + 7)]).size !== HARD.usual) return null
   const typed = [...c.done.filter(d => d.date >= monday).map(d => d.type), ...c.plan.filter(d => d.date < monday + 7).map(d => d.session)]
   for (const d of c.plan) if (d.kind === 'easy' && d.date < monday + 7) {
-    const extra = { date: isoOf(d.date), workout: typed.includes('3 x 15') ? stretchOf(d.date) : '3 x 15' as Interval }, then = comingWeek({ ...k, extra })
+    const extra = { date: isoOf(d.date), workout: typed.some(isSteady) ? stretchOf(d.date) : '3 x 15' as Interval }, then = comingWeek({ ...k, extra })
     if (then.extra !== null && then.plan.some(x => x.date === d.date && x.kind === 'hard') && hard.every(v => then.plan.some(x => x.date === v && x.session === c.plan.find(y => y.date === v)!.session)) && !planFaults(then.plan, c.start, then.used, c.marks, c.done).length) return { ...extra, workout: then.plan.find(x => x.date === d.date)!.session as Interval }
   }
   return null
@@ -295,7 +325,7 @@ export const targetOf = (type: Interval, c = comingWeek(readKept())): Target => 
 export interface Workout { day: PlanDay; title: string; target: Target | null; watts: number; /** Power to expect in a workout by feel: the last average, or a share of threshold. */ guide: number; feel: boolean; blocks: number; hours: number; steps: Step[] }
 export function workoutOn(d: PlanDay & { blocks?: number | null }, c = comingWeek(readKept())): Workout {
   const type = d.kind === 'hard' && isInterval(d.session) ? d.session : null, target = type ? targetOf(type, c) : null, feel = !!type && (LIBRARY[type].sprint || c.noPower || c.feel.includes(d.date)), blocks = type ? d.blocks ?? BLOCKS[type] : 0, guide = target ? target.goal.code === 'longGap' ? target.watts : target.goal.from?.watts ?? target.watts : NaN
-  const steps = d.kind === 'hard' || d.kind === 'easy' ? workoutSteps(d.session, feel ? guide : target?.watts ?? NaN, d.hours, c.ftp, { blocks: blocks || undefined, feel, power: c.power }) : []
+  const steps = d.kind === 'hard' || d.kind === 'easy' ? workoutSteps(d.session, feel ? guide : target?.watts ?? NaN, d.hours, c.ftp * (c.rested?.share ?? 1), { blocks: blocks || undefined, feel, power: c.power }) : []
   return { day: d, title: type ? `${titleOf(type, blocks)}${feel ? ' by feel' : ''}` : d.session === 'Easy' ? 'Easy ride' : d.session, target, watts: feel ? NaN : target?.watts ?? NaN, guide, feel, blocks, hours: steps.length ? sum(steps.map(s => s.secs)) / 3600 : d.hours, steps }
 }
 /** The displayed target for hard starts and surges is a mean across the work. */
@@ -303,4 +333,4 @@ export function averagePower(steps: Step[]) {
   const first = steps.find(s => s.hard)
   return !!first && steps.some(s => s.hard && s.watts !== first.watts)
 }
-export { TAPER }
+export { TAPER, type Priority }

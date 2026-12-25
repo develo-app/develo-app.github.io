@@ -84,7 +84,7 @@ function durability(data: FitnessProfile, choice: Choice) {
     output.replaceChildren(h('div', { class: 'fp-value' }, h('b', {}, watts(best.watts)), h('span', {}, `best 5 minutes after ${kj(work)}`)),
       h('p', {}, 'On ', h('a', { href: rideUrl(best.ride.id, `work-${work}`) }, day(best.ride.date)), ` you held ${share}% of that ride’s best five-minute power.`),
       bar('Ride best', best.full, 'fp-base'), bar('After work', best.watts, 'fp-after'),
-      note('A higher percentage means you came closer to your best later in the ride. Pacing and terrain matter too.'),
+      note('A higher percentage means you came closer to your best later in the ride. Pacing and terrain can also make a difference.'),
       h('details', { class: 'fp-sources' }, h('summary', {}, `${plural(level.efforts.length, 'ride')} on ${plural(days, 'day')} with enough work`),
         ...level.efforts.map(e => h('a', { href: rideUrl(e.ride.id, `work-${work}`) },
           h('span', {}, day(e.ride.date)), h('span', {}, e.ride.name), h('b', {}, watts(e.watts))))))

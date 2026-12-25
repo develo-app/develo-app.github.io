@@ -69,9 +69,10 @@ function soFar(rides: RideSummary[], r: Result, width: number) {
 
 function progress(result: Result | null, width: number) {
   const c = result && clearest(result), known = Number.isFinite(c?.answer.change ?? NaN)
-  return section('Fitness', [['Fitness progress', 'better']],
+  const all = section('Fitness', [['Fitness progress', 'better']],
     h('h3', { class: 'now-value' }, answerTitle(result)), h('p', {}, answerText(result, state.source.today)), !known && noWait(loaded().rides),
     c && result && trend(result, c, width, false))
+  all.classList.add('now-fitness'); return all
 }
 
 function lastWorkout(rides: RideSummary[], today: string, width: number) {

@@ -1,7 +1,7 @@
 import { eventInfo, type EventInfo } from '../calc/calendar.ts'
 import { dayOf, dowOf, isInterval, isoOf, type Interval } from '../calc/plan.ts'
 import { FORMATS } from '../calc/training.ts'
-import { comingWeek, LIMITS, type Coming, type Kept } from './plan-choices.ts'
+import { comingWeek, LIMITS, type Coming, type Kept, type Priority } from './plan-choices.ts'
 
 export type CalendarChange = { ok: false; reason: string } | { ok: true; kept: Kept; after: Coming }
 const no = (reason: string): CalendarChange => ({ ok: false, reason })
@@ -63,20 +63,20 @@ export function moveRide(k: Kept, c: Coming, from: number, to: number, edit: { m
   return { ok: true, kept: draft, after }
 }
 
-export interface PlannedEvent extends EventInfo { date: string; main: boolean; hours: number | null; focus?: 'aerobic' | 'sustain' }
+export interface PlannedEvent extends EventInfo { date: string; priority: Priority; hours: number | null; focus?: 'aerobic' | 'sustain' }
 
 /** All events count as hard days, including a timed attempt on a climb. */
 export function changeEvent(k: Kept, c: Coming, event: PlannedEvent | null, previous?: string): CalendarChange {
   const draft = structuredClone(k)
   if (previous && draft.marks[previous]?.what === 'race') delete draft.marks[previous]
   if (!event) return preview(draft)
-  const { date, hours, main, focus } = event, d = dayOf(date)
+  const { date, hours, priority, focus } = event, d = dayOf(date)
   if (!Number.isFinite(d) || isoOf(d) !== date || d < c.start || d > c.start + 365)
     return no('Choose a date in the next year, starting with the first day of this plan.')
   if (draft.marks[date] || k.tired.some(v => v.date === date)) return no('This date already has an event or a restriction. Choose a different date.')
   if (hours !== null && (!Number.isFinite(hours) || hours < LIMITS.race[0] || hours > LIMITS.race[1]))
     return no('Enter an event length between 15 minutes and 24 hours.')
-  draft.marks[date] = { what: 'race', hours, main, ...eventInfo(event) }
+  draft.marks[date] = { what: 'race', hours, priority, ...eventInfo(event) }
   if (focus && event.climb) {
     draft.training.focus = focus
     draft.training.favorite = null

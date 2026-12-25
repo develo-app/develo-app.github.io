@@ -123,7 +123,15 @@ function shortIntervals(b: Bout[]): Workout | null {
   const last = b.length - 1
   if (b.length >= 4 && b.length <= LIBRARY.down.blocks && b[last]!.secs <= blockSeconds('down', last) + 5 &&
     fits([...b.slice(0, last), { ...b[last]!, secs: blockSeconds('down', last) }], 'down', 5, 6, b.length)) return identified('down', b, workoutTitle('down', b.length))
-  return null
+  return decreasingSets(b)
+}
+/** Two or three whole sets of the decreasing intervals. The last one may lack its final efforts. */
+function decreasingSets(b: Bout[]): Workout | null {
+  const each = LIBRARY.down.blocks, sets = Math.ceil(b.length / each); if (sets < 2 || sets > 3 || b.length < each * (sets - 1) + 4) return null
+  const parts = Array.from({ length: sets }, (_, i) => b.slice(i * each, (i + 1) * each))
+  if (!parts.every(x => fits(x, 'down', 5, 6, x.length)) || parts.some((x, i) => i > 0 && Math.abs(x[0]!.gap - 300) > 40)) return null
+  const id = sets === 2 ? 'down2' : 'down3'
+  return { id, kind: LIBRARY[id].kind, label: LIBRARY[id].title, blocks: parts.map(setBlock) }
 }
 
 // These patterns describe recorded efforts. They do not establish completion
@@ -237,7 +245,7 @@ export function findWorkout(watts: ArrayLike<number>, hr: ArrayLike<number>, ftp
       if (group.every(v => v.secs >= 930 && v.secs <= 980)) return { kind: '16 min', label: `${n} x 16 min`, blocks: group.map(block) }
       if (n <= 3 && fits(group, '3 x 15', 30, 25, n)) return identified('3 x 15', group, `${n} x 15 min`)
       if (n >= 3 && group.every(v => v.secs >= 840 && v.secs <= 920)) return { id: null, kind: '15 min', label: `${n} x 15 min`, blocks: group.map(block) }
-      for (const id of ['two', 'twelve', 'long'] as const) if (fits(group, id, 25, 20)) return identified(id, group)
+      for (const id of ['two', 'three', 'twelve', 'long'] as const) if (fits(group, id, 25, 20)) return identified(id, group)
     }
   }
   // Anything else: the longest run of hard efforts of like length and power, with regular rests.

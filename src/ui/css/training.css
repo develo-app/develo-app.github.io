@@ -50,3 +50,26 @@
 .training-patterns > div { padding-top: 8px; border-top: 1px solid var(--line) }
 .training-patterns p { margin: 4px 0 0; font-size: .95rem; font-variant-numeric: tabular-nums }
 @media (max-width: 440px) { .training-explain { margin-left: 0 } }
+/* The steps of a workout that builds up */
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; list-style: none; margin: 14px 0 8px; padding: 0 }
+.steps li { position: relative; display: grid; gap: 1px; padding: 26px 8px 0 0; font-size: .86rem; color: var(--soft) }
+.steps li b { color: var(--ink); font-size: .95rem }
+.steps i { position: absolute; top: 2px; left: 0; z-index: 1; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--soft); background: var(--card) }
+.steps li:not(:last-child)::before { content: ''; position: absolute; top: 9px; left: 16px; right: 0; border-top: 2px solid var(--line) }
+.steps .before i, .steps .now i { border-color: var(--easy) }
+.steps .now i { background: var(--easy); box-shadow: 0 0 0 4px color-mix(in srgb, var(--easy) 22%, transparent) }
+.steps .before::before { border-top-color: var(--easy) !important }
+.calendar-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0 }
+.calendar-kinds legend { padding: 0 0 6px; font-size: .9rem; font-weight: 640; color: var(--soft) }
+.calendar-kinds label { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; align-items: center; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer }
+.calendar-kinds label:has(:checked) { border-color: var(--ink) }
+.calendar-kinds label > span { grid-column: 2; font-size: .9rem; font-weight: 450; color: var(--soft); line-height: 1.4 }
+.calendar-kinds input { margin: 0; width: 20px; height: 20px; accent-color: var(--easy) }
+.calendar-fields > .calendar-kinds { grid-column: 1 / -1 }
+@media (max-width: 560px) {
+  .steps { grid-auto-flow: row }
+  .steps li { grid-template-columns: 1fr auto auto; gap: 10px; padding: 4px 0 12px 28px }
+  .steps i { top: 6px }
+  .steps li:not(:last-child)::before { top: 22px; bottom: -6px; left: 7px; right: auto; border-top: 0; border-left: 2px solid var(--line) }
+  .steps .before::before { border-left-color: var(--easy) !important }
+}

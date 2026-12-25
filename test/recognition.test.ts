@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { finished, goalHistory } from '../src/calc/adapt.ts'
 import { summarize } from '../src/calc/evaluate.ts'
 import { daysRidden } from '../src/calc/plan.ts'
-import { buildSteps, LIBRARY, type Physiology, type WorkoutId } from '../src/calc/library.ts'
+import { buildSteps, isSweetSpot, LIBRARY, type Physiology, type WorkoutId } from '../src/calc/library.ts'
 import { findWorkout, workoutId, workoutPower } from '../src/calc/workouts.ts'
 
 const ftp = 230
@@ -22,7 +22,8 @@ const repeats = (n: number, secs: number, gap: number, watts: number) => [
 
 test('a clean recording of each full workout matches its own target history, with or without test data', () => {
   const power = { cp: 240, reserve: 18, map: 280, s6: 845, s10: 766, s20: 645, s30: 575 }
-  for (const id of Object.keys(LIBRARY) as WorkoutId[]) for (const physiology of [{}, power]) {
+  // Sweet spot efforts look like steady riding, so they are found only when the plan asked for them (see returning.test.ts).
+  for (const id of (Object.keys(LIBRARY) as WorkoutId[]).filter(id => !isSweetSpot(id))) for (const physiology of [{}, power]) {
     const watts = trace(id, physiology), w = findWorkout(watts, [], ftp)
     assert.ok(w, id)
     assert.equal(workoutId(w), id, id)
@@ -39,6 +40,7 @@ test('small fluctuations in power preserve the format across riders', () => {
   for (const threshold of [135, 150, 225, 250, 275, 300, 350, 400]) {
     const tests = { map: threshold * 1.27, cp: threshold * 1.03, reserve: threshold * 0.06 }
     for (const [id, r] of Object.entries(LIBRARY)) for (const power of [{}, tests]) {
+      if (isSweetSpot(id as WorkoutId)) continue
       const steps = buildSteps(id, Math.round(threshold * r.start), r.minimum / 3600, threshold, { power })
       const w = steps.flatMap(s => flat(s.secs, s.watts)).map((v, i) => Math.round(v * (1 + 0.025 * Math.sin(i * 0.4))))
       const found = findWorkout(w, [], threshold)

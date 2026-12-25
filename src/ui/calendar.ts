@@ -1,6 +1,7 @@
 // The same preview is used for a drop, a keyboard move, an edit to a day's workout and an event.
 import { calendarFile } from '../calc/calendar-file.ts'
-import { TAPER, taper } from '../calc/adapt.ts'
+import { PRIORITIES, TAPER, taper, type Priority } from '../calc/adapt.ts'
+import { RACES } from './race-words.ts'
 import { dayOf, isInterval, isoOf, titleOf, type Interval, type PlanDay } from '../calc/plan.ts'
 import { LIBRARY, minSeconds } from '../calc/library.ts'
 import { day } from '../words.ts'
@@ -113,7 +114,7 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
     const road = resolveRoad(roads, climb ?? old?.climb ?? '')
     const select = h('select', { id: 'calendar-climb' }, h('option', { value: '' }, 'No target climb'),
       ...roads.map(r => h('option', { value: r.id, selected: r === road }, r.name)))
-    const main = h('input', { id: 'calendar-priority', type: 'checkbox', checked: old?.main ?? !!climb })
+    const first: Priority = old?.priority ?? (climb ? 'A' : 'C'), kinds = PRIORITIES.map(p => ({ p, input: h('input', { type: 'radio', name: 'calendar-priority', id: `calendar-priority-${p}`, value: p, checked: p === first }) })), priority = () => kinds.find(v => v.input.checked)!.p
     const focus = h('select', { id: 'calendar-focus' }, h('option', { value: '' }, 'Keep my training preferences'),
       h('option', { value: 'sustain' }, 'Sustained climbs'), h('option', { value: 'aerobic' }, 'Aerobic power (VO₂max)'))
     const route = h('div', { class: 'calendar-route' }), training = field('Training goal', focus)
@@ -128,19 +129,20 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
       const when = dayOf(input.value)
       const choice = changeEvent(k, current, { date: input.value, name: name.value.trim() || chosen?.name,
         hours: minutes.value || minutes.validity.badInput ? minutes.valueAsNumber / 60 : null,
-        main: main.checked, climb: chosen?.id, focus: chosen && (focus.value === 'sustain' || focus.value === 'aerobic') ? focus.value : undefined }, previous)
-      let note = 'This event counts as a hard day. Develo keeps the days before and after free of interval workouts.'
-      if (choice.ok && main.checked) {
-        const taperDays = taper(Object.keys(choice.kept.marks).filter(d => choice.kept.marks[d]!.main), isoOf(Math.max(start, when - TAPER.days)), TAPER.days + 1)
+        priority: priority(), climb: chosen?.id, focus: chosen && (focus.value === 'sustain' || focus.value === 'aerobic') ? focus.value : undefined }, previous)
+      const kind = priority(); let note = 'It counts as a hard day, with no interval workout the day before or after.'
+      if (choice.ok && kind !== 'C') {
+        const of = (p: Priority) => Object.keys(choice.kept.marks).filter(d => choice.kept.marks[d]!.priority === p)
+        const taperDays = taper(of('A'), isoOf(Math.max(start, when - TAPER.days)), TAPER.days + 1, of('B'))
         const begins = taperDays.days.find(d => d.race === when)
         if (begins) note += ` Shorter rides start on ${day(isoOf(begins.date))}.`
-        if (taperDays.many) note += ' Several priority events can leave little time for full training weeks.'
+        if (taperDays.many) note += ' Several A races can leave little time for full training weeks.'
       }
       p.update(choice, when, note)
     }
     p.fields.append(field('Date', input), field('Event name', name), field('Length in minutes', minutes), field('Target climb', select), route, training,
-      h('label', { class: 'calendar-check' }, main, 'Make this a priority event'),
-      h('p', { class: 'note' }, `Before a priority event, rides are shorter for up to ${TAPER.days} days. Interval workouts keep their intensity with fewer efforts.`))
+      h('fieldset', { class: 'calendar-kinds' }, h('legend', {}, 'How important is this race to you?'),
+        ...kinds.map(({ p, input }) => h('label', {}, input, h('b', {}, `${p}: ${RACES[p].what.toLowerCase()}`), h('span', {}, RACES[p].plan)))))
     p.fields.addEventListener('input', update)
     if (old && previous) p.actions.append(more('calendar-remove', 'Remove event', () => {
       p.fields.replaceChildren(h('p', {}, `Remove ${old.name || 'the race'} on ${dateLabel(dayOf(previous))}?`))
@@ -188,7 +190,7 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
     }))
     const races = dates.map(date => {
       const e = k.marks[date]!, target = e.climb && resolveRoad(loaded().roads, e.climb)
-      return { date, title: e.name ?? 'Race', description: [e.main ? 'Priority event' : 'Race', e.hours && planTime(e.hours), target && target.name].filter(Boolean).join(' · ') }
+      return { date, title: e.name ?? 'Race', description: [RACES[e.priority ?? 'C'].name, e.hours && planTime(e.hours), target && target.name].filter(Boolean).join(' · ') }
     })
     const file = calendarFile([...week, ...races].sort((a, b) => a.date.localeCompare(b.date)))
     const url = URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }))
@@ -206,7 +208,7 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
     const road = m.climb && resolveRoad(loaded().roads, m.climb)
     const label = m.name || 'Race'
     return h('div', { class: 'calendar-event' }, h('div', {}, h('b', {}, day(date, true)), h('span', {}, left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : `In ${left} days`)),
-      h('div', {}, h('b', {}, label), h('span', {}, [m.main ? 'Priority event' : 'Race', m.hours && planTime(m.hours)].filter(Boolean).join(' · ')),
+      h('div', {}, h('b', {}, label), h('span', {}, [RACES[m.priority ?? 'C'].name, m.hours && planTime(m.hours)].filter(Boolean).join(' · ')),
         road && h('a', { href: climbLink(road) }, `${road.name} · Best ${clock(fastest(road).climb.secs)}`)),
       more(`calendar-edit-${date}`, 'Edit', () => event(date)))
   })) : null

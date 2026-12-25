@@ -73,24 +73,24 @@ test('a shorter day can use another eligible format and never exceed the time av
 test('illness, fatigue, unavailable days, adjacent races and changed constraints invalidate moves', () => {
   for (const what of ['ill', 'off', 'race', 'limited'] as const) {
     const k = setup()
-    k.marks[iso(1)] = { what, main: false, hours: null }
+    k.marks[iso(1)] = { what, hours: null }
     assert.equal(moveRide(k, comingWeek(k), start, start + 1).ok, false)
   }
   const k = setup(), c = comingWeek(k)
   const moved = valid(moveRide(k, c, start, start + 1)).kept
-  moved.marks[iso(2)] = { what: 'race', main: false, hours: 1 }
+  moved.marks[iso(2)] = { what: 'race', priority: 'C', hours: 1 }
   assert.notEqual(comingWeek(moved).plan[1]!.kind, 'hard')
   saveKept(moved)
   assert.equal(readKept().moves, undefined)
   const tired = pressTired(k, today)
   assert.equal(moveRide(tired, comingWeek(tired), start, start + 1).ok, false)
-  k.marks[iso(7)] = { what: 'race', main: false, hours: 1 }
+  k.marks[iso(7)] = { what: 'race', priority: 'C', hours: 1 }
   assert.equal(moveRide(k, comingWeek(k), start, start + 6).ok, false)
 })
 
 test('priority climb preparation preserves named events, reduces riding and honors an explicit training choice', () => {
   const k = setup(), c = comingWeek(k), date = iso(10)
-  const e = { date, main: true, hours: 2, name: 'Hill challenge', climb: 'road/9', focus: 'sustain' as const }
+  const e = { date, priority: 'A' as const, hours: 2, name: 'Hill challenge', climb: 'road/9', focus: 'sustain' as const }
   const { after, kept } = valid(changeEvent(k, c, e))
   assert.equal(after.taper.days.length, 7)
   assert.ok(after.plan[1]!.hours < c.plan[1]!.hours)
@@ -98,7 +98,7 @@ test('priority climb preparation preserves named events, reduces riding and hono
   assert.equal(k.training.focus, 'usual'); assert.equal(kept.training.focus, 'sustain')
   saveKept(kept)
   const saved = readKept()
-  assert.deepEqual(saved.marks[date], { what: 'race', name: e.name, climb: e.climb, main: true, hours: 2 })
+  assert.deepEqual(saved.marks[date], { what: 'race', name: e.name, climb: e.climb, priority: 'A', hours: 2 })
   const moved = valid(changeEvent(saved, after, { ...e, date: iso(3) }, date))
   assert.equal(moved.after.plan[3]!.session, e.name)
   assert.equal(moved.kept.marks[date], undefined)
@@ -109,9 +109,9 @@ test('priority climb preparation preserves named events, reduces riding and hono
 
 test('rejects stale, conflicting or invalid dates and discards malformed calendar data', () => {
   const k = setup()
-  k.marks[today] = { what: 'off', hours: null, main: false }
+  k.marks[today] = { what: 'off', hours: null }
   const c = comingWeek(k)
-  for (const date of [today, '2027-02-31', '', iso(-1), iso(366)]) assert.equal(changeEvent(k, c, { date, hours: null, main: false }).ok, false)
+  for (const date of [today, '2027-02-31', '', iso(-1), iso(366)]) assert.equal(changeEvent(k, c, { date, hours: null, priority: 'C' }).ok, false)
   const cleaned = cleanPlan({ moves: { [today]: { session: 'unknown', hours: 1 }, [iso(1)]: { session: 'Easy', hours: -1 } } })
   assert.ok(!('moves' in cleaned))
 })

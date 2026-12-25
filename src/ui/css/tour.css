@@ -1,0 +1,18 @@
+/* The tour and its offer: one card at the bottom of the window, on the right on wide screens, and an outline around the part it is about. */
+.tour { position: fixed; margin: 0; z-index: 6; right: 20px; bottom: 20px; width: 380px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 14px; padding: 14px 18px 16px; box-shadow: 0 10px 34px #12142b47; animation: tour-in .25s ease-out }
+.tour-head { margin: 0 36px 4px 0 } .tour h2 { font-size: 1.15rem; margin: 0 } .tour p { margin: 0 0 12px; font-size: .97rem; line-height: 1.45 } .tour .tour-count { margin: 0 0 2px; font-size: .85rem; color: var(--soft); font-variant-numeric: tabular-nums }
+.tour-buttons { display: flex; flex-wrap: wrap; gap: 10px } .tour-buttons .button { padding: 9px 16px }
+/* Next stays in one place, so that it can be pressed again and again. */
+.tour[role=dialog] .button:not(.quiet) { margin-left: auto; min-width: 84px } .tour-buttons [hidden] { display: none }
+.tour-close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--soft); font-size: 1.6rem; line-height: 1; cursor: pointer } .tour-close:hover { background: var(--wash); color: var(--ink) }
+[data-tour] { outline: 3px solid var(--focus); outline-offset: 5px; border-radius: 6px }
+.today-week[data-tour] { outline-offset: 0 } .climb-replay [data-tour], .now-value[data-tour] { outline-offset: 1px }
+[data-tour]:focus { outline: 3px solid var(--focus) }
+.settings-row + .settings-about { margin-top: 28px }
+/* The end of the page, and anything the keyboard reaches, stay above the card. */
+:root { scroll-padding-bottom: var(--tour-room, 0) } body { padding-bottom: var(--tour-room, 0) }
+.tour-link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--easy); text-underline-offset: 3px; cursor: pointer }
+@keyframes tour-in { from { opacity: 0; transform: translateY(12px) } }
+@media (max-width: 760px) { .tour { left: 8px; right: 8px; bottom: 8px; width: auto; padding: 10px 14px 12px } .tour p { margin-bottom: 10px } .tour-head { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: baseline; gap: 10px } .tour .tour-count { margin: 0; flex: none } }
+@media (prefers-reduced-motion: reduce) { .tour { animation: none } }
+@media print { .tour { display: none } }

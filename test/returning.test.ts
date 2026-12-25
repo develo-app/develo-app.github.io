@@ -19,7 +19,7 @@ function recording(id: WorkoutId, o: { scale?: number; wave?: number; blocks?: n
 }
 
 test('a planned workout is found when its power was uneven or below the usual cutoffs', () => {
-  for (const id of ['4 x 8', '3 x 15', 'twelve', 'two', '30/15', 'five', 'minute'] as const) {
+  for (const id of ['4 x 8', '3 x 15', 'twelve', 'two', 'three', '30/15', 'five', 'minute', 'down2', 'down3', 'sweet15', 'sweet20', 'sweet25', 'sweet60'] as const) {
     const watts = Math.round(LIBRARY[id].start * 230), blocks = LIBRARY[id].blocks, found = findAsked(recording(id, { scale: 0.92, wave: 5 }).facts!, { workout: id, watts, blocks }, 230)
     assert.equal(found?.id, id); assert.equal(found!.blocks.length, blocks)
     const mean = found!.blocks.reduce((a, b) => a + b.w, 0) / blocks; assert.ok(Math.abs(mean / (0.92 * watts) - 1) < 0.04, `${id}: ${mean}`)
@@ -79,4 +79,10 @@ test('targets follow an honest 10 by feel, a light effort, and two results that 
 })
 test('two main races within two weeks are named', () => {
   assert.deepEqual(taper(['2026-12-20', '2026-12-27'], today).close, [day + 4, day + 11]); assert.equal(taper(['2026-12-20', '2027-01-10'], today).close, null); assert.equal(taper(['2026-12-01', '2026-12-20'], today).close, null)
+})
+
+test('a B race is followed by fewer easier days than an A race, and a C race by none of its own', () => {
+  const race = (hours: number, o: object) => returning([{ date: day - 1, hours, hard: true, type: 'race' }, ...rode(...usual(3))], day, o)
+  assert.equal(race(1, { mainRaces: [day - 1] })!.days.length, 3); assert.equal(race(1, { important: [day - 1] })!.days.length, 2)
+  assert.equal(race(3, { important: [day - 1] })!.days.length, 3); assert.equal(race(1, {}), null)
 })

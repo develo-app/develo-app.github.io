@@ -1,7 +1,7 @@
 // Compare recorded attempts at one workout. The plan can offer less work when
 // a pattern recurs. No pattern adds hard days, raises watts, or predicts fitness.
 import { GOAL, type GoalSession } from './adapt.ts'
-import { LIBRARY } from './library.ts'
+import { isDecreasing, LIBRARY } from './library.ts'
 import { dayOf, type Done, type Interval } from './plan.ts'
 import type { WorkoutRecords } from './training.ts'
 
@@ -46,7 +46,7 @@ export function workoutResponse(id: Interval, c: Context): WorkoutResponse {
     steady: rides.filter(s => heldAttempt(id, s)).length, hard: rides.filter(s => strained(id, s)).length,
     progression: null, spacing: null }
   const last = rides[0]
-  if (!last || LIBRARY[id].sprint || id === 'down') return result
+  if (!last || LIBRARY[id].sprint || isDecreasing(id)) return result
 
   // Indoor and outdoor rides can use different meters.
   // For power and spacing, compare the latest setting and pacing mode only.

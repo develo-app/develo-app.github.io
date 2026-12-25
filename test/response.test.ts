@@ -58,7 +58,7 @@ function recommend(config: Partial<Training> = {}, opts: { recent?: number; shor
   const records = perWorkout(id => workoutRecord(id, history[id], day, new Set()))
   const d: AdaptedDay = { date: day, kind: 'hard', session: 'twelve', why: opts.moved ? 'moved' : 'usual',
     hours: 1.5, usualHours: 1.5, blocks: opts.taper ? 2 : null, changed: opts.taper ? 'taper' : null }
-  const t: Training = { ...trainingDefaults(), focus: 'sustain', ...config }
+  const t: Training = { ...trainingDefaults(), focus: 'sustain', steady: 'same', ...config }
   const r = selectWorkouts([d], t, opts.pick ? { [today]: 'twelve' } : {}, history, done, [], 8, records)
   return { d, result: r[day]! }
 }
@@ -73,6 +73,12 @@ test('one intervening day can favor a familiar shorter workout or easy riding, w
   assert.equal(recommend({ avoid: ['two'] }, { shorter: true }).d.kind, 'easy')
   assert.equal(recommend({}, { recent: 3 }).d.session, 'long')
   assert.equal(recommend({}, { recent: 12 }).d.session, 'long')
+})
+
+test('a progression gives way to the same warning', () => {
+  const close = recommend({ steady: 'threshold' }); assert.equal(close.d.session, 'three'); assert.equal(close.result.reason, 'lighter'); assert.match(close.result.advice!, /less hard riding than 3 x 12 min/); assert.equal(close.result.progress, undefined)
+  assert.equal(recommend({ steady: 'threshold', avoid: ['two', 'three'] }).d.kind, 'easy')
+  const later = recommend({ steady: 'threshold' }, { recent: 3 }); assert.equal(later.d.kind, 'hard'); assert.equal(later.result.reason, 'step'); assert.ok(later.result.progress)
 })
 
 test('spacing changes no favorite, manual, moved or taper ride and honors history controls', () => {

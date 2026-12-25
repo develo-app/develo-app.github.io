@@ -19,6 +19,7 @@ interface Recipe {
   /** Starting fraction of threshold. A zero increment keeps a measured or by-feel workout out of automatic watt increases. */
   start: number; increment: number; sprint: boolean
   sequence: Block[]; blocks: number; blockSecs: number; minimum: number
+  /** Repeated sets use this share of the power above threshold that one set to exhaustion uses. */ share: number
   source: string; study: string
 }
 
@@ -45,8 +46,13 @@ function sets(kind: '30/15' | 'sprint', reps: number, work: number, rest: number
   }
   return Array.from({ length: 3 }, (_, i) => ({ before: i ? [[between, 'between']] : lead ? [[lead, 'easy']] : [], phases }))
 }
-const decreasing: Block[] = [180, 120, 60, 45, 30, 30, 30, 30].map((s, i, all) => ({
+const DOWN = [180, 120, 60, 45, 30, 30, 30, 30]
+const decreasing: Block[] = DOWN.map((s, i, all) => ({
   before: i ? [[all[i - 1]! * 2 / 3, 'float']] : [], phases: [[s, 'work']]
+}))
+/** Whole sets of the decreasing intervals. Each block is one set, unlike the single version, where each effort is a block. */
+const decreasingSets = (n: number): Block[] => Array.from({ length: n }, (_, i) => ({
+  before: i ? [[300, 'between']] : [], phases: DOWN.flatMap((s, j): Phase[] => j ? [[DOWN[j - 1]! * 2 / 3, 'float'], [s, 'work']] : [[s, 'work']])
 }))
 
 const papers = {
@@ -58,15 +64,17 @@ const papers = {
   pacing: ['https://pmc.ncbi.nlm.nih.gov/articles/PMC10747366/', 'Miller et al. (2023) compared hard starts with even pacing in eight cyclists. Time near maximal oxygen uptake was similar. They measured a single session of each kind.'],
   surges: ['https://pubmed.ncbi.nlm.nih.gov/32244222/', 'Bossi et al. (2020) found that 14 cyclists spent more time near maximal oxygen uptake with surges than at even power. They did not test longer term gains.'],
   shorter: ['https://link.springer.com/article/10.1007/s00421-020-04463-w', 'Vaccari et al. (2020) tested 12 amateur cyclists. They spent more time near peak oxygen uptake when intervals shortened from 3 minutes to 30 seconds than with constant 3-minute or 30-second intervals. They continued to exhaustion, which took about 13 minutes on average. Develo’s version lasts about 14 minutes. Most riders may stop before the last effort.'],
+  repeated: ['https://link.springer.com/article/10.1007/s00421-020-04463-w', 'Vaccari et al. (2020) tested one set, which 12 amateur cyclists continued to exhaustion. Repeating the set was not tested. Develo lowers the power so that you can start each set again, using a standard model of the work you can do above critical power.'],
+  sweet: ['https://pubmed.ncbi.nlm.nih.gov/21812820/', 'Long efforts just below FTP are common in coaching. The steps and the power here come from that practice, and no trial has tested them. Seiler et al. (2013) included efforts of 16 minutes in trained recreational cyclists. That group improved, but less than the group with 8-minute efforts at a higher intensity.'],
   seated: ['https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2019.01132/full', 'Kristoffersen et al. (2019) compared seated sprints with strength training in competitive cyclists. The study used sprints of 4 to 8 seconds from a standstill. Develo uses 6 seconds and a rolling start.'],
   sit: ['https://pubmed.ncbi.nlm.nih.gov/20424855/', 'Hazell et al. (2010) compared sprints lasting 10 or 30 seconds. All three training groups improved their 5 km times. Participants started with four sprints per session and progressed to six.'],
   brief: ['https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0154075', 'Gillen et al. (2016) studied three 20-second sprints in previously inactive men. Peak oxygen uptake improved over 12 weeks. Develo allows a longer warm-up and cool-down.'],
   transition: ['https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2020.01000/full', 'Almquist et al. (2020) studied 16 elite male cyclists for three weeks between seasons. Power in 30-second sprints improved more with sprints during one easy ride each week than with easy riding alone. Peak power in a 6-second sprint did not change.']
 } as const
 
-function recipe(title: string, kind: string, description: string, sequence: Block[], start: number, increment: number, paper: keyof typeof papers): Recipe {
+function recipe(title: string, kind: string, description: string, sequence: Block[], start: number, increment: number, paper: keyof typeof papers, share = 1): Recipe {
   const [source, study] = papers[paper]
-  return { title, kind, description, sequence, start, increment, source, study, sprint: sequence[0]!.phases[0]![1] === 'sprint',
+  return { title, kind, description, sequence, start, increment, source, study, share, sprint: sequence[0]!.phases[0]![1] === 'sprint',
     blocks: sequence.length, blockSecs: Math.min(...sequence.map(workSpan)), minimum: seconds(sequence) }
 }
 function sprints(n: number, secs: number, rest: number, kind: string) {
@@ -84,6 +92,8 @@ export const LIBRARY = {
     repeats(3, 720, 120), 0.94, 4, 'almquist'),
   long: recipe('4 x 12 min', '4 x 12 min', 'Hold steady power for 12 minutes at a time. Ride easily for 2 minutes between efforts.',
     repeats(4, 720, 120), 0.94, 4, 'almquist'),
+  three: recipe('3 x 10 min', '3 x 10 min', 'Hold steady power for 10 minutes at a time. Ride easily for 3 minutes between efforts.',
+    repeats(3, 600, 180), 0.94, 4, 'steady'),
   two: recipe('2 x 10 min', '10 min', 'Hold steady power for 10 minutes at a time. Ride easily for 3 minutes in between.',
     repeats(2, 600, 180), 0.94, 4, 'steady'),
   four: recipe('4 x 4 min', '4 min', 'Try to hold the same power on each 4-minute effort. Take 2 minutes easy between efforts.',
@@ -102,6 +112,18 @@ export const LIBRARY = {
     repeats(6, 300, 150), 1.07, 0, 'surges'),
   down: recipe('Decreasing intervals', 'Decreasing intervals', 'Ride hard for 3 minutes, 2 minutes, 1 minute and 45 seconds. Finish with four 30-second efforts. Recoveries get shorter, ending at 20 seconds. Most riders may not finish every effort, and that is okay. Stop when you can no longer hold the power.',
     decreasing, 1.15, 0, 'shorter'),
+  down2: recipe('Decreasing intervals, 2 sets', 'Decreasing intervals, 2 sets', 'Each set has efforts of 3 minutes, 2 minutes, 1 minute and 45 seconds, then four of 30 seconds. Take 5 minutes easy between sets. The power is lower than for one set, so you should be able to finish both.',
+    decreasingSets(2), 1.13, 0, 'repeated', 0.85),
+  down3: recipe('Decreasing intervals, 3 sets', 'Decreasing intervals, 3 sets', 'Each set has efforts of 3 minutes, 2 minutes, 1 minute and 45 seconds, then four of 30 seconds. Take 5 minutes easy between sets. The power is lower than for one set, so you should be able to finish all three.',
+    decreasingSets(3), 1.12, 0, 'repeated', 0.8),
+  sweet15: recipe('Sweet spot, 2 x 15 min', 'Sweet spot 2 x 15 min', 'Hold steady power just below your FTP for 15 minutes at a time. Take 5 minutes easy in between.',
+    repeats(2, 900, 300), 0.9, 0, 'sweet'),
+  sweet20: recipe('Sweet spot, 2 x 20 min', 'Sweet spot 2 x 20 min', 'Hold steady power just below your FTP for 20 minutes at a time. Take 5 minutes easy in between.',
+    repeats(2, 1200, 300), 0.9, 0, 'sweet'),
+  sweet25: recipe('Sweet spot, 2 x 25 min', 'Sweet spot 2 x 25 min', 'Hold steady power just below your FTP for 25 minutes at a time. Take 5 minutes easy in between.',
+    repeats(2, 1500, 300), 0.9, 0, 'sweet'),
+  sweet60: recipe('Sweet spot, 3 x 20 min', 'Sweet spot 3 x 20 min', 'Hold steady power just below your FTP for 20 minutes at a time. Take 5 minutes easy between efforts.',
+    repeats(3, 1200, 300), 0.9, 0, 'sweet'),
   sprint: recipe('3 sets of 4 sprints', '4 x 6 s', 'Sprint seated for 6 seconds from a rolling start. Take 2 minutes easy between sprints and 5 minutes between sets.',
     sets('sprint', 4, 6, 120, 300), 2, 0, 'seated'),
   ten: sprints(4, 10, 240, '10 s with 4 min rests'),
@@ -125,15 +147,19 @@ export function workoutTitle(type: WorkoutId, blocks = LIBRARY[type].blocks) {
   if (blocks === r.blocks) return r.title
   if (type === '30/15') return `30/15s, ${blocks} ${blocks === 1 ? 'set' : 'sets'}`
   if (type === 'down') return `Decreasing intervals, ${blocks} efforts`
+  if (type === 'down2' || type === 'down3') return `Decreasing intervals, ${blocks} ${blocks === 1 ? 'set' : 'sets'}`
   return r.title.replace(/\d+ (x|sets)/, (_, word) => `${blocks} ${word === 'sets' && blocks === 1 ? 'set' : word}`)
 }
 
+export const isDecreasing = (type: WorkoutId) => type === 'down' || type === 'down2' || type === 'down3'
+export const isSweetSpot = (type: WorkoutId) => type.startsWith('sweet')
 const positive = (x?: number): x is number => x !== undefined && Number.isFinite(x) && x > 0
 export function powerBasis(type: WorkoutId, p: Physiology = {}): 'cp' | 'map' | 'ftp' | 'sprint' {
   if (LIBRARY[type].sprint) return 'sprint'
   if ((type === 'vary' || type === 'fixed') && positive(p.map)) return 'map'
-  if ((type === 'fast' || type === 'even' || type === 'down') && positive(p.cp) && positive(p.reserve)
-    && (type !== 'down' || p.cp - p.reserve * 1000 / 300 >= 1)) return 'cp'
+  const down = isDecreasing(type)
+  if ((type === 'fast' || type === 'even' || down) && positive(p.cp) && positive(p.reserve)
+    && (!down || p.cp - p.reserve * 1000 / 300 >= 1)) return 'cp'
   return 'ftp'
 }
 function sprintRecord(seconds: number, p: Physiology) {
@@ -144,7 +170,7 @@ function sprintRecord(seconds: number, p: Physiology) {
 export function startingPower(type: WorkoutId, ftp: number, p: Physiology = {}) {
   const basis = powerBasis(type, p), recipe = LIBRARY[type]
   // For 3 min efforts, 60% of W′ spread over 180 s gives W′ / 300. The decreasing intervals use the 5 min estimate.
-  if (basis === 'cp') return roundEven(p.cp! + p.reserve! * 1000 / 300)
+  if (basis === 'cp') return roundEven(p.cp! + recipe.share * p.reserve! * 1000 / 300)
   if (basis === 'map') return roundEven(0.84 * p.map!)
   if (basis === 'sprint') return sprintRecord(recipe.sequence[0]!.phases[0]![0], p) ?? roundEven(recipe.start * ftp)
   return roundEven(recipe.start * ftp)
@@ -166,7 +192,7 @@ export function buildSteps(session: string, watts: number, hours: number, ftp: n
   const p = o.power ?? {}, basis = powerBasis(type, p)
   const w = recipe.increment && positive(watts) ? roundEven(watts) : startingPower(type, ftp, p)
   // Without test data we approximate the shape around the mean target, without estimating CP or MAP.
-  const delta = basis === 'cp' ? p.reserve! * 1000 / 300 : 0.2 * w
+  const delta = basis === 'cp' ? recipe.share * p.reserve! * 1000 / 300 : 0.2 * w
   const map = basis === 'map' ? p.map! : w / 0.84
   // Keep the average of 60 s hard and 120 s steady exactly equal to the 180 s target, even after rounding.
   const settle = roundEven(w - delta / 4), high = 3 * w - 2 * settle
@@ -174,7 +200,7 @@ export function buildSteps(session: string, watts: number, hours: number, ftp: n
   const name = { work: 'Interval', start: 'Hard start', settle: 'Settle in', surge: 'Surge', hold: 'Hold', sprint: 'Sprint' }
   const steps = [easy(480, 0.5, 'Warm-up', 'Warm-up'), easy(240, 0.7, 'Warm-up'), easy(60, 0.9, 'Warm-up'), easy(120, 0.5, 'Warm-up')]
   recipe.sequence.slice(0, n).forEach(({ before, phases }, i) => {
-    const count = `${i + 1} of ${n}`, cluster = type === '30/15' || recipe.sprint && phases.length > 1
+    const count = `${i + 1} of ${n}`, cluster = type === '30/15' || recipe.sprint && phases.length > 1 || isDecreasing(type) && phases.length > 1
     let rep = 0
     for (const [secs, mode] of [...before, ...phases]) {
       if (mode === 'recovery') { steps.push(easy(secs, 0.5, 'Recovery')); continue }

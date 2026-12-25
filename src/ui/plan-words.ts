@@ -1,6 +1,6 @@
 // Why each day of the plan is what it is, naming the day or the limit behind it.
 import type { AdaptedDay, EasierWeek, HardLimit } from '../calc/adapt.ts'
-import { dayOf, crowd, DAYS, dowOf, isInterval, mondayBefore, START, titleOf, type Done, type Dow, type Mark, type PlanDay, type Swap, type UsualWeek } from '../calc/plan.ts'
+import { dayOf, isoOf, crowd, DAYS, dowOf, isInterval, mondayBefore, START, titleOf, type Done, type Dow, type Mark, type PlanDay, type Swap, type UsualWeek } from '../calc/plan.ts'
 import type { Returning } from '../calc/returning.ts'
 import { day } from '../words.ts'
 import { planTime } from './draw-plan.ts'
@@ -11,7 +11,7 @@ export const LONG: Record<Dow, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: '
 export const dowName = (d: number) => LONG[DAYS[dowOf(d)]!]
 export const list = (x: string[]) => x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')}${x.length > 2 ? ',' : ''} and ${x.at(-1)}`
 /** `sickFrom` is the first day of being sick that the rider has not recovered from, `swaps` the workouts put off because they were too tired. */
-export interface Around { today: number; week: UsualWeek; marks: Mark[]; done: Done[]; sickFrom: number | null; swaps: Swap[]; /** The week the rules worked with. */ used: UsualWeek; limit: HardLimit; easier: EasierWeek; /** The main race ahead. */ race: number | null; /** The day of a hard workout the rider added. */ extra: number | null; /** The rider chose how many hard days a week. */ chosen: boolean; /** Easier days after a break, being sick, or a main race. */ back?: Returning | null; /** Easy until the rider says whether they do intervals. */ askFirst?: boolean }
+export interface Around { today: number; week: UsualWeek; marks: Mark[]; done: Done[]; sickFrom: number | null; swaps: Swap[]; /** The week the rules worked with. */ used: UsualWeek; limit: HardLimit; easier: EasierWeek; /** The A or B race that makes this day lighter. */ race: { date: number; priority: 'A' | 'B' } | null; /** The day of a hard workout the rider added. */ extra: number | null; /** The rider chose how many hard days a week. */ chosen: boolean; /** Easier days after a break, being sick, or a main race. */ back?: Returning | null; /** Easy until the rider says whether they do intervals. */ askFirst?: boolean }
 
 const workoutName = (s: string) => isInterval(s) ? titleOf(s).replace('Threshold, ', '') : 'workout'
 /** What being too tired on a day leads to, in one line. */
@@ -24,15 +24,15 @@ export function dayReason(d: PlanDay, c: Coming, k: Kept) {
   if (recommendation?.reason === 'recover') return 'Your last workout was difficult or incomplete. Take an easy day before trying it again'
   if (recommendation?.reason === 'unavailable') return Math.min(c.used.hours[dowOf(d.date)]!, c.used.longest) >= (c.used.minimumHard ?? 1) ? `The other rides leave too little of your ${planTime(c.week.total)} for a complete workout` : 'There is too little time for a complete workout with recovery'
   if (c.moved.includes(d.date)) return d.kind === 'rest' ? 'Rest after your calendar change' : 'You moved this ride'
-  const { today, week, marks, done, sickFrom, swaps, used, limit, easier, back, askFirst } = c
+  const { today, week, marks, done, sickFrom, swaps, used, limit, easier, back, askFirst } = c, ahead = c.taper.days.find(v => v.date === d.date)
   return reason(d, c.plan, { today, week, marks, done, sickFrom, swaps, used, limit, easier, back: back?.skipped ? null : back, askFirst,
-    race: c.taper.days[0]?.race ?? null, extra: c.extra !== null && k.extra ? dayOf(k.extra.date) : null, chosen: k.most !== null })
+    race: ahead ? { date: ahead.race, priority: ahead.priority } : null, extra: c.extra !== null && k.extra ? dayOf(k.extra.date) : null, chosen: k.most !== null })
 }
 
 /** The reason with what made the day shorter. */
 export function reason(d: PlanDay & Partial<AdaptedDay>, P: PlanDay[], a: Around): string {
   const text = cause(d, P, a), shorter = d.usualHours !== undefined && d.hours < d.usualHours && d.hours > 0
-  return shorter && d.changed === 'taper' ? `${text}. Shorter before your main race` : shorter && d.changed === 'tired' ? `${text}. A quarter shorter while you recover` : shorter && d.changed === 'return' && !/^Easy (while|in the)/.test(text) ? `${text}. Shorter in your first days back`
+  return shorter && d.changed === 'taper' ? `${text}. Shorter before your ${a.race ? `${a.race.priority} race on ${dowName(a.race.date)}${a.race.date - d.date > 6 ? `, ${day(isoOf(a.race.date))}` : ''}` : 'race'}` : shorter && d.changed === 'tired' ? `${text}. A quarter shorter while you recover` : shorter && d.changed === 'return' && !/^Easy (while|in the)/.test(text) ? `${text}. ${a.back?.cause === 'strain' ? 'Shorter while you recover' : 'Shorter in your first days back'}`
     : d.kind === 'easy' && !d.changed && d.usualHours !== undefined && !/^(The other|Easy: the hours)/.test(text) && d.hours <= 0.75 * Math.min(a.used.hours[dowOf(d.date)]!, a.week.longest) && (d.why === 'enough' || d.why === 'between' || d.why === 'before' || d.why === 'after' || d.why === 'kept') ? `${text}. Shorter, to fit your ${planTime(a.week.total)} week` : text
 }
 function cause(d: PlanDay & Partial<AdaptedDay>, P: PlanDay[], a: Around): string {
@@ -64,8 +64,8 @@ function cause(d: PlanDay & Partial<AdaptedDay>, P: PlanDay[], a: Around): strin
   if (d.why === 'back') return 'Easy for two days after being sick or injured'
   if (d.why === 'limited') return 'You marked limited time, so it is easy and an hour at most'
   if (d.why === 'full') return 'Easy: the hours left in the week are too few for a hard workout'
-  if (d.changed === 'taper' && a.race === d.date + 1) return 'Easy the day before your main race'
-  if (a.back?.days.some(v => v.date === d.date && (v.noHard || d.changed === 'return' && d.kind === 'easy' && usual(d.date)))) return a.back.cause === 'race' ? 'Easy in the days after your main race' : a.back.cause === 'sick' ? 'Easy in the first days after being sick' : 'Easy while you get back into riding'
+  if (d.changed === 'taper' && a.race?.date === d.date + 1) return `Easy the day before your ${a.race.priority} race`
+  if (a.back?.days.some(v => v.date === d.date && (v.noHard || d.changed === 'return' && d.kind === 'easy' && usual(d.date)))) return a.back.cause === 'race' ? 'Easy in the days after your race' : a.back.cause === 'sick' ? 'Easy in the first days after being sick' : a.back.cause === 'strain' ? 'Easy while your heart rate is high and you are tired' : 'Easy while you get back into riding'
   if (a.askFirst) return 'Easy until you say whether you already do interval workouts'
   const rule = usual(d.date) ? ', and hard days are never back to back' : ''
   if (before && after) return `Easy between ${before} and ${after}${rule}`
@@ -92,6 +92,9 @@ export function goalText(t: Target, ftp: number): string {
   const then = change === 'up' ? `so the target goes up ${by} W` : change === 'down' ? `so the target goes down ${by} W` : 'so the target stays the same', fell = s ? `${on}your power fell ${s.fade.toFixed(1)}% by the last ${unit}` : '', did = s ? `${on}you finished ${s.done} of ${s.planned} ${unit}s` : ''
   switch (code) {
     case 'first': return `There is no matching ride in the past year. The target starts at ${share}% of your FTP of ${watts(ftp)}.`
+    case 'rested': return `You had ${t.goal.rested} days without a ride, so the target starts ${Math.round(100 * (1 - w / before))}% lower. Your next workout sets it again.`
+    case 'highHeart': return 'Your heart rate has been higher than usual at the same power, so the target stays the same.'
+    case 'step': return `The power carries over from ${workoutName(t.goal.step!)} on ${day(s!.date)}, so only the time changes.`
     case 'longGap': return `Your last one was on ${day(s!.date, true)}, more than six weeks ago, ${change === 'down' ? 'so the target starts lower' : then}.`
     case 'held': return `${on}you finished every ${unit} at an effort of ${s!.effort} out of 10, ${then}.`
     case 'light': return `${on}you finished every ${unit} at an effort of only ${s!.effort} out of 10, ${then}.`

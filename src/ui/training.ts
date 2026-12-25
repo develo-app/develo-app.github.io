@@ -1,8 +1,11 @@
 // Rider preferences are separate from one-day changes. Previewing a workout does not schedule it.
 import { GOAL } from '../calc/adapt.ts'
-import { buildSteps, LIBRARY, minSeconds, powerBasis, type Physiology } from '../calc/library.ts'
+import { buildSteps, isDecreasing, isSweetSpot, LIBRARY, minSeconds, powerBasis, type Physiology } from '../calc/library.ts'
 import { dayOf, dowOf, INTERVALS, isInterval, isoOf, titleOf, type Interval, type PlanDay } from '../calc/plan.ts'
-import { allowed, FOCUS, FORMATS, RECORD_WEEKS, type Focus, type Training } from '../calc/training.ts'
+import { allowed, FOCUS, FORMATS, RECORD_WEEKS, stepOn, type Focus, type Training } from '../calc/training.ts'
+import { CLIMB, isSteady, STEADY, type Steady } from '../calc/progression.ts'
+import { taperBlocks } from '../calc/adapt.ts'
+import { progressText, stepsPicture } from './progression.ts'
 import { daysSinceHard, responseText } from '../calc/response.ts'
 import { day } from '../words.ts'
 import { list } from './plan-words.ts'
@@ -22,6 +25,8 @@ const comparisons: [Interval, Interval, string][] = [
   ['ten', 'thirty', 'Both have 4 minutes between sprints. The longer sprints bring the total sprint time from 40 seconds to 2 minutes.'],
   ['ten', 'dense', 'Both include 40 seconds of sprinting. Shortening each recovery from 4 minutes to 2 saves 6 minutes.'],
   ['sprint', 'twenty', 'The seated sprints give you 12 chances to accelerate. The 20-second sprints give you three longer efforts.'],
+  ['down', 'down2', 'One set takes everything you have, and most riders may not finish it. Two sets use less power, so you spend more time at a hard effort.'],
+  ['sweet60', '3 x 15', 'The sweet spot workout has an hour of work just below your FTP. The threshold workout has 45 minutes at a slightly higher power.'],
   ['down', '30/15', 'The decreasing intervals start at 3 minutes and finish at 30 seconds. Each effort in the 30/15s lasts 30 seconds.'],
   ['thirty', 'embedded', 'The 90-minute ride includes nine 30-second sprints in three sets. The shorter ride has four sprints.']
 ]
@@ -40,6 +45,7 @@ export function powerText(type: Interval, p: Physiology) {
   if (basis === 'sprint') return 'Sprint by feel. Where available, the chart shows your best power for that sprint length in the past year. Zwift leaves the sprint power up to you.'
   if (basis === 'cp') return `These steps use your critical power of ${watts(p.cp!)} and the ${p.reserve} kJ of work you can do above it.`
   if (basis === 'map') return `These steps use your maximal aerobic power of ${watts(p.map!)}.`
+  if (isSweetSpot(type)) return `The target is ${Math.round(100 * LIBRARY[type].start)}% of your FTP of ${watts(state.source.ftp)}. It changes when your FTP does.`
   if (!LIBRARY[type].increment) return `These steps use an estimate based on your FTP of ${watts(state.source.ftp)}. You can enter test results under Training preferences.`
   return ''
 }
@@ -55,7 +61,7 @@ export function recentWorkouts(id: Interval, c: Coming) {
   const { attempts } = c.records[id]
   if (!attempts.length) return null
   const summary = responseText(id, c)
-  const sets = id === '30/15' || id === 'sprint' || id === 'embedded'
+  const sets = id === '30/15' || id === 'sprint' || id === 'embedded' || isDecreasing(id) && id !== 'down'
   const unit = sets ? 'sets' : LIBRARY[id].sprint ? 'sprints' : 'intervals'
   const compareEnds = id !== 'down' && !LIBRARY[id].sprint
   const rows = attempts.map(s => {
@@ -106,7 +112,7 @@ function restrictions(t: Training, c: Coming) {
 export function trainingPanel(k: Kept, current: () => Coming, use: () => void, width: number) {
   const t = k.training
   const goals = h('div', { class: 'training-choices' }), favorite = h('div', { class: 'training-choices' })
-  const names = { goal: h('span', {}), favorite: h('span', {}) }, status = h('p', { class: 'training-status', role: 'status' })
+  const steady = h('div', { class: 'training' }), names = { goal: h('span', {}), favorite: h('span', {}), steady: h('span', {}) }, status = h('p', { class: 'training-status', role: 'status' })
   const choices = h('div', { class: 'training-choices' },
     select('plan-experience', 'Experience', t.experience, Object.keys(practice) as Training['experience'][], v => practice[v], v => { t.experience = v; use() }),
     select('plan-setting', 'Rides for workouts and targets', t.where, Object.keys(settings) as Training['where'][], v => settings[v], v => { t.where = v; use() }))
@@ -131,8 +137,11 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
     } })
     inputs.append(h('label', { class: 'training-field' }, name, input))
   }
+  const sets = h('div', { class: 'training-choices' })
+  const drawSets = () => sets.replaceChildren(select('plan-sets', 'Sets of decreasing intervals', String(t.sets ?? 'auto') as 'auto' | '1' | '2' | '3', ['auto', '1', '2', '3'] as const, v => v === 'auto' ? 'Let Develo choose' : v === '1' ? '1 set, as in the study' : `${v} sets at a lower power`, v => { t.sets = v === 'auto' ? null : Number(v) as 1 | 2 | 3; use() }))
+  const setsNote = h('p', { class: 'note' }, 'One set goes to exhaustion, and most riders may not finish it. If Develo chooses, two sets come after you finish all of the first, and three after you hold both. Riders with racing experience start with two.')
   const prefs = h('div', { class: 'training' }, choices, personal,
-    h('label', { class: 'training-check' }, canSprint, 'Leave out sprint workouts'), avoid,
+    h('label', { class: 'training-check' }, canSprint, 'Leave out sprint workouts'), sets, setsNote, avoid,
     h('h3', {}, 'Power tests'), h('p', { class: 'note' }, 'Use results from your own tests. The 3-minute and decreasing intervals use critical power and work above it. Both 6 × 5-minute workouts use maximal aerobic power. Without those results the plan uses your FTP.'), inputs)
   const preview = h('div', { class: 'hard training-preview' })
   let sample: Interval = FORMATS[t.focus][0] ?? '4 x 8', other: Interval | '' = ''
@@ -170,6 +179,25 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
   }
   const library = h('div', { class: 'training' }, compare, preview)
   let browsing = false
+  /** The choice of a progression, with every step in view. */
+  function drawSteady(c: Coming) {
+    const applies = t.focus === 'usual' || t.focus === 'sustain', kinds = Object.keys(STEADY) as Steady[], held = steady.contains(document.activeElement) ? document.activeElement?.id : null
+    const about: Record<Steady, string> = {
+      same: t.focus === 'sustain' ? 'Develo picks among the steady workouts that fit the day.' : '3 x 15 min each time, or a shorter workout when the day is short.',
+      threshold: 'The time near your FTP grows from 20 to 48 minutes. The power stays the same until the last step.',
+      sweet: 'The time just below your FTP grows from 30 to 60 minutes. The power is 90% of your FTP on every step.'
+    }
+    const p = t.steady === 'same' ? null : stepOn(t.steady, t, c.history, c.start)
+    steady.replaceChildren(h('fieldset', { class: 'calendar-kinds' }, h('legend', { class: 'hide' }, 'Longer intervals'), ...kinds.map(v => h('label', {},
+      h('input', { type: 'radio', name: 'plan-steady', id: `plan-steady-${v}`, value: v, checked: v === t.steady, change: () => { t.steady = v; if (v !== 'same' && isSteady(t.favorite)) t.favorite = null; use() } }), h('b', {}, STEADY[v]), h('span', {}, about[v])))))
+    if (p) steady.append(stepsPicture(p.steps, p.at), h('p', {}, progressText(p)), h('p', { class: 'note' }, `You go up one step after a workout you finish with even power and an effort of ${GOAL.effort} out of 10 or less, at most once every ${CLIMB.days} days. A workout that was too hard or cut short goes back one step. You can pick any step yourself on the day.`),
+      h('p', { class: 'note' }, 'Adding work little by little as you adapt is called progressive overload, and it is a basic principle of endurance training. The size and order of these steps come from coaching practice. No trial has compared them with other steps.'))
+    else if (t.steady !== 'same') steady.append(h('p', { class: 'note' }, 'You left out every step of this progression under Training preferences.'))
+    if (!applies) steady.append(h('p', { class: 'note' }, `This applies to the usual rotation and to sustained climbs. Your goal, ${FOCUS[t.focus]}, has no longer intervals.`))
+    else if (t.steady !== 'same' && t.favorite) steady.append(h('p', { class: 'note' }, `Your preferred workout, ${LIBRARY[t.favorite].title}, comes first. Set it to "Let Develo choose" to use the steps.`))
+    names.steady.textContent = !applies ? 'Not used with your training goal' : t.steady === 'same' ? STEADY.same : p ? `${STEADY[t.steady]}, step ${p.at + 1} of ${p.steps.length}` : STEADY[t.steady]
+    if (held) document.getElementById(held)?.focus({ preventScroll: true })
+  }
   function draw() {
     const ids = FORMATS[t.focus]
     const goal = select('plan-focus', h('span', { class: 'hide' }, 'Training goal'), t.focus, focuses, v => FOCUS[v], v => {
@@ -194,6 +222,7 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
       use()
     }) : h('p', { class: 'note' }, 'Choose another goal, or check the workouts left out under Training preferences.'))
     status.textContent = restrictions(t, current())
+    drawSteady(c); drawSets()
     avoid.replaceChildren()
     if (ids.length) {
       avoid.append(h('h3', {}, 'Workouts to leave out'))
@@ -211,12 +240,13 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
   }
   /** Drawn only while it is open, since each preview takes a while. */
   const browse = (open: boolean) => { browsing = open; if (open) drawPreview() }
-  return { goals, favorite, names, status, prefs, library, browse, draw }
+  return { goals, favorite, steady, names, status, prefs, library, browse, draw }
 }
 
 export function selectionText(id: Interval, d: PlanDay, c: Coming) {
   const r = c.options[d.date]
   if (r?.advice) return r.advice
+  if (r?.progress) return (r.reason === 'moved' ? 'You moved this workout from an earlier day. ' : '') + progressText(r.progress)
   switch (r?.reason) {
     case 'chosen': return 'You chose this workout for this day.'
     case 'favorite': return 'Your preferred workout fits the time you have.'
@@ -236,7 +266,10 @@ export function selectionText(id: Interval, d: PlanDay, c: Coming) {
     case 'longer': return 'You held 3 × 12 min to the end twice in a row, so this adds a fourth interval.'
     case 'different': return 'This second workout has less time at hard effort than the first.'
     case 'moved': return 'You moved this workout from an earlier day.'
-    case 'taper': return 'Two efforts or sets keep the ride shorter before your race.'
+    case 'taper': {
+      const planned = c.plan.find(v => v.date === d.date), n = planned?.blocks, race = planned?.before ?? 'A', sets = id === '30/15' || id === 'sprint'
+      return n ? `Before your ${race} race this workout has ${n} ${sets ? 'sets' : 'efforts'} instead of ${LIBRARY[id].blocks}. The power stays the same.` : `This short workout stays whole before your ${race} race.`
+    }
     case 'time': return `This workout fits in ${duration(minSeconds(id))} with the warm-up, recoveries and cool-down.`
     case 'usual': return 'This is the next workout in your usual rotation.'
     default: return `The intervals and recoveries fit in ${duration(minSeconds(id))} including a 15-minute warm-up and 5 minutes to cool down.`
@@ -262,8 +295,8 @@ export function dailyChoices(d: PlanDay, c: Coming, k: Kept, use: (action?: 'res
   const controls = h('div', { class: 'training-day' }, withTime && timeAvailable(d, c, k, use))
   const opts = c.options[d.date]?.options
   if (d.kind === 'hard' && opts?.length && isInterval(d.session)) {
-    const n = c.plan.find(x => x.date === d.date)?.blocks ?? undefined
-    controls.append(select('plan-swap', 'Workout and minimum time', d.session, opts, id => `${titleOf(id, n)} · ${duration(minSeconds(id, n))}`, id => {
+    const race = c.plan.find(x => x.date === d.date)?.before, n = (id: Interval) => race ? taperBlocks(id, race) : undefined
+    controls.append(select('plan-swap', 'Workout and minimum time', d.session, opts, id => `${titleOf(id, n(id))} · ${duration(minSeconds(id, n(id)))}`, id => {
       k.picks[date] = id
       k.set = k.set.filter(v => v !== date)
       use()

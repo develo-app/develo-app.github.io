@@ -3,7 +3,7 @@
 // ridden with an FTP that is too high, can still be found.
 import type { RideSummary } from './evaluate.ts'
 import type { Facts } from './facts.ts'
-import { blockSeconds, LIBRARY, workoutTitle, type WorkoutId } from './library.ts'
+import { blockSeconds, isDecreasing, LIBRARY, workoutTitle, type WorkoutId } from './library.ts'
 import { FINE, unpack } from './lines.ts'
 import { finite, mean, sum } from './stats.ts'
 import type { Block, Workout } from './workouts.ts'
@@ -17,7 +17,7 @@ export const ASKED = { least: 0.85, leastFeel: 0.8, rest: 0.8, edge: 0.88, edgeS
 /** The seconds of each effort in one interval or set, from its start. */
 function efforts(id: WorkoutId, index: number): [number, number][] {
   const phases = (LIBRARY[id].sequence[index] ?? LIBRARY[id].sequence[0]!).phases, out: [number, number][] = []; let t = 0
-  for (const [secs, kind] of phases) { if (kind !== 'short' && kind !== 'recovery') out.push([t, t + secs]); t += secs }
+  for (const [secs, kind] of phases) { if (kind !== 'short' && kind !== 'recovery' && kind !== 'float') out.push([t, t + secs]); t += secs }
   return out
 }
 const restBefore = (id: WorkoutId, index: number) => sum((LIBRARY[id].sequence[index] ?? LIBRARY[id].sequence[0]!).before.map(([s]) => s)) + (id === '30/15' && index ? 15 : 0)
@@ -53,7 +53,7 @@ export function findAsked(f: Facts, p: Prescribed, ftp: number): Workout | null 
   for (let n = Math.min(p.blocks, r.blocks); n >= Math.max(2, Math.ceil(p.blocks / 2)); n--) {
     const found = place(total, w.length, p.workout, n); if (!found) continue
     const [first, last] = [found[0]!, found.at(-1)!]
-    if (found.some(v => v.w < least) || p.workout !== 'down' && Math.max(...found.map(v => v.w)) > ASKED.apart * Math.min(...found.map(v => v.w))) continue
+    if (found.some(v => v.w < least) || !isDecreasing(p.workout) && Math.max(...found.map(v => v.w)) > ASKED.apart * Math.min(...found.map(v => v.w))) continue
     if (found.some((v, i) => i > 0 && avg(found[i - 1]!.start + found[i - 1]!.length, v.start) > ASKED.rest * Math.min(v.w, found[i - 1]!.w))) continue
     // A steady ride has the same power before and after, so the first and the last effort have to stand out too.
     if (avg(first.start - edge, first.start) > ASKED.edge * first.w || avg(last.start + last.length, last.start + last.length + edge) > ASKED.edge * last.w) continue

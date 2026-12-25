@@ -11,7 +11,7 @@ const stepsFor = (id: WorkoutId, power: Physiology = {}) => buildSteps(id, start
 const work = (steps: Step[]) => steps.filter(s => s.hard)
 
 test('every format and shorter block count fits exactly, including the warm-up and Zwift file', () => {
-  assert.equal(ids.length, 20)
+  assert.equal(ids.length, 27)
   assert.equal(new Set(ids.map(id => LIBRARY[id].kind)).size, ids.length)
   for (const id of ids) {
     const recipe = LIBRARY[id]

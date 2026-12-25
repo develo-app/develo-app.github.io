@@ -188,9 +188,9 @@ const box = new Map<string, string>(); Object.defineProperty(globalThis, 'localS
 test('the next workout on the Now page is the one on the Plan page, also after changes', () => {
   box.clear(); const same = () => { const P = comingWeek(readKept()).plan, d = P.find(v => v.kind === 'hard' || v.kind === 'race')!, n = nextWorkout()!, w = workoutOn(d); assert.deepEqual([n.day, n.title, n.watts, n.hours, n.steps], [d, w.title, w.watts, w.hours, w.steps]); return n.date }
   const first = same(), k = readKept(); assert.equal(first, '2026-12-16')
-  k.marks[first] = { what: 'off', hours: null, main: false }; saveKept(k); const second = same(); assert.ok(second > first)
+  k.marks[first] = { what: 'off', hours: null }; saveKept(k); const second = same(); assert.ok(second > first)
   k.most = 3; k.week = { ...comingWeek(k).week, hours: [1, 1, 1, 1, 1, 1, 1], total: 7, hardDays: [] }; saveKept(k); assert.equal(same(), '2026-12-17'); assert.equal(comingWeek(readKept()).plan.filter(d => d.kind === 'hard').length, 3)
-  k.marks['2026-12-17'] = { what: 'ill', hours: null, main: false }; saveKept(k); assert.equal(nextWorkout()!.day.kind, 'easy')
+  k.marks['2026-12-17'] = { what: 'ill', hours: null }; saveKept(k); assert.equal(nextWorkout()!.day.kind, 'easy')
 })
 test('a chosen number of hard days is kept apart from the suggested one', () => {
   box.clear(); const of = () => JSON.parse([...box.values()][0]!), k = readKept(), suggested = comingWeek(k).suggested.week.most; assert.equal(k.most, null)
@@ -240,9 +240,9 @@ test('a third day is offered to a rider used to two, and adding it changes nothi
   } finally { rides.forEach((r, i) => { r.race = old[i]! }); Object.assign(state.source, { today }) }
 })
 test('a main race shortens the days before it', () => {
-  const k = begin(), was = planOf(k), race = isoOf(NOW + 10), c = comingWeek(again({ ...k, marks: { [race]: { what: 'race', hours: null, main: true } } })); assert.equal(c.taper.code, 'taper'); assert.ok(c.plan.every((d, i) => d.hours <= was[i]!.hours)); const hard = c.plan.find(d => d.kind === 'hard')!
+  const k = begin(), was = planOf(k), race = isoOf(NOW + 10), c = comingWeek(again({ ...k, marks: { [race]: { what: 'race', hours: null, priority: 'A' } } })); assert.equal(c.taper.code, 'taper'); assert.ok(c.plan.every((d, i) => d.hours <= was[i]!.hours)); const hard = c.plan.find(d => d.kind === 'hard')!
   assert.equal(workoutOn(hard, c).blocks, 2); assert.ok(!c.feel.includes(hard.date)); assert.equal(workoutOn(hard, c).title, hard.session === '30/15' ? '30/15s, 2 sets' : workoutOn(hard, c).title)
-  const plain = again({ ...readKept(), marks: { [race]: { what: 'race', hours: null, main: false } } }); assert.deepEqual(planOf(plain), was)
+  const plain = again({ ...readKept(), marks: { [race]: { what: 'race', hours: null, priority: 'C' } } }); assert.deepEqual(planOf(plain), was)
 })
 test('the first workout of a type in a turn is by feel, unless the rider chose a set target or is tired', () => {
   const k = begin(), c = comingWeek(k), day = c.plan.find(d => d.kind === 'hard')!, w = workoutOn(day, c); assert.ok(c.feel.includes(day.date)); assert.ok(w.feel && Number.isNaN(w.watts) && w.guide > 0 && w.title.endsWith('by feel')); assert.ok(nextWorkout()!.title.endsWith('by feel'))
@@ -263,7 +263,7 @@ test('the workout after a ride is asked about once', () => {
   try { const k2 = begin(), y = askAfter(k2, comingWeek(k2)); if (y) { assert.equal(y.ride.id, s.id); assert.equal(askAfter(again({ ...k2, said: { [s.id]: { date: s.date, effort: 7 } } }), comingWeek(readKept())), null); assert.equal(comingWeek(readKept()).history[y.type].at(-1)!.effort, 7) } else assert.fail('no question after a workout') } finally { Object.assign(state.source, { today: old }) }
 })
 test('marks and answers are kept for 28 days, and spoiled parts are left out', () => {
-  const k = begin({ answers: [{ date: isoOf(NOW - 28), fatigue: 3 }, { date: isoOf(NOW - 29), fatigue: 3 }], skipped: ISO, said: { a: { date: isoOf(NOW - 30), effort: 5 }, b: { date: isoOf(NOW - 3), effort: 5 } }, marks: { [isoOf(NOW - 29)]: { what: 'off', hours: null, main: false }, [isoOf(NOW - 20)]: { what: 'off', hours: null, main: false } } })
+  const k = begin({ answers: [{ date: isoOf(NOW - 28), fatigue: 3 }, { date: isoOf(NOW - 29), fatigue: 3 }], skipped: ISO, said: { a: { date: isoOf(NOW - 30), effort: 5 }, b: { date: isoOf(NOW - 3), effort: 5 } }, marks: { [isoOf(NOW - 29)]: { what: 'off', hours: null }, [isoOf(NOW - 20)]: { what: 'off', hours: null } } })
   assert.equal(k.answers.length, 1); assert.deepEqual(Object.keys(k.said), ['b']); assert.deepEqual(Object.keys(k.marks), [isoOf(NOW - 20)])
   const v = JSON.parse([...box.values()][0]!); assert.deepEqual(cleanPlan(v), v); assert.equal(Object.keys((cleanPlan({ answers: [{ date: 'x' }, { date: ISO, fatigue: 99 }], said: { a: 5 }, asked: { [ISO]: { workout: 'x' } }, easier: [{}], tired: 7, set: ['x'] }) as any).said).length, 0)
 })

@@ -37,6 +37,7 @@ import { idsOf } from './same-ride.ts'
 import { closeHelp, go, hero, plural, type Kid, type Page } from './shared.ts'
 import { applyTheme } from './settings.ts'
 import { resolveRoad } from './climb-links.ts'
+import { startTour, stopTour, tourHasFocus, tourKnows, tourOn } from './tour.ts'
 import { choose, loaded, makeSource, pickedRider, pickRider, presentTime, setOwn, sources, state, type Source } from './state.ts'
 
 // The answer of a sign-in is taken out of the address before anything else can read or keep it.
@@ -140,7 +141,7 @@ function readFirst(page: string) {
 function footerFor(page: string) {
   const p = state.source, about = page === 'welcome' ? 'The riders on this page and their rides are made up.' : page === 'your-rides' ? 'Your rides are kept in this browser and are not sent to Develo.'
     : !p.own ? `This rider and their rides are made up. ${p.about}` : own.shown.length ? `Your rides are kept in this browser and are not sent to Develo. ${p.about}` : `These rides were read from files on this computer. ${p.about}`
-  return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
+  return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('button', { type: 'button', class: 'tour-link', click: startTour }, 'Tour'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
 }
 
 const withLink = (l: Line, attrs = {}) => [l.text, ' ', h('a', { href: go(l.to), ...attrs }, l.link)]
@@ -172,7 +173,7 @@ function render(navigating = false) {
 /** Takes the place of a page that could not be drawn. Without it, the page before would stay on screen under the new address. */
 function failedPage() {
   const page = pageNow() || 'now', back = page === 'now' ? ['your-rides', 'Your rides'] : ['now', 'Go to Now']
-  shownPage = page; shownPart = ''; document.title = 'Page not shown | Develo'
+  shownPage = page; shownPart = ''; document.title = 'Page not shown | Develo'; stopTour()
   app.replaceChildren(headerOf(riderMenu(), settingsWay(page), navigation(page)), h('main', {}, hero('ink', h('h1', {}, 'This page could not be shown')),
     h('div', { class: 'wrap body' }, h('p', { role: 'alert' }, 'Something went wrong while this page was being drawn. Your rides and settings are still kept in this browser.'),
       h('div', { class: 'own-buttons' }, h('button', { type: 'button', class: 'button', click: () => location.reload() }, 'Reload'), h('a', { class: 'button quiet', href: go(back[0]!) }, back[1]!)))), unopened ? '' : footerFor(page))
@@ -204,6 +205,8 @@ function draw(navigating: boolean) {
   // Small desktop windows may need to scroll the full list of pages.
   const current = menu.querySelector<HTMLElement>('[aria-current]')
   if (!phone.matches && current) menu.scrollLeft = current.offsetLeft - (menu.clientWidth - current.offsetWidth) / 2
+  // One measure, or the fitness profile, is a page of its own.
+  tourOn(page === 'better' && id ? `better/${id}` : page, navigating)
 }
 
 // ---- the rider's own rides ----
@@ -246,7 +249,7 @@ let timer = 0, seen = innerWidth   // a phone's address bar changes only the hei
 addEventListener('resize', () => { if (innerWidth === seen) return; seen = innerWidth; clearTimeout(timer); timer = window.setTimeout(render, 150) })
 /** Screen readers and the Tab key start at the heading of a new page, unless the page chose its own place. */
 function toHeading() {
-  const title = app.querySelector<HTMLElement>('main h1'); if (!title || app.querySelector('main')!.contains(document.activeElement)) return
+  const title = app.querySelector<HTMLElement>('main h1'); if (!title || tourHasFocus() || app.querySelector('main')!.contains(document.activeElement)) return
   title.tabIndex = -1; title.focus({ preventScroll: true })
 }
 addEventListener('hashchange', () => { render(true); scrollTo(0, 0); toHeading() })
@@ -259,6 +262,6 @@ if (import.meta.env.DEV) {
 // The answer of a sign-in is shown where the rider started it.
 if (answer) history.replaceState(null, '', `${location.pathname}${location.search}#/your-rides`)
 try { await openOwn(answer, rides => { opening = { rides }; waitingPage() }); install(true) } catch (e) { unopened = e }
-opening = null
+opening = null; tourKnows(state.source.own)
 if (!state.source.own) choose(pickedRider() ?? state.source)
 render(true)

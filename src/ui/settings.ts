@@ -17,7 +17,7 @@ export interface Settings { theme: Theme; units?: Units; riders: Record<string, 
 export interface Named { climb: Pick<Climb, 'meters' | 'gain' | 'shape'> & { detail: { from: [number, number] | null; to: [number, number] | null } }; name: string }
 
 export const WATTS = [50, 600] as const, SINCE = '2000-01-01'
-const ALL = 'develo.', SETTINGS = 'develo.settings', NAMES = 'develo.climbNames', VIEW = 'develo.ridesView', RIDE_LINES = 'develo.rideLines', DEMO = 'develo.demoRider', RACES = 'develo.races', PLAN = 'develo.plan.'
+const ALL = 'develo.', SETTINGS = 'develo.settings', NAMES = 'develo.climbNames', VIEW = 'develo.ridesView', RIDE_LINES = 'develo.rideLines', DEMO = 'develo.demoRider', RACES = 'develo.races', PLAN = 'develo.plan.', TOUR = 'develo.tour'
 
 // ---- checks ----
 export const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v >= SINCE && v < '2200' && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
@@ -87,6 +87,9 @@ export function shareWithCopies() {
   const now = (id: string) => id.replace(/^(.*)(?=-\d+$)/, ride => idsOf(ride)[0]!)
   if (Array.isArray(replays)) { const clean = cleanReplays(replays); save(REPLAYS + own, clean, clean.map(r => ({ ...r, road: now(r.road), a: now(r.a), b: now(r.b) }))) }
 }
+/** Whether the tour was offered here ('open') and answered ('done'). This is about the browser, so it is not in the settings file. */
+export const tourMark = () => { const v = get(TOUR); return v === 'open' || v === 'done' ? v : null }
+export const keepTour = (v: 'open' | 'done') => put(TOUR, v)
 export const climbNames = () => cleanNames(parse(get(NAMES)))
 export const saveClimbNames = (v: Named[]) => put(NAMES, JSON.stringify(v))
 
@@ -119,12 +122,12 @@ export const eraseAll = () => restore({})
 export function contents(v: Kept, label: (id: string) => string | undefined): string[] {
   const s = cleanSettings(parse(v[SETTINGS] ?? null)), who = (ids: string[]) => { const known = ids.map(label).filter(x => x !== undefined), other = ids.length - known.length; return [...known, ...(other ? [`${other} other ${other === 1 ? 'rider' : 'riders'}`] : [])].join(', ') }, names = cleanNames(parse(v[NAMES] ?? null)).length, races = Object.values(cleanRaces(parse(v[RACES] ?? null))).reduce((n, m) => n + new Set(Object.keys(m).map(id => idsOf(id)[0])).size, 0)
   const power = Object.keys(s.riders).filter(k => s.riders[k]!.threshold), meter = Object.keys(s.riders).filter(k => s.riders[k]!.meter), plans = Object.keys(v).filter(k => k.startsWith(PLAN)).map(k => k.slice(PLAN.length))
-  return [power.length > 0 && `Your own FTP (${who(power)})`, meter.length > 0 && `The date of a new power meter (${who(meter)})`, plans.length > 0 && `Plan choices: your usual week, hard days, days you marked, including as sick, and the FTP saved in Zwift (${who(plans)})`, Object.keys(v).some(k => k.startsWith(REPLAYS)) && 'Climb comparisons and replay positions', races > 0 && `Your race marks on ${races} ${races === 1 ? 'ride' : 'rides'}`, names > 0 && `${names} climb ${names === 1 ? 'name' : 'names'}`, v[VIEW] !== undefined && 'The picture you chose on Rides and races', v[DEMO] !== undefined && 'The made-up rider you chose, who is shown when Develo opens', v[RIDE_LINES] !== undefined && 'The lines you chose for the ride chart', APPEARANCE && s.theme !== 'system' && `The ${s.theme} appearance`, s.units !== undefined && `Your choice of ${s.units === 'miles' ? 'miles and feet' : 'kilometers and meters'}`].filter(x => x !== false)
+  return [power.length > 0 && `Your own FTP (${who(power)})`, meter.length > 0 && `The date of a new power meter (${who(meter)})`, plans.length > 0 && `Plan choices: your usual week, hard days, days you marked, including as sick, and the FTP saved in Zwift (${who(plans)})`, Object.keys(v).some(k => k.startsWith(REPLAYS)) && 'Climb comparisons and replay positions', races > 0 && `Your race marks on ${races} ${races === 1 ? 'ride' : 'rides'}`, names > 0 && `${names} climb ${names === 1 ? 'name' : 'names'}`, v[VIEW] !== undefined && 'The picture you chose on Rides and races', v[DEMO] !== undefined && 'The made-up rider you chose, who is shown when Develo opens', v[RIDE_LINES] !== undefined && 'The lines you chose for the ride chart', v[TOUR] !== undefined && 'That the tour was offered', APPEARANCE && s.theme !== 'system' && `The ${s.theme} appearance`, s.units !== undefined && `Your choice of ${s.units === 'miles' ? 'miles and feet' : 'kilometers and meters'}`].filter(x => x !== false)
 }
 
 // ---- the file ----
 const MOST = 1e6
-export const settingsFile = (today: string) => { const v = snapshot(); return { name: `develo-settings-${today}.json`, text: JSON.stringify({ app: 'develo', kind: 'settings', version: 1, saved: today, kept: Object.fromEntries(Object.entries(v).map(([k, t]) => [k.slice(ALL.length), k === VIEW || k === DEMO ? t : parse(t)])) }, null, 1) } }
+export const settingsFile = (today: string) => { const v = snapshot(); return { name: `develo-settings-${today}.json`, text: JSON.stringify({ app: 'develo', kind: 'settings', version: 1, saved: today, kept: Object.fromEntries(Object.entries(v).filter(([k]) => k !== TOUR).map(([k, t]) => [k.slice(ALL.length), k === VIEW || k === DEMO ? t : parse(t)])) }, null, 1) } }
 
 export type Checked = { kept: Kept; saved: string; /** Some of the file could not be used. */ partly: boolean } | { error: string }
 /** Reads a settings file. Only the parts that are known and make sense are taken, and each is written again from scratch. */
