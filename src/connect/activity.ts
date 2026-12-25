@@ -10,10 +10,10 @@ import type { Account, RollingFtp } from '../store/rides.ts'
 export interface Activity {
   id: string; start_date_local: string; source?: string
   type?: string; start_date?: string; name?: string; trainer?: boolean; race?: boolean; commute?: boolean; sub_type?: string
-  moving_time?: number; elapsed_time?: number; icu_ftp?: number; icu_rolling_ftp?: number; icu_weight?: number; tags?: unknown
+  moving_time?: number; elapsed_time?: number; icu_ftp?: number; icu_rolling_ftp?: number; icu_weight?: number; tags?: unknown; paired_event_id?: number
   device_name?: string; stream_types?: string[]; analyzed?: string
 }
-export const FIELDS = ['id', 'start_date_local', 'source', 'type', 'start_date', 'name', 'trainer', 'race', 'commute', 'sub_type', 'moving_time', 'elapsed_time', 'icu_ftp', 'icu_rolling_ftp', 'icu_weight', 'tags', 'device_name', 'stream_types', 'analyzed']
+export const FIELDS = ['id', 'start_date_local', 'source', 'type', 'start_date', 'name', 'trainer', 'race', 'commute', 'sub_type', 'moving_time', 'elapsed_time', 'icu_ftp', 'icu_rolling_ftp', 'icu_weight', 'tags', 'paired_event_id', 'device_name', 'stream_types', 'analyzed']
 export const STREAMS = ['time', 'watts', 'heartrate', 'cadence', 'temp', 'distance', 'altitude', 'velocity_smooth', 'respiration', 'latlng']
 
 const CYCLING = new Set(['Ride', 'VirtualRide', 'GravelRide', 'MountainBikeRide'])
@@ -23,7 +23,7 @@ export const inOrder = <A extends Activity>(list: readonly A[]): A[] => [...list
 /** Leaves out what cannot be an activity, and any field of the wrong kind. Null when the answer is no list at all. */
 export function readList(answer: unknown): Activity[] | null {
   if (!Array.isArray(answer)) return null
-  const kinds: Record<string, string> = { type: 'string', start_date: 'string', name: 'string', trainer: 'boolean', race: 'boolean', commute: 'boolean', sub_type: 'string', moving_time: 'number', elapsed_time: 'number', icu_ftp: 'number', icu_rolling_ftp: 'number', icu_weight: 'number', device_name: 'string', analyzed: 'string', source: 'string' }
+  const kinds: Record<string, string> = { type: 'string', start_date: 'string', name: 'string', trainer: 'boolean', race: 'boolean', commute: 'boolean', sub_type: 'string', moving_time: 'number', elapsed_time: 'number', icu_ftp: 'number', icu_rolling_ftp: 'number', icu_weight: 'number', paired_event_id: 'number', device_name: 'string', analyzed: 'string', source: 'string' }
   return answer.flatMap((a: Record<string, unknown> | null) => {
     if (!a || typeof a !== 'object' || typeof a.id !== 'string' && typeof a.id !== 'number' || typeof a.start_date_local !== 'string' || !/^\d{4}-\d\d-\d\dT/.test(a.start_date_local)) return []
     const known = Object.fromEntries(Object.entries(kinds).filter(([k, kind]) => typeof a[k] === kind).map(([k]) => [k, a[k]]))
@@ -63,14 +63,14 @@ export function streamOf(all: readonly SavedStream[], positions: Positions = pos
 function said(a: Activity) {
   return {
     name: a.name ?? 'Ride', race: a.race === true, commute: a.commute === true || a.sub_type === 'COMMUTE', minutes: Math.round((a.moving_time ?? 0) / 60),
-    weightKg: Number.isFinite(a.icu_weight) && a.icu_weight! > 0 ? a.icu_weight : undefined, intervalTag: intervalLabel(a.tags), startUtc: a.start_date,
+    weightKg: Number.isFinite(a.icu_weight) && a.icu_weight! > 0 ? a.icu_weight : undefined, intervalTag: intervalLabel(a.tags), planned: a.paired_event_id ? true : undefined, startUtc: a.start_date,
   }
 }
 const isIndoor = (a: Activity) => a.type === 'VirtualRide' || a.trainer === true
 
 export function summaryOf(a: Activity, stream: Stream | null, t: Threshold): RideSummary {
-  const { weightKg, intervalTag, startUtc, ...rest } = said(a)
-  return { ...summarize({ id: a.id, date: a.start_date_local.slice(0, 10), start: a.start_date_local, indoor: isIndoor(a), ftp: ftpOf(a, t), ...rest, stream }), weightKg, intervalTag, startUtc, ftpAfter: t.after || undefined }
+  const { weightKg, intervalTag, planned, startUtc, ...rest } = said(a)
+  return { ...summarize({ id: a.id, date: a.start_date_local.slice(0, 10), start: a.start_date_local, indoor: isIndoor(a), ftp: ftpOf(a, t), ...rest, stream }), weightKg, intervalTag, planned, startUtc, ftpAfter: t.after || undefined }
 }
 /** The part of a kept ride that is compared with the list. */
 export type Compared = Pick<RideSummary, 'start' | 'indoor' | 'ftp' | 'ftpAfter' | keyof ReturnType<typeof said>>

@@ -1,4 +1,5 @@
 // The rider on screen, their climbs, and the small choices made on each page.
+import { asRidden } from '../calc/planned.ts'
 import { firstPartOf, sameRoad, type Climb } from '../calc/climbs.ts'
 import { evaluate, summarize, type Comparison, type Result, type RideSummary } from '../calc/evaluate.ts'
 import { withoutCopies, withoutSpikes } from '../calc/clean.ts'
@@ -26,7 +27,7 @@ export function withRaces(rider: string, rides: RideSummary[]): RideSummary[] {
 /** A rider whose settings are followed wherever their numbers are used. The rides are read once. */
 export function makeSource(s: Omit<Source, 'ftp' | 'load' | 'asRecorded'>, read: () => RideSummary[]): Source {
   let rides: RideSummary[] | null = null
-  const made: Source = { ...s, get ftp() { return riderSettings(made.id).threshold?.watts ?? made.estimate }, asRecorded: id => (rides ??= read()).find(r => r.id === id)?.race ?? false, load: () => { const all = withRaces(s.id, rides ??= read()); return { rides: all, result: evaluate(all, s.today, { meterChanged: meterOf(s.id, s.meterFound) }) } } }
+  const made: Source = { ...s, get ftp() { return riderSettings(made.id).threshold?.watts ?? made.estimate }, asRecorded: id => (rides ??= read()).find(r => r.id === id)?.race ?? false, load: () => { const all = withRaces(s.id, rides ??= read()).map(asRidden); return { rides: all, result: evaluate(all, s.today, { meterChanged: meterOf(s.id, s.meterFound) }) } } }
   return made
 }
 /**

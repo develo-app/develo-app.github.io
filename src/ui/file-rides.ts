@@ -1,5 +1,6 @@
 // From a ride file to the ride that is kept, and the threshold power that file rides use. A file has no threshold of its own,
 // so the power of every second is kept next to the ride, and the ride can be worked out again when the number changes.
+import { usualName } from '../calc/planned.ts'
 import { withoutCopies, withoutSpikes } from '../calc/clean.ts'
 import { summarize, type RideSummary } from '../calc/evaluate.ts'
 import { factsOf } from '../calc/facts.ts'
@@ -23,8 +24,6 @@ export const hashIn = (fingerprint: string) => fingerprint.split('@')[0]!
 export const identity = (r: FileRide) => [r.startUtc ?? r.start, r.stream?.hr.length ?? 0, r.minutes, r.device ?? ''].join('|')
 
 // ---- the ride ----
-const partOfDay = (start: string) => { const h = Number(start.slice(11, 13)); return h >= 5 && h < 12 ? 'Morning' : h >= 12 && h < 17 ? 'Afternoon' : h >= 17 && h < 22 ? 'Evening' : 'Night' }
-const usualName = (r: FileRide, indoor: boolean) => `${partOfDay(r.start)} ${/zwift/i.test(r.device ?? '') ? 'Zwift ride' : indoor ? 'indoor ride' : 'ride'}`
 /** A recording without positions was made indoors, unless its height changed the way it does on a road. */
 function isIndoor(r: FileRide) {
   if (r.indoor !== undefined) return r.indoor
@@ -35,7 +34,7 @@ function isIndoor(r: FileRide) {
 const everyFive = (hr: ArrayLike<number>) => pack(Array.from({ length: Math.ceil(hr.length / FINE) }, (_, i) => { let sum = 0, n = 0; for (let k = i * FINE; k < Math.min(hr.length, (i + 1) * FINE); k++, n++) sum += hr[k]! > 0 ? hr[k]! : NaN; return sum / n }))
 
 export function toKeep(r: FileRide, hash: string, ftp: number): NewRide {
-  const indoor = isIndoor(r), ride = summarize({ id: `file-${hash.slice(0, 16)}`, date: r.start.slice(0, 10), start: r.start, name: r.name?.trim() || usualName(r, indoor), indoor, minutes: r.minutes, ftp, stream: r.stream })
+  const indoor = isIndoor(r), ride = summarize({ id: `file-${hash.slice(0, 16)}`, date: r.start.slice(0, 10), start: r.start, name: r.name?.trim() || usualName(r.start, indoor, /zwift/i.test(r.device ?? '')), indoor, minutes: r.minutes, ftp, stream: r.stream })
   const from: FromFile = { kind: 'file', fingerprint: keyFor(hash, ftp), ...(r.device ? { device: r.device } : {}), ...(ride.facts ? { power: pack(r.stream!.watts), hr: everyFive(r.stream!.hr) } : {}) }
   return { from, ride: r.startUtc ? { ...ride, startUtc: r.startUtc } : ride }
 }

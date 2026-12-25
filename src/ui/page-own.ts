@@ -167,11 +167,13 @@ function accountPart() {
     leave.hidden = !connected() && way !== 'connect' || first; all.hidden = x.at !== 'done'; said.textContent = told
     // Read out only when the state changes. The counts change several times a second.
     const state = `${x.at} ${x.at === 'failed' || x.at === 'waiting' ? x.why : ''}`; if (heard.dataset.at !== state) { const had = heard.dataset.at; heard.dataset.at = state; if (had) heard.textContent = words.textContent }
-    fill(notes, first ? '' : JSON.stringify([notesFor(x), x.counts.unreadable, own.athlete, going]), () => first ? [] : [...notesFor(x).map(note), x.counts.unreadable > 0 && unreadable(going), own.athlete && connected() && note(`Connected to the account of ${own.athlete}.`)])
+    fill(notes, first ? '' : JSON.stringify([notesFor(x), x.counts.unreadable, own.athlete, connected(), going]), () => first ? [] : [...notesFor(x).map(note), x.counts.unreadable > 0 && unreadable(going), own.athlete && connected() && note(`Connected to the account of ${own.athlete}.`), connected() && otherDevices()])
     if (x.at === 'done') askOnce()
   }
   return { box, update }
 }
+/** Rides come from the account on every device, and everything the rider said stays where it was said. */
+const otherDevices = () => h('p', { class: 'note own-devices' }, 'If you also use Develo on another phone or computer, connect there too, and it downloads the same rides. Plan choices, answers about workouts, race marks and other settings stay in this browser. The settings file under ', h('a', { href: go('settings') }, 'Settings'), ' can copy them to the other device.')
 function unreadable(going: boolean) {
   const list = h('ul', {}); void unread().then(all => list.replaceChildren(...all.map(u => h('li', {}, h('b', {}, day(u.date, true)), ` ${UNREAD_WHY[u.why as Unread] ?? ''}`))))
   return h('details', {}, h('summary', {}, 'Rides that could not be read'), list, !going && button('Try them again', () => start({ again: true })))

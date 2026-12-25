@@ -91,7 +91,7 @@ const least = (...x: (string | null)[]) => x.filter(v => v !== null).sort()[0]!
 const FIRST = '1970-01-01'
 
 type Meta = Compared & { id: string; old: boolean; analyzed?: string }
-const metaOf = (r: RideSummary, version: number, origin?: Origin): Meta => ({ id: r.id, start: r.start, name: r.name, indoor: r.indoor, minutes: r.minutes, race: r.race, commute: r.commute, ftp: r.ftp, ftpAfter: r.ftpAfter, weightKg: r.weightKg, intervalTag: r.intervalTag, old: version < CALCULATIONS, analyzed: origin?.analyzed })
+const metaOf = (r: RideSummary, version: number, origin?: Origin): Meta => ({ id: r.id, start: r.start, name: r.name, indoor: r.indoor, minutes: r.minutes, race: r.race, commute: r.commute, ftp: r.ftp, ftpAfter: r.ftpAfter, weightKg: r.weightKg, intervalTag: r.intervalTag, planned: r.planned, old: version < CALCULATIONS, analyzed: origin?.analyzed })
 
 /** The dates before `from` stay as they were, and the later ones come from the new list. */
 const joined = (old: readonly string[] | undefined, from: string, now: readonly string[]) => [...(old ?? []).filter(d => d < from), ...now]

@@ -56,6 +56,7 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
     title.append(h('p', { class: 'ride-lead' }, `Intervals.icu tag · ${r.intervalTag}. `,
       f?.workout ? `Power shows ${f.workout.label}.` : f ? 'Develo could not identify a repeat pattern in the power data.' : 'No power data to check the repeats.'))
   }
+  if (r.notRidden) title.append(h('p', { class: 'ride-lead' }, `Intervals.icu linked this ride to the planned workout “${r.notRidden}”. The recording does not show that workout, so its name and tags are not used here.`))
   const ride = f ?? r.basics
   if (!ride) return { hero: band([hours(r.minutes), 'time']), body: [note('Only the time of this ride is known.'), rideWeek(r, rides), ends] }
 
