@@ -1,6 +1,7 @@
 // The kinds of fitness on the progress page: what each is called, and its numbers, indoors and outdoors apart.
 import { PROFILE, profileOf, type Dimension, type Key, type Mark } from '../calc/profile.ts'
 import { day } from '../words.ts'
+import { kjText, lateName, lateWork } from './late-work.ts'
 import { loaded, state } from './state.ts'
 
 export type { Key } from '../calc/profile.ts'
@@ -22,19 +23,22 @@ export const WHAT: Record<Key, string> = {
   fiveMinutes: 'Best 5 minutes. It is important on climbs of a few minutes.',
   threshold: 'Best 20 minutes. It is important on long climbs and in time trials.',
   easy: 'Power at the same heart rate in steady riding. It is important on every long ride.',
-  late: 'Best 5 minutes after a lot of work. It is important at the end of long races.',
+  late: 'Best 5 minutes late in a ride. It is important at the end of long races.',
 }
+/** Late-ride power names the amount of work the rider chose, so that nobody has to guess what late means. */
+export const nameOf = (k: Key) => k === 'late' ? lateName() : NAME[k]
+export const whatOf = (k: Key) => k === 'late' ? `Best 5 minutes after ${kjText(lateWork())} of work in the same ride. It is important at the end of long races.` : WHAT[k]
 
 // Kept for as long as the loaded rides stay the same, so a changed setting is seen at once.
-const cache = new WeakMap<object, Kind[]>()
+const cache = new WeakMap<object, { work: number; made: Kind[] }>()
 function sideOf(d: Dimension | undefined): Side[] {
   return d?.now && d.best ? [{ key: d.key, now: d.now, best: d.best, current: d.current, yearAgo: d.yearAgo, spans: d.history.map(p => ({ from: new Date(Date.parse(p.end) - (PROFILE.days - 1) * 864e5).toISOString().slice(0, 10), v: p.tested ? p.mark : null })) }] : []
 }
 export function kinds(): Kind[] {
-  const k = loaded(), had = cache.get(k); if (had) return had
-  const { rides, result } = loaded(), today = state.source.today, all = profileOf(rides, result, today), apart = [true, false].map(indoor => profileOf(rides.filter(r => r.indoor === indoor), null, today))
+  const k = loaded(), work = lateWork(), had = cache.get(k); if (had?.work === work) return had.made
+  const { rides, result } = loaded(), today = state.source.today, all = profileOf(rides, result, today, work), apart = [true, false].map(indoor => profileOf(rides.filter(r => r.indoor === indoor), null, today, work))
   const made = ORDER.map((key): Kind => ({ key, sides: key === 'easy' ? sideOf(all.find(d => d.key === key)) : apart.flatMap(x => sideOf(x.find(d => d.key === key))).sort((a, b) => b.now.date.localeCompare(a.now.date)) }))
-  cache.set(k, made); return made
+  cache.set(k, { work, made }); return made
 }
 
 export const low = (d: Side) => Math.min(d.now.value, ...d.spans.flatMap(s => s.v ? [s.v.value] : []))

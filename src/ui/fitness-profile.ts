@@ -1,5 +1,7 @@
 import { defaultSetting, fitnessProfile, WORK_STEP, type FitnessProfile, type ProfilePeriod } from '../calc/fitness-profile.ts'
 import { powerEstimates } from '../calc/power-estimates.ts'
+import { powerHistory, reportedFtp } from '../calc/power-history.ts'
+import { powerHistoryPanel } from './power-history.ts'
 import { periods } from '../calc/progress.ts'
 import { FOCUS, type Focus } from '../calc/training.ts'
 import { day } from '../words.ts'
@@ -8,7 +10,9 @@ import { durationName, powerByDuration, rideUrl } from './fitness-curve.ts'
 import { bpm, hours, span, watts } from './format.ts'
 import { estimatePanel } from './power-estimates.ts'
 import { readKept } from './plan-choices.ts'
+import { lateWork, setLateWork, workMeaning } from './late-work.ts'
 import { meterOf, meterScopeOf } from './settings.ts'
+import { riderWeight } from './weight.ts'
 import { go, hero, note, plural, type Page } from './shared.ts'
 import { loaded, state, type Loaded } from './state.ts'
 import './css/fitness-profile.css'
@@ -64,10 +68,10 @@ function durability(data: FitnessProfile, choice: Choice) {
     card.append(note('This view needs five full minutes of recorded power after at least 250 kJ of work. Longer rides will fill it in.'))
     return card
   }
-  const initial = levels.find(l => l.kj === choice.work) ?? suggested
+  const initial = levels.find(l => l.kj === (choice.work ?? lateWork())) ?? suggested
   const output = h('div', { 'aria-live': 'polite', 'aria-atomic': 'true' })
   const slider = h('input', { type: 'range', min: WORK_STEP, max: levels.at(-1)!.kj, step: WORK_STEP, value: initial.kj,
-    'aria-label': 'Work before the five-minute effort', input: () => show(slider.valueAsNumber) })
+    'aria-label': 'Work before the five-minute effort', input: () => show(slider.valueAsNumber), change: () => { setLateWork(slider.valueAsNumber) } })
   const reset = h('button', { type: 'button', click: () => show(suggested.kj) }, `Suggested · ${kj(suggested.kj)}`)
   const chosen = h('b')
   function show(work: number) {
@@ -84,7 +88,7 @@ function durability(data: FitnessProfile, choice: Choice) {
     output.replaceChildren(h('div', { class: 'fp-value' }, h('b', {}, watts(best.watts)), h('span', {}, `best 5 minutes after ${kj(work)}`)),
       h('p', {}, 'On ', h('a', { href: rideUrl(best.ride.id, `work-${work}`) }, day(best.ride.date)), ` you held ${share}% of that ride’s best five-minute power.`),
       bar('Ride best', best.full, 'fp-base'), bar('After work', best.watts, 'fp-after'),
-      note('A higher percentage means you came closer to your best later in the ride. Pacing and terrain can also make a difference.'),
+      note(`${workMeaning(work)} The amount you choose here is what counts as late on every page.`), h('p', {}, h('a', { href: go('better/late') }, 'See 1, 5, and 20 minutes after each amount of work')),
       h('details', { class: 'fp-sources' }, h('summary', {}, `${plural(level.efforts.length, 'ride')} on ${plural(days, 'day')} with enough work`),
         ...level.efforts.map(e => h('a', { href: rideUrl(e.ride.id, `work-${work}`) },
           h('span', {}, day(e.ride.date)), h('span', {}, e.ride.name), h('b', {}, watts(e.watts))))))
@@ -112,7 +116,7 @@ export function profilePage(width: number): Page {
   } }, h('option', { value: 'in', selected: choice.indoor }, 'Indoor rides'), h('option', { value: 'out', selected: !choice.indoor }, 'Outdoor rides'))
   const summary = h('div'), body = h('div', { class: 'fp' })
   function draw() {
-    const profile = fitnessProfile(rides, today, choice.period, choice.indoor, meter, result?.hrRef ?? NaN, ftp)
+    const profile = fitnessProfile(rides, today, choice.period, choice.indoor, meter, result?.hrRef ?? NaN, ftp, lateWork())
     const { count, reset, start } = profile
     const from = reset && reset > start ? reset : start
     const dates = `${day(from, true)} to ${day(today, true)} · ${plural(count, 'ride')} with power`
@@ -136,14 +140,14 @@ export function profilePage(width: number): Page {
     const localDay = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
     const asOf = state.source.own ? localDay : today
     const estimates = powerEstimates(rides, asOf, choice.indoor, meter, archive?.rollingFtp)
-    body.replaceChildren(...(count || estimates.rolling ? [estimatePanel(estimates, ftp)] : []), ...(!count ? [empty] : [
+    body.replaceChildren(...(count || estimates.rolling ? [estimatePanel(estimates, ftp, draw)] : []), ...(!count ? [empty] : [
       h('section', {}, h('div', { class: 'fp-heading' }, h('h2', {}, 'Power by duration'), goalInfo), power.element),
       h('section', { class: 'fp-long' }, h('h2', {}, 'On longer rides'), h('div', {}, endurance(profile), durability(profile, choice)))
-    ]), h('details', { class: 'fp-method' }, h('summary', {}, 'How Develo builds your profile'),
+    ]), powerHistoryPanel(powerHistory(rides, asOf, choice.indoor, meter, riderWeight()), choice.indoor, width, reportedFtp(rides, asOf)), h('details', { class: 'fp-method' }, h('summary', {}, 'How Develo builds your profile'),
       h('p', {}, 'Each point is your highest recorded average for that duration. Your history includes the recent period and goes back up to 365 days. A power meter change starts a new history for affected rides. Indoor and outdoor rides stay separate. Commutes are excluded.'),
       h('p', {}, 'A repeated strength requires two recent days within 5% of your best. Develo highlights the duration with the most such days, favoring the longer duration in a tie. It also shows where your recent best is furthest below your best by percentage if the gap exceeds 5%. Both require at least three days of data, including an earlier day. These are descriptive rules. A quiet period can reflect what you chose to ride.'),
       h('p', {}, `Steady power uses the median across rides, with one reading per ride from steady three-minute stretches within 3 bpm of the reference. The preceding period is ${day(earlier.from, true)} to ${day(earlier.to, true)}. Endurance time uses 55% to under 75% of your FTP at the time of each ride, with at least 90% power coverage. Both exclude races and interval workouts.`),
-      h('p', {}, 'For durability, Develo compares five-minute efforts on the same ride using complete five-second readings, including zeros. The suggested workload is close to 4 kJ per watt of your FTP, favoring levels reached on at least three days. Changing the workload can change which ride comes out on top.'),
+      h('p', {}, 'For durability, Develo compares five-minute efforts on the same ride using complete five-second readings, including zeros. The suggested workload is close to the amount you chose, or to 4 kJ per watt of your FTP, favoring levels reached on at least three days. Changing the workload can change which ride comes out on top.'),
       h('p', {}, 'These comparisons leave your plan and power targets unchanged.')))
   }
   draw()

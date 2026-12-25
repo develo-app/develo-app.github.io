@@ -1,12 +1,13 @@
 // "Fitness progress": every kind of fitness at the top, and the one chosen in full below.
 import { isBase, mondayOf, weekOf } from '../calc/answer.ts'
 import type { Comparison, Result, RideRow } from '../calc/evaluate.ts'
-import { lateKj } from '../calc/facts.ts'
 import { AGAINST, day, explain, firstAnswer, firstPossibleLook, likelyRange, lookDate, noLongAnswer, showsRange, suggest, titleOf, WEEK_REASON, whyNot } from '../words.ts'
 import { chart, dates, PERIOD } from './chart.ts'
 import { h } from './dom.ts'
 import { daysBetween, watts } from './format.ts'
-import { below, kinds, low, NAME, ORDER, round, setting, settled, SHORT_NAME, standing, statusOf, tested, WHAT, yearChange, type Key, type Kind, type Side } from './dimensions.ts'
+import { durabilityPart } from './durability.ts'
+import { kjText, lateWork } from './late-work.ts'
+import { below, kinds, low, nameOf, ORDER, round, setting, settled, SHORT_NAME, standing, statusOf, tested, whatOf, yearChange, type Key, type Kind, type Side } from './dimensions.ts'
 import { emblem, history, range, spark, strip } from './draw-fitness.ts'
 import { trend } from './draw-now.ts'
 import { gauge, waiting } from './draw-work.ts'
@@ -84,7 +85,7 @@ function easyPart(r: Result, width: number, render: () => void): Kid[] {
 
 // Which kind is open is part of the address, as in #/better/threshold, so links can open one directly.
 const opened = () => ORDER.find(k => k === location.hash.split('/')[2])
-const LATE = () => `about ${lateKj(state.source.ftp).toLocaleString('en-US')} kJ`
+const LATE = () => kjText(lateWork())
 
 /** The tested answers for steady riding, small. */
 const answers = (r: Result) => r.comparisons.map(c => h('span', { class: `better-mini ${c.answer.verdict}` }, h('i', { 'aria-hidden': 'true' }, ICON[c.answer.verdict]), `${SHORT[c.id]}: ${titleOf(c.answer).toLowerCase()}`))
@@ -110,7 +111,7 @@ function lane(d: Side, r: Result | null, width: number) {
 function block(k: Kind, r: Result | null, width: number, t0: number, t1: number) {
   const s = status(k, r)
   return h('a', { href: go(`better/${k.key}`), class: 'better-block', id: `better-${k.key}` },
-    h('span', { class: 'better-top' }, emblem(k.key), h('span', { class: 'better-what' }, h('b', {}, NAME[k.key]), h('span', {}, WHAT[k.key])), h('span', { class: `better-pill ${s.css}` }, h('i', { 'aria-hidden': 'true' }, s.symbol), s.text)),
+    h('span', { class: 'better-top' }, emblem(k.key), h('span', { class: 'better-what' }, h('b', {}, nameOf(k.key)), h('span', {}, whatOf(k.key))), h('span', { class: `better-pill ${s.css}` }, h('i', { 'aria-hidden': 'true' }, s.symbol), s.text)),
     ...k.sides.map(d => lane(d, r, width)), !k.sides.length && h('span', { class: 'better-none' }, k.key === 'easy' ? 'There is not enough steady riding with power and heart rate yet.' : `None of your rides have ${k.key === 'late' ? `5 minutes after ${LATE()} of work` : 'an effort of this kind'} yet.`),
     h('span', { class: 'better-foot' }, k.sides.length > 0 && strip(k.sides, width, t0, t1, k.sides.length === 1 && width > 420 && width < 660 ? 84 : 0), h('span', { class: 'better-more' }, h('span', {}, k.sides.length ? k.key === 'easy' ? 'Middle value of every six weeks' : 'Best of every six weeks' : ''), h('b', {}, 'Details'))))
 }
@@ -122,7 +123,7 @@ const HOW = (k: Key) => ({
   sprint: 'This is the highest average over 5 seconds. Very short power spikes are left out, but false power that lasts 10 seconds or more at a believable level cannot be found, so look at the ride if a value seems too high.',
   oneMinute: 'This is the highest average over 1 minute. Rides with a very short power spike are left out.', fiveMinutes: 'This is the highest average over 5 minutes.',
   threshold: 'This is the highest average over 20 minutes, with nothing taken off.',
-  late: `This is the highest average over 5 minutes after ${LATE()} of work in the same ride. That is 4 kJ for each watt of your estimated FTP at the time, so the amount was different in earlier years if your FTP was.`, easy: '',
+  late: `This is the highest average over 5 minutes after ${LATE()} of work in the same ride. The amount is the same for every ride, so the years can be compared.`, easy: '',
 })[k]
 
 /** The estimate next to the 20-minute value. It is usually a little lower, and the reason is only given when it is. */
@@ -132,7 +133,7 @@ function estimate(k: Kind) {
 }
 
 function effortPart(k: Kind, width: number): Kid[] {
-  if (!k.sides.length) return [h('p', {}, k.key === 'late' ? `None of your rides have a best 5 minutes after ${LATE()} of work yet.` : 'None of your rides have an effort of this kind yet.')]
+  if (!k.sides.length) return k.key === 'late' ? [] : [h('p', {}, 'None of your rides have an effort of this kind yet.')]
   const today = state.source.today, rides = loaded().rides, inner = width > 760 ? (width - 81) / 2 : width, title = (d: Side) => d.now.indoor ? 'Indoors' : 'Outdoors'
   const top = (d: Side) => d.spans.flatMap(p => p.v ? [p.v] : []).filter((v, i, x) => x.findIndex(u => u.rideId === v.rideId) === i).sort((a, b) => b.value - a.value).slice(0, 5)
   return [h('div', { class: 'better-pair better-values' }, ...k.sides.map(d => h('section', {}, h('h2', {}, title(d)), h('p', { class: `better-big${d.current ? '' : ' old'}` }, `${round(d.now)} W`), h('p', {}, `${d.current ? `Tested on ${day(d.now.date, true)}` : `${tested(d, today)}. This is from ${day(d.now.date, true)}`}. ${below(d) > 0 ? `It is ${below(d)} W below your best ${setting(d.now)}, ${round(d.best)} W on ${day(d.best.date, true)}.` : settled(d, today) ? `It is ${d.now.date === d.best.date ? '' : 'level with '}your best ${setting(d.now)}.` : `It is the highest ${setting(d.now)} so far.`}${d.current ? ` ${yearChange(d)}.` : ''}`), low(d) < d.best.value && range(d, inner))),
@@ -144,10 +145,10 @@ function effortPart(k: Kind, width: number): Kid[] {
 }
 
 function oneKind(k: Kind, r: Result | null, width: number, render: () => void): Page {
-  const about = k.key === 'late' ? `Best 5 minutes after ${LATE()} of work. It is important at the end of long races.` : WHAT[k.key]
-  return { hero: hero('ink', h('a', { class: 'back', href: go('better') }, 'Fitness progress'), h('h1', {}, NAME[k.key]), h('p', { class: 'lead better-summary' }, k.key === 'easy' && r ? against(r.comparisons) : about)), body: [
-    h('nav', { class: 'better-jump', 'aria-label': 'Kinds of fitness' }, ...ORDER.map(x => h('a', { href: go(`better/${x}`), 'aria-current': x === k.key && 'true', 'aria-label': NAME[x] }, width > 760 ? NAME[x] : SHORT_NAME[x]))),
-    ...(k.key !== 'easy' ? effortPart(k, width) : !r ? [h('p', {}, 'None of these rides have enough steady riding with power and heart rate to compare yet. ', firstAnswer(state.source.today)), noWait(loaded().rides)] : [
+  const about = whatOf(k.key)
+  return { hero: hero('ink', h('a', { class: 'back', href: go('better') }, 'Fitness progress'), h('h1', {}, nameOf(k.key)), h('p', { class: 'lead better-summary' }, k.key === 'easy' && r ? against(r.comparisons) : about)), body: [
+    h('nav', { class: 'better-jump', 'aria-label': 'Kinds of fitness' }, ...ORDER.map(x => h('a', { href: go(`better/${x}`), 'aria-current': x === k.key && 'true', 'aria-label': nameOf(x) }, width > 760 ? nameOf(x) : SHORT_NAME[x]))),
+    ...(k.key === 'late' ? durabilityPart(width, render) : []), ...(k.key !== 'easy' ? effortPart(k, width) : !r ? [h('p', {}, 'None of these rides have enough steady riding with power and heart rate to compare yet. ', firstAnswer(state.source.today)), noWait(loaded().rides)] : [
       h('p', { class: 'better-measure' }, `This is your power at ${r.hrRef} bpm. It comes from the steady 3-minute stretches of any ride, races included. More watts at the same heart rate usually mean better fitness.`), ...easyPart(r, width, render)])] }
 }
 
@@ -166,7 +167,7 @@ export function betterPage(width: number, render: () => void): Page {
     h('section', {}, headed('Six measures', { help: [h('p', {}, 'Open a measure to see the rides behind it. Each line covers about the last two years, with the best of every six weeks. For steady-ride power it is the middle value.'), h('p', {}, RULES), h('p', {}, NO_RULE)] }),
       h('div', { class: 'better-tiles' }, ...all.map(k => {
         const s = status(k, r), d = statusOf(k, today).side
-        return h('a', { href: go(`better/${k.key}`) }, h('span', {}, NAME[k.key]), h('b', {}, d ? watts(d.now.value) : 'No test'), d && spark(d, small),
+        return h('a', { href: go(`better/${k.key}`) }, h('span', {}, nameOf(k.key)), h('b', {}, d ? watts(d.now.value) : 'No test'), d && spark(d, small),
           h('span', { class: `better-sign ${s.css}` }, h('i', { 'aria-hidden': 'true' }, s.symbol), s.short, d && k.key !== 'easy' ? ` ${setting(d.now)}` : ''))
       })),
       // Six-week trends need rides from before the last six weeks.

@@ -1,3 +1,4 @@
+import { kjText, lateName, lateWork } from './late-work.ts'
 import { trainingBlocks, type Period, type Reading, type TrainingBlock } from '../calc/progress.ts'
 import { median } from '../calc/stats.ts'
 import { day } from '../words.ts'
@@ -84,8 +85,8 @@ const share = (a: Reading[], b: Reading[]): [string, string, string] => {
 }
 
 function lateMeasure(recent: TrainingBlock, prior: TrainingBlock): Measured {
-  return { id: 'late', name: 'Late-ride power', about: 'share of the ride’s best 5 min', some: recent.late.length + prior.late.length > 0, read: () => share(recent.late, prior.late),
-    open: () => h('div', {}, h('h4', {}, 'Late-ride power'), ...evidence([recent.late, prior.late], 'At 100%, you matched the ride’s best five-minute power after minute 45.', 'Needs rides of at least an hour with a complete power trace.'), h('a', { href: go('better/late') }, 'Power after sustained work')) }
+  return { id: 'late', name: lateName(), about: 'share of the ride’s best 5 min', some: recent.late.length + prior.late.length > 0, read: () => share(recent.late, prior.late),
+    open: () => h('div', {}, h('h4', {}, lateName()), ...evidence([recent.late, prior.late], `At 100%, your best 5 minutes of the ride came after ${kjText(lateWork())} of work.`, `No ride in these weeks has 5 minutes after ${kjText(lateWork())} of work and complete power.`), h('a', { href: go('better/late') }, 'Change the amount of work, or see it for 1 and 20 minutes')) }
 }
 
 function repeatMeasure(formats: ReturnType<typeof trainingBlocks>['formats'], choice: Choices, changed: () => void): Measured {
@@ -124,8 +125,8 @@ const HELP = [
   'Select a row to see the rides behind it. The ride filter applies to both periods. Every change is the recent value minus the earlier one, so a lower number is better for heart rate and climb time.',
   'Best power gets a change when both periods have a hard effort, which means within 5% of your best in the year up to then. Otherwise it says “no test”.',
   'The endurance rows include rides of at least 30 minutes. They leave out races, commutes, and interval workouts found by a tag or by power. Time in range needs at least 90% power coverage and uses your FTP at the time of each ride.',
-  'Late-ride power uses rides of at least an hour with complete power. The last set is compared between sessions with the same format and number of repeats. A value above 100% means the last set was stronger.',
-  'Steady power, late-ride power, and the last set show the middle value of the rides. Gaps in recording, different power meters, weather, and effort can all affect the numbers. A change alone cannot tell you which training helped.',
+  'Power after an amount of work uses rides that reach it and have complete power. You can change the amount on its page. The last set is compared between sessions with the same format and number of repeats. A value above 100% means the last set was stronger.',
+  'Steady power, power after an amount of work, and the last set show the middle value of the rides. Gaps in recording, different power meters, weather, and effort can all affect the numbers. A change alone cannot tell you which training helped.',
 ]
 
 export function progressDashboard() {
@@ -141,7 +142,7 @@ export function progressDashboard() {
   const heading = headed('Compare two periods', { help: HELP.map(text => h('p', {}, text)), side: h('div', { class: 'progress-controls' }, period, filter) }), title = heading.querySelector('h2')!
   function draw() {
     const hr = result?.hrRef ?? NaN
-    const { recent, prior, formats } = trainingBlocks(rides, today, choice.period, choice.indoor, hr)
+    const { recent, prior, formats } = trainingBlocks(rides, today, choice.period, choice.indoor, hr, lateWork())
     title.textContent = titles[choice.period]
     summary.replaceChildren(blockHeader(recent, 0), ...(prior.rides.length ? [blockHeader(prior, 1)] : []))
     if (!recent.rides.length && !prior.rides.length) {

@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { summarize, type RideSummary } from '../src/calc/evaluate.ts'
 import { pack } from '../src/calc/lines.ts'
 import { dayOf } from '../src/calc/plan.ts'
-import { lateShare, periods, trainingBlocks } from '../src/calc/progress.ts'
+import { lateShare } from '../src/calc/durability.ts'
+import { periods, trainingBlocks } from '../src/calc/progress.ts'
 
 const today = '2026-12-16'
 function ride(date: string, watts = 200, indoor = true): RideSummary {
@@ -60,23 +61,11 @@ test('repeatability matches the workout and repeat counts, excluding races and z
   assert.equal(formats[0]!.first.length, 1)
 })
 
-test('durability starts at minute 45, counts coasting and requires a complete hour of data', () => {
-  const r = ride(today), f = r.facts!
-  const values = new Array(720).fill(100)
-  f.secs = 3600
-  values.fill(300, 480, 540)
-  values.fill(210, 540, 600)
-  f.trace.fine = pack(values)
-  assert.equal(lateShare(r), 70)
-  values.fill(0, 540)
-  f.trace.fine = pack(values)
-  assert.equal(lateShare(r), 0)
-  f.secs = 3599
-  assert.ok(Number.isNaN(lateShare(r)))
-  f.secs = 3600
-  f.trace.fine = pack(values.slice(1))
-  assert.ok(Number.isNaN(lateShare(r)))
-  values[350] = NaN
-  f.trace.fine = pack(values)
-  assert.ok(Number.isNaN(lateShare(r)))
+test('late starts after the chosen work, counts coasting and requires complete data', () => {
+  const r = ride(today), f = r.facts!, values = new Array(720).fill(100), read = (kj = 250, secs = 3600) => { const v = { ...r, facts: { ...f, secs, trace: { ...f.trace, fine: pack(values) } } }; return lateShare(v, kj) }
+  values.fill(300, 480, 540); values.fill(210, 540, 600)
+  // The hard 5 minutes start after 240 kJ, so they are late for 0 kJ only, and what follows counts after 250 kJ.
+  assert.ok(read() > 70 && read() < 100); assert.equal(Math.round(read(500)), NaN)
+  values.fill(100); values.fill(300, 0, 60); values.fill(210, 540, 600); assert.equal(read(), 70); values.fill(0, 400); assert.ok(read() < 70)
+  assert.ok(Number.isNaN(read(250, 3610))); values[350] = NaN; assert.ok(Number.isNaN(read()))
 })

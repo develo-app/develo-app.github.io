@@ -5,6 +5,7 @@
 //   if (answer) show(await finishSignIn(answer, store))
 import type { Store } from '../store/rides.ts'
 import type { Why } from '../store/database.ts'
+import { CALENDAR } from './calendar.ts'
 import { BASE, CLIENT_ID, RETURN_TO, SCOPE, TIMES } from './limits.ts'
 import { ask, giveBack, pause, RequestFailed, type Fetch } from './requests.ts'
 
@@ -41,13 +42,13 @@ const local = (address: string) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/$
 const addressOf = (l: Page['location']) => { const at = (l.origin + l.pathname).replace(/index\.html$/, ''); return RETURN_TO.includes(at) || local(at) && RETURN_TO.some(local) ? at : null }
 
 /** The address on intervals.icu to send the rider to. `from` is the page to show afterwards, such as #/settings. */
-export async function startSignIn(o: { clientId?: string; base?: string; from?: string; page?: Page } = {}): Promise<{ ok: true; address: string } | { ok: false; why: SignInProblem }> {
+export async function startSignIn(o: { clientId?: string; base?: string; from?: string; page?: Page; /** Also asks for permission to change the calendar. */ calendar?: boolean } = {}): Promise<{ ok: true; address: string } | { ok: false; why: SignInProblem }> {
   const clientId = o.clientId ?? CLIENT_ID, page = o.page ?? here(); if (!canConnect(clientId)) return { ok: false, why: 'notReady' }
   const back = addressOf(page.location); if (!back) return { ok: false, why: 'wrongAddress' }
   try {
     const pending: Pending = { state: random(), verifier: random(), back: o.from ?? page.location.hash }
     page.session.setItem(KEY, JSON.stringify(pending))
-    return { ok: true, address: `${o.base ?? BASE}/oauth/authorize?${new URLSearchParams({ client_id: clientId, redirect_uri: back, scope: SCOPE, state: pending.state, code_challenge: await challengeOf(pending.verifier), code_challenge_method: 'S256' })}` }
+    return { ok: true, address: `${o.base ?? BASE}/oauth/authorize?${new URLSearchParams({ client_id: clientId, redirect_uri: back, scope: o.calendar ? `${SCOPE},${CALENDAR}` : SCOPE, state: pending.state, code_challenge: await challengeOf(pending.verifier), code_challenge_method: 'S256' })}` }
   } catch { return { ok: false, why: 'notKept' } }
 }
 

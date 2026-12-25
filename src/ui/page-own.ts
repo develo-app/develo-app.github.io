@@ -145,7 +145,7 @@ function accountPart() {
   const words = h('p', { class: 'own-now' }), aside = h('p', { class: 'note' }), bar = h('progress', { 'aria-label': 'Rides downloaded' }), notes = h('div', {}), heard = h('p', { class: 'hide', role: 'status' }), said = h('p', { class: 'own-said', role: 'status' })
   /** One button for every state, so it keeps the focus. */
   const main = button('', () => void act(), 'button'), leave = button('Disconnect', () => void end()), all = button('Check older rides too', () => start({ all: true }))
-  const before = h('ul', {}, h('li', {}, 'Develo asks only for permission to read your activities.'), h('li', {}, 'Rides that came to intervals.icu from Strava are not available. Open those as files.'), h('li', {}, 'A long history can be over 100 MB, so Wi-Fi is best.'))
+  const before = h('ul', {}, h('li', {}, 'To show your rides, Develo asks only for permission to read your activities. It asks for your calendar only if you choose to send your plan there.'), h('li', {}, 'Rides that came to intervals.icu from Strava are not available. Open those as files.'), h('li', {}, 'A long history can be over 100 MB, so Wi-Fi is best.'))
   const box = h('section', { class: 'own-account' }, h('h2', {}, 'intervals.icu'), words, bar, aside, before, h('div', { class: 'own-buttons' }, main, all, leave), said, heard, notes)
   async function act() {
     if (busy) return

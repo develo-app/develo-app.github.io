@@ -1,5 +1,6 @@
 // Everything kept in this browser: reading it, checking it, saving it, and moving it to and from a file. Anything damaged
 // counts as not there. The plan's own choices are read and checked in plan-choices.ts.
+import { isWork } from '../calc/durability.ts'
 import type { MeterScope } from '../calc/endurance-progress.ts'
 import type { Climb } from '../calc/climbs.ts'
 import { cleanReplays, REPLAYS } from './replay-settings.ts'
@@ -10,7 +11,7 @@ export type Theme = 'system' | 'light' | 'dark'
 /** The rider's own threshold power, used from one date on. Earlier rides keep the estimate from their time. */
 export interface Threshold { watts: number; from: string }
 /** `meter` is the date of a new power meter, 'none' when the rider says there was none, or null when nothing was said. */
-export interface RiderSettings { threshold: Threshold | null; meter: string | null; meterScope?: MeterScope }
+export interface RiderSettings { threshold: Threshold | null; meter: string | null; meterScope?: MeterScope; /** Work in kJ after which an effort counts as late. */ late?: number; /** Body weight in kg, for rides that come without one. */ weight?: number }
 export type Units = 'miles' | 'kilometers'
 /** `units` is missing until the rider chooses. */
 export interface Settings { theme: Theme; units?: Units; riders: Record<string, RiderSettings> }
@@ -30,7 +31,9 @@ export function cleanSettings(v: unknown): Settings {
     const t = object(object(r).threshold), m = object(r).meter, made: RiderSettings = { threshold: isWatts(t.watts) && isDate(t.from) ? { watts: t.watts, from: t.from } : null, meter: m === 'none' || isDate(m) ? m : null }
     const scope = object(r).meterScope
     if (isDate(made.meter) && (scope === 'indoor' || scope === 'outdoor' || scope === 'all')) made.meterScope = scope
-    if (made.threshold || made.meter) riders[id] = made
+    const late = object(r).late; if (isWork(late)) made.late = late
+    const kg = object(r).weight; if (typeof kg === 'number' && kg >= 30 && kg <= 200) made.weight = kg
+    if (made.threshold || made.meter || made.late || made.weight) riders[id] = made
   }
   return { theme: o.theme === 'light' || o.theme === 'dark' ? o.theme : 'system', ...(o.units === 'miles' || o.units === 'kilometers' ? { units: o.units } : {}), riders }
 }

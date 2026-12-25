@@ -15,6 +15,7 @@ import { calendar } from './calendar.ts'
 import { dayShape, planTime, targetShape, workoutShape } from './draw-plan.ts'
 import { watts } from './format.ts'
 import { answer, averagePower, askAfter, askDid, askMorning, changeAnswer, comingWeek, extraOffer, LIMITS, noteVisit, pressTired, readKept, rememberWorkout, rideAnyway, saveKept, targetOf, undoTired, workoutOn, type Coming, type Kept, type Marked, type Workout } from './plan-choices.ts'
+import { calendarButton, calendarLine, keepCalendar } from './calendar-sync.ts'
 import { buildPanel } from './build-panel.ts'
 import { didCard, driftCard, introCard, racesCard, returnCard, wellCard, turnLine, weekCard, type Decide } from './plan-notices.ts'
 import { stepsPart } from './progression.ts'
@@ -98,14 +99,15 @@ export function planPage(width: number, render: () => void, requested?: string):
       } }, 'View workout')),
       figures([planTime(sum(riding.map(v => v.hours))), `in ${plural(riding.length, 'ride')} planned`], [String(hardCount), hardCount === 1 ? 'hard workout' : 'hard workouts'], [races ? String(races) : 'None', races === 1 ? 'race' : 'races'], [planTime(sum(since.map(d => d.hours))), `ridden since Monday${commuted ? `, plus ${planTime(commuted)} of commutes` : ''}`])))
     const turn = turnLine(kept, now)
-    coming.replaceChildren(headed('Next seven days', { side: week.actions, remark: turn.match(/^Week \d of 3/)?.[0], help: [turn && h('p', {}, turn),
+    coming.replaceChildren(headed('Next seven days', { side: (week.actions.append(calendarButton(coming, now, kept)), week.actions), remark: turn.match(/^Week \d of 3/)?.[0], help: [turn && h('p', {}, turn),
       h('p', {}, 'Select a day to see the workout or save it for Zwift.', h('span', { class: 'plan-drag' }, ' Drag a ride to preview a move.')),
-      h('p', {}, 'Changes stay in this browser. Calendar downloads are snapshots. Develo doesn’t sync with Intervals.icu.')] }),
-      ...before, h('div', { class: wide ? 'plan-days wide' : 'plan-days' }, ...cards), extraLine(),
+      h('p', {}, 'Changes stay in this browser. A calendar download is a copy of the plan at that moment. “Send to Intervals.icu” keeps your calendar there up to date.')] }),
+      ...before, h('div', { class: wide ? 'plan-days wide' : 'plan-days' }, ...cards), calendarLine(), extraLine(),
       ...(!stored ? [h('p', { role: 'alert' }, 'This browser could not save your plan. Changes will last only while this page stays open.')] : []),
       ...(week.events ? [week.events] : []))
     if (top.isConnected) document.title = `${view.title} | Develo`
     for (const f of onWeek) f()
+    keepCalendar(now, kept)
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true })
 
     /** Opens the day and shows what would change. Nothing is saved yet. */
@@ -291,7 +293,7 @@ export function planPage(width: number, render: () => void, requested?: string):
     fold('preferences', 'Training preferences', 'Experience, setting, power tests, and workouts to leave out', 'Change', [training.prefs]),
     fold('library', 'Workout library', `${Object.keys(LIBRARY).length} workouts to preview and compare`, 'Open', [training.library], training.browse),
     h('a', { class: 'set-line', href: go('replay') }, h('b', {}, 'Training replay'), h('span', {}, 'Compare earlier recommendations with your rides'), h('i', {}, 'Open')),
-    fold('method', 'How the plan works', 'Rules, studies, and limitations', 'Open', [...rules, h('h3', {}, 'Limitations'), h('p', {}, 'A day counts as hard after a race, a set of intervals, a ride you tagged as intervals, or at least 10 minutes above your FTP. Time above FTP counts once four weeks of rides are here, or once you enter your own number. When a planned workout cannot be found in a recording of like length, the day counts as hard until you answer the question about it. Rides marked as commutes are left out of the hours. A hard day without power data that was not planned is missed, so mark the day after one as limited time. Your answers are kept for 28 days. Scheduled targets and interval counts are kept for a year to match your rides. The calendar download includes this week’s rides and all upcoming events. It saves a copy and won’t update when the plan changes.')])))] }
+    fold('method', 'How the plan works', 'Rules, studies, and limitations', 'Open', [...rules, h('h3', {}, 'Limitations'), h('p', {}, 'A day counts as hard after a race, a set of intervals, a ride you tagged as intervals, or at least 10 minutes above your FTP. Time above FTP counts once four weeks of rides are here, or once you enter your own number. When a planned workout cannot be found in a recording of like length, the day counts as hard until you answer the question about it. Rides marked as commutes are left out of the hours. A hard day without power data that was not planned is missed, so mark the day after one as limited time. Your answers are kept for 28 days. Scheduled targets and interval counts are kept for a year to match your rides. The calendar download includes this week’s rides and all upcoming events. It saves a copy and won’t update when the plan changes. Entries sent to Intervals.icu are updated while Develo is open.')])))] }
 }
 
 const inWords = (w: Workout) => w.day.kind === 'rest' ? 'a rest day' : w.day.kind === 'race' ? w.title === 'Race' ? 'a race' : w.title : w.day.kind === 'easy' ? 'an easy ride' : w.feel ? w.title : `${w.title} at ${watts(w.watts)}${averagePower(w.steps) ? ' average' : ''}`

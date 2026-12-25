@@ -1,9 +1,9 @@
 // Descriptive comparisons for two periods, optionally filtered by riding setting.
 // The tested steady-power answer still comes from evaluate().
+import { LATE_WORK, lateShare } from './durability.ts'
 import { intervalRide } from './interval-tags.ts'
 import type { RideSummary } from './evaluate.ts'
 import { EFFORTS } from './facts.ts'
-import { FINE, unpack } from './lines.ts'
 import { dayOf, isoOf } from './plan.ts'
 import { PROFILE } from './profile.ts'
 import { median, sum } from './stats.ts'
@@ -30,25 +30,7 @@ function repeat(r: RideSummary): Repeats[] {
   return [{ ride: r, format, name: w.label, value: 100 - fade(w), watts: workoutPower(w) }]
 }
 
-// Compare two five-minute maxima on the same five-second grid. Skip incomplete traces.
-export function lateShare(ride: RideSummary): number {
-  const f = ride.facts
-  if (!f?.trace?.fine || f.secs < 3600 || !valid(powerAt(ride, 300))) return NaN
-  const count = Math.floor(f.secs / FINE), n = 300 / FINE
-  const values = unpack(f.trace.fine.slice(0, 2 * count))
-  if (values.length < count || values.some(w => !Number.isFinite(w) || w < 0)) return NaN
-  let best = 0, late = 0, running = 0
-  for (let i = 0; i < count; i++) {
-    running += values[i]!
-    if (i >= n) running -= values[i - n]!
-    const start = i + 1 - n
-    if (start >= 0) best = Math.max(best, running)
-    if (start * FINE >= 45 * 60) late = Math.max(late, running)
-  }
-  return best ? 100 * late / best : NaN
-}
-
-function block(all: RideSummary[], dates: Dates, hr: number) {
+function block(all: RideSummary[], dates: Dates, hr: number, work: number) {
   const rides = all.filter(r => within(r.date, dates))
   const reference = { from: isoOf(dayOf(dates.to) - PROFILE.year + 1), to: dates.to }
   const year = all.filter(r => within(r.date, reference))
@@ -63,7 +45,7 @@ function block(all: RideSummary[], dates: Dates, hr: number) {
   })
   const late: Reading[] = [], steady: Reading[] = []
   for (const ride of rides) {
-    const value = lateShare(ride)
+    const value = lateShare(ride, work)
     if (Number.isFinite(value)) late.push({ ride, value })
     // A long ride with many overlapping windows gets the same weight as a short ride.
     const close = ride.windows.filter(w => valid(w.w) && Math.abs(w.hr - hr) <= 3)
@@ -75,10 +57,10 @@ function block(all: RideSummary[], dates: Dates, hr: number) {
 }
 export type TrainingBlock = ReturnType<typeof block>
 
-export function trainingBlocks(rides: readonly RideSummary[], today: string, period: Period, indoor: boolean | null, hr: number) {
+export function trainingBlocks(rides: readonly RideSummary[], today: string, period: Period, indoor: boolean | null, hr: number, /** What counts as late, in kJ. */ work = LATE_WORK.unknown) {
   const all = rides.filter(r => (indoor === null || r.indoor === indoor) && r.date <= today)
   const [a, b] = periods(today, period)
-  const recent = block(all, a, hr), prior = block(all, b, hr)
+  const recent = block(all, a, hr, work), prior = block(all, b, hr, work)
   const formats = [...new Set([...recent.repeats, ...prior.repeats].map(v => v.format))].map(format => {
     const first = recent.repeats.filter(v => v.format === format), second = prior.repeats.filter(v => v.format === format)
     return { name: (first[0] ?? second[0])!.name, first, second, pairs: Math.min(first.length, second.length) }

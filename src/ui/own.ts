@@ -3,7 +3,8 @@
 import { sortCopies } from '../calc/clean.ts'
 import type { RideSummary } from '../calc/evaluate.ts'
 import { fromGarmin, type Origin } from '../connect/activity.ts'
-import { finishSignIn, openAccount, originsOf, startSignIn, type Account, type Answer, type SignedIn, type SignInProblem, type Status } from '../connect/connect.ts'
+import { mayWrite } from '../connect/calendar.ts'
+import { finishSignIn, openAccount, originsOf, SIGN_IN_WHY, startSignIn, type Account, type Answer, type SignedIn, type SignInProblem, type Status } from '../connect/connect.ts'
 import { localDate } from '../demo.ts'
 import { CALCULATIONS, eraseRides, openStore, WHY, type Account as AccountDetails, type Store, type StoredRide, type Why } from '../store/rides.ts'
 import { day } from '../words.ts'
@@ -178,7 +179,13 @@ export async function removeFileRides(): Promise<Why | null> {
 }
 
 // ---- the account ----
-export async function connect(): Promise<SignInProblem | null> { const r = await startSignIn({ from: '#/your-rides' }); if (!r.ok) return r.why; location.assign(r.address); return null }
+// Someone who sends the plan to the calendar is asked for both permissions again, so that connecting anew does not end it.
+const sendsPlan = () => { try { return JSON.parse(localStorage.getItem('develo.calendarSync') ?? 'null')?.on === true } catch { return false } }
+export async function connect(): Promise<SignInProblem | null> { const r = await startSignIn({ from: '#/your-rides', calendar: sendsPlan() }); if (!r.ok) return r.why; location.assign(r.address); return null }
+/** Asks for permission to change the calendar too, and comes back to the plan. A text says what went wrong. */
+export async function connectCalendar(): Promise<string | null> { const r = await startSignIn({ from: '#/plan', calendar: true }); if (!r.ok) return SIGN_IN_WHY[r.why]; location.assign(r.address); return null }
+/** The key of the connection, and whether it may change the calendar. */
+export async function calendarAccess(): Promise<{ token: string; may: boolean } | null> { const c = await store?.connection(); return c?.ok && c.value ? { token: c.value.token, may: mayWrite(c.value.scopes) } : null }
 async function finish(answer: Answer) {
   own.signingIn = true; tell('account')
   const r = own.signedIn = await finishSignIn(answer, store!); own.signingIn = false
@@ -190,6 +197,8 @@ async function finish(answer: Answer) {
     account?.start()
   }
   tell('account')
+  // The permission for the calendar is asked for on the plan, so the rider returns there, whatever the answer was.
+  if (r.from === '#/plan' && location.hash !== r.from) location.hash = r.from
 }
 export const start = (o?: { all?: boolean; again?: boolean }) => account?.start(o)
 export const stopAccount = async () => { await account?.stop() }

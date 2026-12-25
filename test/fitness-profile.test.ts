@@ -105,6 +105,6 @@ test('all workload levels agree with an independent scan over full five-second i
   for (let i = 0; i <= curve.length; i++) {
     const candidates = sums.slice(0, -60).flatMap((v, j) => v * 5 < i * WORK_STEP * 1000 ? [] :
       [{ start: j * 5, secs: 300, watts: (sums[j + 60]! - v) / 60 }])
-    assert.deepEqual(curve[i], candidates.sort((a, b) => b.watts - a.watts)[0])
+    const best = candidates.sort((a, b) => b.watts - a.watts)[0]; assert.deepEqual(curve[i] && { start: curve[i]!.start, secs: curve[i]!.secs, watts: curve[i]!.watts }, best)
   }
 })

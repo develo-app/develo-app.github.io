@@ -1,10 +1,13 @@
 import type { Peak } from '../calc/fitness-profile.ts'
-import { compoundScore, type Estimates } from '../calc/power-estimates.ts'
+import { agreement, compoundScore, type Estimates } from '../calc/power-estimates.ts'
 import { day } from '../words.ts'
 import { h } from './dom.ts'
 import { rideUrl } from './fitness-curve.ts'
 import { span, watts } from './format.ts'
+import { riderWeight } from './weight.ts'
+import { setRider, units } from './settings.ts'
 import { go, note } from './shared.ts'
+import { state } from './state.ts'
 import './css/power-estimates.css'
 
 /** Whole kilojoules, since one effort that is a little too easy can move W′ by a tenth or more. */
@@ -43,7 +46,7 @@ function modelDetail(data: Estimates, reserve: boolean) {
   } else {
     const cp = model.pairs.map(p => p.cp), w = model.pairs.map(p => p.reserve)
     panel.append(h('div', { class: 'pe-efforts' }, ...model.efforts.map(e => ride(e))),
-      h('p', {}, `Leaving out one day at a time gives ${Math.round(Math.min(...cp))} to ${watts(Math.max(...cp))} for CP and ${Math.round(Math.min(...w))} to ${work(Math.max(...w))} for W′. This spread shows how sensitive the estimates are to your choice of rides.`))
+      h('p', {}, `Leaving out one day at a time gives ${Math.round(Math.min(...cp))} to ${watts(Math.max(...cp))} for CP and ${Math.round(Math.min(...w))} to ${work(Math.max(...w))} for W′. This spread shows how much the estimates depend on a single ride. Develo shows critical power when the spread is at most 10% of it, and W′ when it is at most half of it.`))
   }
   panel.append(h('p', { class: 'note' }, 'Develo uses ',
     paper('https://pubmed.ncbi.nlm.nih.gov/24022574/', '3, 7 and 12 minutes'),
@@ -54,32 +57,31 @@ function modelDetail(data: Estimates, reserve: boolean) {
 }
 
 type Key = 'ftp' | 'cp' | 'work' | 'score'
-export function estimatePanel(data: Estimates, plan: number) {
-  const { five, critical, ftp, rolling, from, today } = data
+export function estimatePanel(data: Estimates, plan: number, changed: () => void = () => {}) {
+  const { five, critical, ftp, rolling, from, today } = data, firm = agreement(critical), pounds = units() === 'miles', unit = pounds ? 'lb' : 'kg', KG = pounds ? 0.45359237 : 1, saved = riderWeight()
   const panel = h('div', { class: 'pe-explain', id: 'estimate-source', hidden: true })
   const grid = h('div', { class: 'pe-grid' })
   const buttons = new Map<Key, HTMLButtonElement>()
   let active: Key | undefined
-  const weight = h('input', { type: 'number', min: '0.1', step: 'any', placeholder: 'kg', 'aria-label': 'Rider weight in kilograms', input: updateScore })
+  const weight = h('input', { type: 'number', min: Math.round(30 / KG), max: Math.round(200 / KG), step: 'any', placeholder: unit, value: saved ? Math.round(10 * saved / KG) / 10 : '', 'aria-label': `Your weight in ${pounds ? 'pounds' : 'kilograms'}`, input: updateScore, change: () => { if (weight.value === '' || weight.validity.valid) { setRider(state.source.id, { weight: weight.value === '' ? undefined : weight.valueAsNumber * KG }); changed() } } })
   const readout = h('p', { 'aria-live': 'polite' })
   const scoreDetail = h('div', {}, h('h3', {}, 'Five-minute compound score'),
     five ? h('p', {}, 'Your strongest recent five minutes came from ', ride(five), '. ',
-      five.ride.weightKg ? `The ride file lists a rider weight of ${five.ride.weightKg} kg.` : 'The ride file has no rider weight.') : note('This score needs five minutes of recorded power.'),
-    five && h('div', { class: 'pe-mass' }, h('label', {}, 'Try a rider weight in kg ', weight),
-      h('button', { type: 'button', click: () => { weight.value = ''; updateScore() } }, 'Reset')),
+      five.ride.weightKg ? `The ride came with a weight of ${(five.ride.weightKg / KG).toFixed(1)} ${unit}, which is used here.` : 'The ride came without your weight.') : note('This score needs five minutes of recorded power.'),
+    !five?.ride.weightKg && h('div', { class: 'pe-mass' }, h('label', {}, `Your weight in ${unit} `, weight)),
     readout,
     h('p', { class: 'note' }, 'The ', paper('https://www.jsc-journal.com/index.php/JSC/article/view/733', 'compound score'),
-      ' multiplies five-minute power by watts per kilogram, using unrounded power. Any weight you enter here is for this preview only.'))
+      ' multiplies five-minute power by watts per kilogram, using unrounded power. It favors riders who are strong both on flat roads and uphill. A weight you enter stays in this browser and is used for rides that came without one.'))
   function updateScore() {
-    const preview = weight.value !== '' || weight.validity.badInput
-    const kg = preview ? weight.valueAsNumber : five?.ride.weightKg
+    const entered = weight.value !== '' || weight.validity.badInput
+    const kg = five?.ride.weightKg ?? (entered ? weight.valueAsNumber * KG : undefined)
     const value = five && compoundScore(five.watts, kg)
     const button = buttons.get('score')!
     button.querySelector('b')!.textContent = value ? Math.round(value.score).toLocaleString('en-US') : 'None yet'
-    button.querySelector('small')!.textContent = value ? `${preview ? 'Preview' : '5 min'} · ${value.relative.toFixed(2)} W/kg` :
-      !five ? 'No recent effort' : 'Enter rider weight'
+    button.querySelector('small')!.textContent = value ? `5 min · ${value.relative.toFixed(2)} W/kg` :
+      !five ? 'No recent effort' : 'Enter your weight'
     readout.textContent = value ? `${five!.watts.toFixed(2)} W × ${value.relative.toFixed(3)} W/kg ≈ ${Math.round(value.score).toLocaleString('en-US')} W²/kg` :
-      !five ? '' : preview ? 'Enter a positive weight in kilograms.' : 'Enter your weight for this effort to see the score.'
+      !five ? '' : 'Enter your weight to see the score.'
   }
   function open(key: Key) {
     active = active === key ? undefined : key
@@ -94,8 +96,8 @@ export function estimatePanel(data: Estimates, plan: number) {
   }
   add('ftp', 'FTP estimate', ftp === null ? 'None yet' : watts(ftp), rolling ? `Intervals.icu · ${day(rolling.date)}` : ftp ? '20 min × 95%' : 'Needs a recent effort')
   const why = critical.reason === 'shape' ? 'Poor fit' : critical.reason === 'dates' ? 'Needs separate days' : 'Needs stronger evidence'
-  add('cp', 'Critical power', critical.reason === null ? watts(critical.cp) : 'None yet', critical.reason === null ? 'CP from 3 ride days' : why)
-  add('work', 'W′ estimate', critical.reason === null ? work(critical.reserve) : 'None yet', critical.reason === null ? 'Work above CP' : why)
+  add('cp', 'Critical power', critical.reason === null && firm.cp ? watts(critical.cp) : 'None yet', critical.reason === null ? firm.cp ? 'CP from 3 ride days' : 'The three rides disagree' : why)
+  add('work', 'W′ estimate', critical.reason === null && firm.reserve ? work(critical.reserve) : 'None yet', critical.reason === null ? firm.reserve ? 'Work above CP' : 'The three rides disagree' : why)
   add('score', 'Compound score', '', '')
   updateScore()
   return h('section', { class: 'pe', 'aria-label': 'Current power estimates' },

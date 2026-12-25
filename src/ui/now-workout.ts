@@ -11,6 +11,7 @@ import { exportPanel } from './export-workout.ts'
 import { bpm, rode, watts } from './format.ts'
 import { recorded, scheduled, upcoming, type Next } from './next-workout.ts'
 import { askAfter, askDid, averagePower, comingWeek, noteAsked, noteVisit, pressTired, readKept, saveKept, undoTired, type Coming, type Kept } from './plan-choices.ts'
+import { keepCalendar } from './calendar-sync.ts'
 import { didCard, driftCard, introCard, returnCard, type Decide } from './plan-notices.ts'
 import { dowName, goalText, swapLine } from './plan-words.ts'
 import { rideFact } from './ride-fact.ts'
@@ -219,6 +220,7 @@ export function todayPanel(width: number, rides: RideSummary[]) {
   }
   function renderFeedback() {
     feedback.replaceChildren()
+    if (!snapshot) keepCalendar(c, k)
     if (snapshot || c.sickFrom !== null) return
     const decide: Decide = (edit, told) => { const draft = structuredClone(k); edit(draft); commit(draft, told) }
     feedback.append(...[introCard(c, 'now', decide), didCard(c, 'now', decide), driftCard(c, 'now', decide), returnCard(c, 'now', decide, false)].filter(v => v !== null))

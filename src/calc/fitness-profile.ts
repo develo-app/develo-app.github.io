@@ -2,8 +2,8 @@
 // deduplicated, spike-screened rides used by Fitness progress.
 import { enduranceRows, type MeterScope } from './endurance-progress.ts'
 import type { RideSummary } from './evaluate.ts'
-import { EFFORTS, lateKj, type Effort } from './facts.ts'
-import { FINE, unpack } from './lines.ts'
+import { EFFORTS, type Effort } from './facts.ts'
+import { afterWork, suggestedWork, WORK_STEP } from './durability.ts'
 import { dayOf, isoOf } from './plan.ts'
 import { PROFILE } from './profile.ts'
 import { periods, trainingBlocks, within, type Reading, type TrainingBlock } from './progress.ts'
@@ -57,38 +57,11 @@ function duration(rides: RideSummary[], from: string, seconds: number) {
 }
 export type DurationPoint = ReturnType<typeof duration>
 
-// For each work threshold, keep the strongest complete five minutes starting
-// after that work. Both maxima use the same non-overlapping five-second samples.
-export const WORK_STEP = 250
-const cache = new WeakMap<RideSummary, Effort[]>()
-export function effortsAfterWork(ride: RideSummary): readonly Effort[] {
-  const f = ride.facts, cached = cache.get(ride)
-  if (cached) return cached
-  if (!f?.trace.fine || !f.efforts.some(e => e.secs === 300 && valid(e.watts))) return []
-  const n = Math.floor(f.secs / FINE), length = 300 / FINE
-  if (n < length || f.trace.fine.length !== 2 * Math.ceil(f.secs / FINE)) return []
-  const samples = unpack(f.trace.fine.slice(0, 2 * n))
-  if (samples.some(w => w < 0 || !Number.isFinite(w))) return []
-  const result: Effort[] = []
-  let prior = 0, running = 0
-  for (let i = 0; i < n; i++) {
-    running += samples[i]!
-    if (i < length - 1) continue
-    const start = i + 1 - length, bucket = Math.floor(prior / (1000 * WORK_STEP))
-    const watts = running / length
-    if (!result[bucket] || watts > result[bucket]!.watts) result[bucket] = { start: start * FINE, watts, secs: 300 }
-    prior += samples[start]! * FINE
-    running -= samples[start]!
-  }
-  // A later effort is eligible at every lower work threshold too.
-  for (let i = result.length - 2; i >= 0; i--) {
-    if (result[i + 1]!.watts > result[i]!.watts) result[i] = result[i + 1]!
-  }
-  cache.set(ride, result)
-  return result
-}
+export { WORK_STEP }
+/** The strongest five minutes after each amount of work. */
+export const effortsAfterWork = (ride: RideSummary) => afterWork(ride, 300)
 
-function durability(rides: RideSummary[], ftp: number) {
+function durability(rides: RideSummary[], target: number) {
   const rows = rides.flatMap(ride => {
     const curve = effortsAfterWork(ride)
     return curve.slice(1).map((e, i) => ({ ...e, ride, kj: (i + 1) * WORK_STEP, full: curve[0]!.watts }))
@@ -97,7 +70,6 @@ function durability(rides: RideSummary[], ftp: number) {
     const best = values.sort(ranked)[0]!
     return { kj, best, days: new Set(values.map(r => r.ride.date)).size, efforts: values }
   })
-  const target = valid(ftp) ? lateKj(ftp) : 1000
   const supported = levels.filter(v => v.days >= 3)
   const available = supported.length ? supported : levels
   const suggested = available.slice().sort((a, b) => Math.abs(a.kj - target) - Math.abs(b.kj - target))[0]
@@ -112,7 +84,7 @@ function steady(block: TrainingBlock) {
 }
 
 export function fitnessProfile(all: readonly RideSummary[], today: string, period: ProfilePeriod, indoor: boolean,
-    meter: Equipment, hr: number, ftp: number) {
+    meter: Equipment, hr: number, ftp: number, late = suggestedWork(ftp)) {
   const { from, reset, rides } = profilePool(all, today, indoor, meter)
   const { recent, prior } = trainingBlocks(rides, today, period, indoor, hr)
   const curve = EFFORTS.map(s => duration(rides, recent.dates.from, s))
@@ -120,6 +92,6 @@ export function fitnessProfile(all: readonly RideSummary[], today: string, perio
   const strength = known.filter(v => v.near >= 2).sort((a, b) => b.near - a.near || b.seconds - a.seconds)[0]
   const gap = known.filter(v => !v.near).sort((a, b) => a.recent[0]!.watts / a.best!.watts - b.recent[0]!.watts / b.best!.watts)[0]
   return { today, indoor, from, reset, start: recent.dates.from, count: recent.rides.length,
-    curve, strength, gap, hr, endurance: steady(recent), previous: steady(prior), durability: durability(recent.rides, ftp) }
+    curve, strength, gap, hr, endurance: steady(recent), previous: steady(prior), durability: durability(recent.rides, late) }
 }
 export type FitnessProfile = ReturnType<typeof fitnessProfile>

@@ -1,6 +1,6 @@
 // One ride: what stood out, the ride from start to finish, and how it compares with earlier rides.
 import { modelEfforts } from '../calc/power-estimates.ts'
-import { effortsAfterWork, WORK_STEP } from '../calc/fitness-profile.ts'
+import { afterWork, DURABLE, WORK_STEP } from '../calc/durability.ts'
 import type { RideSummary } from '../calc/evaluate.ts'
 import { beforeRide } from '../calc/ride-review.ts'
 import { median } from '../calc/stats.ts'
@@ -67,13 +67,14 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
   // Resolve the link against this recording, never against times or watts from the URL.
   const duration = Number(profileEffort)
   const model = [180, 420, 720].includes(duration) ? modelEfforts(r).find(e => e.secs === duration) : undefined
-  const work = profileEffort?.startsWith('work-') ? Number(profileEffort.slice(5)) : 0
-  const after = work > 0 && work % WORK_STEP === 0 ? effortsAfterWork(r)[work / WORK_STEP] : undefined
+  // A link can name the length of the effort too. Without one it is 5 minutes.
+  const [kj, length] = profileEffort?.startsWith('work-') ? profileEffort.slice(5).split('-').map(Number) : [], work = kj ?? 0, span = DURABLE.find(s => s === length) ?? 300
+  const after = work > 0 && work % WORK_STEP === 0 ? afterWork(r, span)[work / WORK_STEP] : undefined
   const stretches: Stretch[] = [...(workout ? blockStretches(workout.blocks, workout.blocks.some(b => b.reps > 1)) : []), ...climbs.map(({ c, road }): Stretch => ({ kind: 'climb', name: road?.name ?? `${height(c.gain)} climb`, start: c.start, secs: c.secs, watts: c.watts, hr: c.hr, gain: c.gain, grade: 100 * c.gain / c.meters })),
     ...(f?.efforts ?? []).filter(e => e.secs === duration || [60, 300, 1200].includes(e.secs) && e.secs < ride.secs * 0.8).map((e): Stretch => ({ kind: 'best', name: `Best ${short(e.secs)}`, start: e.start, secs: e.secs, watts: e.watts, hr: NaN }))]
 
   if (model) stretches.push({ ...model, kind: 'best', name: `Best ${short(model.secs)}`, hr: NaN })
-  if (after) stretches.push({ ...after, kind: 'best', workKj: work, hr: NaN, name: `5 min after ${work.toLocaleString('en-US')} kJ` })
+  if (after) stretches.push({ ...after, kind: 'best', workKj: work, hr: NaN, name: `${short(span)} after ${work.toLocaleString('en-US')} kJ` })
   const linked = stretches.find(k => k.kind === 'best' && (after ? k.workKj === work : k.secs === duration))
   const won = [...known.filter(k => k.times.length > 1 && k.c.secs <= Math.min(...k.times)).slice(0, 2).map(k => `Fastest of ${k.times.length} on ${k.road!.name}`), ...(near.length >= 5 ? beat.filter(p => p.secs >= 60).slice(-2).map(p => `Best ${short(p.secs)} in 90 days, ${watts(p.watts)}`) : [])]
   const noun = `${r.indoor ? 'indoor' : 'outdoor'} ${{ race: 'race', workout: 'workout', easy: 'ride' }[kind]}`, alike = earlier.filter(v => kindOf(v) === kind && v.indoor === r.indoor && !isMinor(v) && daysBetween(v.date, r.date) <= 365)

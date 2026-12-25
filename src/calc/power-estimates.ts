@@ -75,6 +75,14 @@ function criticalPower(history: Peak[], from: string): CriticalPower {
   return { reason: null, cp, reserve, efforts, pairs }
 }
 
+/** Leaving out one of the three days shows how much an estimate rests on a single ride. Beyond these shares of the value it is not shown. The
+    limits are judgments: W′ varies far more than critical power between tests. */
+export const AGREE = { cp: 0.1, reserve: 0.5 }
+const width = (v: number[]) => Math.max(...v) - Math.min(...v)
+export function agreement(c: CriticalPower): { cp: boolean; reserve: boolean } {
+  return c.reason !== null ? { cp: false, reserve: false } : { cp: width(c.pairs.map(p => p.cp)) <= AGREE.cp * c.cp, reserve: width(c.pairs.map(p => p.reserve)) <= AGREE.reserve * c.reserve }
+}
+
 export function compoundScore(watts: number, kg?: number) {
   if (!positive(kg) || !positive(watts)) return null
   const relative = watts / kg, score = relative * watts

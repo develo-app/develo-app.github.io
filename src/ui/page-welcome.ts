@@ -8,6 +8,7 @@ import { clock, distance } from './format.ts'
 import { readDemo } from './demo-read.ts'
 import { clearest, headline } from './now-summary.ts'
 import { figures, go, hero, note, type Page } from './shared.ts'
+import { VIDEO_MINUTES } from './page-video.ts'
 import { choose, loaded, pickRider, sources, state, type Source } from './state.ts'
 import { climbOf, climbPicture, fitnessPicture, resultOf, shippedFor, type ClimbPicture, type FitnessPicture, type RoadPicture, type Shipped } from './welcome-data.ts'
 
@@ -35,7 +36,7 @@ export function welcomePage(width: number): Page {
 
   return { hero: hero('welcome-hero', h('h1', {}, 'Cycling fitness from everyday rides'),
       h('p', { class: 'lead' }, 'Develo uses the power and heart rate in your rides to show how your fitness is changing. It also compares your times on climbs and plans your workouts for the week.'),
-      h('div', { class: 'welcome-jump' }, h('button', { type: 'button', class: 'button', click: toChoices }, 'Choose a made-up rider'), h('a', { class: 'button quiet', href: go('your-rides') }, 'Use your own rides'))),
+      h('div', { class: 'welcome-jump' }, h('button', { type: 'button', class: 'button', click: toChoices }, 'Choose a made-up rider'), h('a', { class: 'button quiet', href: go('your-rides') }, 'Use your own rides'), h('a', { class: 'button quiet', href: go('video') }, `Watch the video (${VIDEO_MINUTES} min)`))),
     body: [h('div', { class: 'welcome-pictures' }, fitness.box, climb.box),
       h('div', { class: 'welcome-start' }, choices, ownRides())] }
 }

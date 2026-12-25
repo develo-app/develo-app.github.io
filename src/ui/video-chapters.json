@@ -1,0 +1,37 @@
+{
+  "seconds": 337,
+  "parts": [
+    {
+      "at": 0,
+      "name": "Are you getting fitter?"
+    },
+    {
+      "at": 32,
+      "name": "Getting started"
+    },
+    {
+      "at": 72,
+      "name": "Now"
+    },
+    {
+      "at": 108,
+      "name": "Fitness progress"
+    },
+    {
+      "at": 175,
+      "name": "Plan"
+    },
+    {
+      "at": 248,
+      "name": "Rides and workouts"
+    },
+    {
+      "at": 277,
+      "name": "Climbs"
+    },
+    {
+      "at": 314,
+      "name": "Try Develo"
+    }
+  ]
+}

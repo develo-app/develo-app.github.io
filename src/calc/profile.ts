@@ -4,6 +4,7 @@
 // A best effort only says something about fitness when the rider went all out, so a lower
 // number is not read as a loss. An effort counts as a real test when it is within 5 percent of
 // the best of the year up to then. Six weeks without one give no value at all.
+import { afterWork, WORK_STEP } from './durability.ts'
 import type { Result, RideSummary } from './evaluate.ts'
 import { dayOf, isoOf } from './plan.ts'
 import { groupBy, median } from './stats.ts'
@@ -121,7 +122,7 @@ function easyDimension(rides: readonly RideSummary[], result: Result | null, tod
  * years, which a mix of lengths can't. It is a little higher than the power held for an hour. The threshold
  * estimate of each ride is not used: it comes from a model, belongs to no ride, and can fall by itself.
  */
-export function profileOf(all: readonly RideSummary[], result: Result | null, today: string): Dimension[] {
+export function profileOf(all: readonly RideSummary[], result: Result | null, today: string, /** What counts as late, in kJ. Without it, the amount kept with each ride is used, as in R. */ work?: number): Dimension[] {
   const end = dayOf(today), rides = all.filter(r => dayOf(r.date) <= end).sort((a, b) => (a.start ?? a.date).localeCompare(b.start ?? b.date))
   if (!rides.length) return []
   const n = Math.floor((end - dayOf(rides[0]!.date)) / PROFILE.days), ends = Array.from({ length: n + 1 }, (_, i) => end - (n - i) * PROFILE.days)
@@ -129,5 +130,5 @@ export function profileOf(all: readonly RideSummary[], result: Result | null, to
   const marks = (from: readonly RideSummary[], value: (r: RideSummary) => number) => from.flatMap((r): Dated[] => { const v = value(r); return v > 0 ? [{ value: v, date: r.date, day: dayOf(r.date), rideId: r.id, indoor: r.indoor }] : [] })
   const effort = (key: Key, from: readonly RideSummary[], value: (r: RideSummary) => number) => effortDimension(key, marks(from, value), end, ends)
   return [effort('sprint', clean, r => watts(r, 5)), effort('oneMinute', clean, r => watts(r, 60)), effort('fiveMinutes', right, r => watts(r, 300)), effort('threshold', right, r => watts(r, 1200)),
-    easyDimension(rides, result, end, ends), effort('late', right, r => r.facts!.late?.watts ?? NaN)].filter(d => d !== null)
+    easyDimension(rides, result, end, ends), effort('late', right, r => (work ? afterWork(r)[work / WORK_STEP] : r.facts!.late)?.watts ?? NaN)].filter(d => d !== null)
 }

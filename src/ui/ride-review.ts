@@ -1,6 +1,7 @@
 import type { RideSummary } from '../calc/evaluate.ts'
 import { modelEfforts } from '../calc/power-estimates.ts'
-import { effortsAfterWork, WORK_STEP } from '../calc/fitness-profile.ts'
+import { afterWork, WORK_STEP, type Durable } from '../calc/durability.ts'
+import { kjText, lateWork } from './late-work.ts'
 import { reviewRide, rideSplits } from '../calc/ride-review.ts'
 import { median } from '../calc/stats.ts'
 import { day } from '../words.ts'
@@ -18,9 +19,9 @@ export function rideReview(r: RideSummary, rides: RideSummary[], stretches: Stre
   if (!f) return null
   const { splits, matches, heart } = reviewRide(r, rides)
   const blocks = stretches.filter(k => k.kind === 'block'), efforts = stretches.filter(k => k.kind === 'best')
-  const late = f.late
+  const work = lateWork(), late = afterWork(r)[work / WORK_STEP]
   const fromProfile = efforts.some(e => e.workKj)
-  if (late && !fromProfile) efforts.push({ ...late, kind: 'best', name: `5 min after ${Math.round(late.kj)} kJ`, secs: 300, hr: NaN })
+  if (late && !fromProfile) efforts.push({ ...late, kind: 'best', workKj: work, name: `5 min after ${kjText(work)}`, hr: NaN })
   if (!splits.length && !efforts.length && !heart) return null
   const sets = blocks.some(k => k.label), unit = blocks.length ? sets ? 'set' : 'interval' : 'quarter'
   const parts: Stretch[] = splits.map((v, i) => blocks[i] ?? { ...v, kind: 'best', name: `Quarter ${i + 1}`, hr: NaN })
@@ -61,7 +62,7 @@ export function rideReview(r: RideSummary, rides: RideSummary[], stretches: Stre
     }
     const list = parts.map((v, i) => row(v, `${unit === 'quarter' ? 'Q' : unit === 'set' ? 'Set ' : '#'}${i + 1}`, baselines[i]!, true))
     const best = efforts.map(k => row(k, k.name.replace(/^Best /, ''), reference(compare.map(v =>
-      (k.workKj ? effortsAfterWork(v.ride)[k.workKj / WORK_STEP] : late && k === efforts.at(-1) ? v.ride.facts!.late :
+      (k.workKj ? afterWork(v.ride, k.secs as Durable)[k.workKj / WORK_STEP] :
         v.ride.facts!.efforts.find(e => e.secs === k.secs) ?? modelEfforts(v.ride).find(e => e.secs === k.secs))?.watts ?? NaN)), false))
     content.replaceChildren(...(one ? [h('a', { class: 'review-source', href: go(`ride/${one.ride.id}`) }, `Open ${one.ride.name} ↗`)] : []),
       ...(list.length ? [h('h4', {}, heading), h('div', { class: 'review-bars' }, ...list)] : []),
