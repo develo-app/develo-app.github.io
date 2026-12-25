@@ -31,13 +31,24 @@ export interface Kept extends SyncProgress {
   rest: string | null
   /** Rides asked for one at a time on a day. */
   singles: { day: string; used: number }
+  /** Some of the rides still to fetch are older than rides that were here before. */
+  older: boolean
+  /** The days of the first and the last failure since something last worked. */
+  failing: { since: string; last: string } | null
+  /** Rides that a list was missing although it should have most of them, and the time of that list. */
+  doubt: { ids: string[]; at: string } | null
 }
-export const NOTHING: Kept = { toFetch: [], newest: null, unreadable: [], listed: false, oldest: null, checked: null, stopped: false, strava: [], heldBack: [], completeAfter: null, rest: null, singles: { day: '', used: 0 } }
+export const NOTHING: Kept = { toFetch: [], newest: null, unreadable: [], listed: false, oldest: null, checked: null, stopped: false, strava: [], heldBack: [], completeAfter: null, rest: null, singles: { day: '', used: 0 }, older: false, failing: null, doubt: null }
 export const keptOf = (s: SyncProgress | null): Kept => ({ ...NOTHING, ...s })
 
 export interface Counts {
   /** Rides of the account that are kept here, and those still to fetch or to read again. */
   here: number; toFetch: number
+  /** Those of `toFetch` that are here already and can be used while they wait, and how many of them an older version of the
+   *  calculations made. */
+  again: number; old: number
+  /** Some of the rides still to fetch are older than rides that were here before. */
+  older: boolean
   /** Activities without details. Their kind is not known, so they may not be rides. */
   strava: number; heldBack: number
   /** Rides that could not be read. The reasons are in the store, under 'sync'. */
@@ -47,7 +58,7 @@ export interface Counts {
 }
 export type Waiting = 'offline' | 'unreachable' | 'busy' | 'server'
 export type Ending = Waiting | 'withdrawn' | 'tomorrow' | 'store' | 'broken'
-export type Status = { counts: Counts; /** When a check last finished, as an ISO date and time. */ checked: string | null } & (
+export type Status = { counts: Counts; /** When a check last finished, as an ISO date and time. */ checked: string | null; /** The days of the first and the last failure since something last worked. */ failing?: Kept['failing'] } & (
   /** 'off' is not connected. 'ready' is connected with nothing going on. 'stopped' is by the rider. 'elsewhere' is in another tab. */
   | { at: 'off' | 'ready' | 'stopped' | 'starting' | 'listing' | 'downloading' | 'elsewhere' | 'done' }
   | { at: 'waiting'; why: Waiting; /** ISO date and time of the next try. */ until: string }
@@ -90,8 +101,11 @@ export const standing = async (store: Store): Promise<Result<Status>> => {
   const c = await store.connection(); if (!c.ok) return c
   const s = await store.get('sync'); if (!s.ok) return s
   const f = await store.savedFrom(); if (!f.ok) return f
-  const k = keptOf(s.value), again = new Set(k.toFetch), here = f.value.filter(f => f.kind === 'intervals' && !again.has(f.id)).length
-  return { ok: true, value: { at: !c.value ? 'off' : k.stopped ? 'stopped' : k.checked && !k.toFetch.length ? 'done' : 'ready', checked: k.checked, counts: { here, toFetch: k.toFetch.length, strava: k.strava.length, heldBack: k.heldBack.length, unreadable: k.unreadable.length, completeAfter: k.completeAfter } } }
+  const o = await store.outOfDate(); if (!o.ok) return o
+  const e = await store.ended(); if (!e.ok) return e
+  const k = keptOf(s.value), fetch = new Set(k.toFetch), ids = f.value.flatMap(f => f.kind === 'intervals' ? [f.id] : []), again = ids.filter(id => fetch.has(id)).length, old = o.value.filter(f => f.kind === 'intervals' && fetch.has(f.id)).length
+  const at = c.value ? { at: k.stopped ? 'stopped' as const : k.checked && !k.toFetch.length ? 'done' as const : 'ready' as const } : e.value ? { at: 'failed' as const, why: 'withdrawn' as const } : { at: 'off' as const }
+  return { ok: true, value: { ...at, checked: k.checked, failing: k.failing, counts: { here: ids.length - again, toFetch: k.toFetch.length, again, old, older: k.older, strava: k.strava.length, heldBack: k.heldBack.length, unreadable: k.unreadable.length, completeAfter: k.completeAfter } } }
 }
 
 /** Gives the state it ended in. Never rejects. */
@@ -101,11 +115,17 @@ export async function download(o: Options): Promise<Status> {
   /** `queue` is what is left to ask for, newest first. `unsaved` has been worked out since the last save. */
   const here = new Map<string, Meta>(), queue = new Map<string, Activity>(), unsaved = new Map<string, Activity>(), unreadable = new Map<string, SyncProgress['unreadable'][number]>()
   const pending = () => [...queue.values(), ...unsaved.values()], dayOf = (a: Activity) => a.start_date_local.slice(0, 10)
+  /** The newest ride that was here before anything was fetched. Anything older that is missing now leaves a gap in the past. */
+  let had = ''
+  const older = () => pending().some(a => !here.has(a.id) && (!had || dayOf(a) < had))
   const completeAfter = () => pending().reduce((d, a) => !here.has(a.id) && dayOf(a) > d ? dayOf(a) : d, '')
   /** The numbers from the last visit, until the list has been read. */
   let before: Counts | null = null
-  const counts = (): Counts => before ?? { here: here.size - pending().filter(a => here.has(a.id)).length, toFetch: queue.size + unsaved.size, strava: kept.strava.length, heldBack: kept.heldBack.length, unreadable: unreadable.size, completeAfter: completeAfter() }
-  const tell = (s: { at: Status['at']; why?: Ending; until?: string; store?: Why }) => { const all = { ...s, counts: counts(), checked } as Status; o.tell(all); return all }
+  const counts = (): Counts => {
+    if (before) return before
+    const again = pending().filter(a => here.has(a.id)); return { here: here.size - again.length, toFetch: queue.size + unsaved.size, again: again.length, old: again.filter(a => here.get(a.id)!.old).length, older: older(), strava: kept.strava.length, heldBack: kept.heldBack.length, unreadable: unreadable.size, completeAfter: completeAfter() }
+  }
+  const tell = (s: { at: Status['at']; why?: Ending; until?: string; store?: Why }) => { const all = { ...s, counts: counts(), checked, failing: kept.failing } as Status; o.tell(all); return all }
 
   const is = <T>(r: Result<T>): T => { if (r.ok) return r.value; throw new Ended({ at: 'failed', why: 'store', store: (r as Failed).why }) }
   const change = async (f: (k: Kept) => Partial<Kept>) => { kept = keptOf(is(await store.change('sync', old => { const k = keptOf(old); return { ...k, ...f(k) } }))) }
@@ -113,20 +133,22 @@ export async function download(o: Options): Promise<Status> {
   const halt = () => { if (signal.aborted) throw new RequestFailed('stopped') }
 
   // The token is read again before each request, because the rider can disconnect in another tab.
-  const requests = requestsWith({ fetch: o.fetch, base: o.base, signal, token: async () => { const c = is(await store.connection()); if (!c) throw new Ended({ at: 'off' }); return token = c.token } })
+  const requests = requestsWith({ fetch: o.fetch, base: o.base, signal, token: async () => { const c = is(await store.connection()); if (!c) throw await gone(); return token = c.token } })
+  /** Without a token: the rider disconnected, or intervals.icu no longer accepts it, here or in another tab. */
+  const gone = async () => new Ended(is(await store.ended()) ? { at: 'failed', why: 'withdrawn' } : { at: 'off' })
   const lost = async () => {
     // Another tab may have connected again in the meantime. That connection stays.
-    const c = is(await store.connection()); if (c && c.token !== token) return
-    if (c) is(await store.disconnect())
-    throw new Ended({ at: 'failed', why: 'withdrawn' })
+    const c = is(await store.connection()); if (!c) throw await gone(); if (c.token !== token) return
+    is(await store.disconnect(true)); throw await gone()
   }
+  const failed = () => change(k => ({ failing: { since: k.failing?.since ?? today, last: today } }))
   /** Waits after a failure that can pass, longer each time. Ends the download when it has gone on for too long. */
   async function wait(e: unknown): Promise<void> {
     if (!(e instanceof RequestFailed) || e.why === 'stopped') throw e
     if (e.why === 'denied') return lost()
     const offline = e.why === 'unreachable' && isOffline()
     const why: Waiting = offline ? 'offline' : e.why === 'unreachable' || e.why === 'busy' ? e.why : 'server', times = TIMES.waits[why === 'offline' ? 'unreachable' : why], usual = times[bad]
-    if (!offline) bad++
+    if (!offline) { bad++; await failed() }
     // While offline the next try costs nothing, so there is no limit. A very long wait is kept for the next visit.
     if (!offline && (usual === undefined || why === 'busy' && (e.wait ?? 0) > TIMES.rest)) {
       if (why === 'busy') { const later = new Date(Date.now() + Math.max(e.wait ?? 0, TIMES.rest)).toISOString(); await change(() => ({ rest: later })) }
@@ -145,10 +167,15 @@ export async function download(o: Options): Promise<Status> {
   const won = () => { bad = 0; wins++ }
   async function listed(from: string, sure: boolean): Promise<Activity[]> {
     const all = new Map<string, Activity>(), get = async (oldest: string, newest?: string) => {
-      for (;;) try {
+      for (let refused = false; ;) try {
         const got = await requests.list(oldest, newest), before = all.size; won(); for (const a of got) if (!all.has(a.id)) all.set(a.id, a)
         return all.size > before
-      } catch (e) { if (e instanceof RequestFailed && e.why === 'refused') await lost(); else await wait(e) }
+      } catch (e) {
+        if (!(e instanceof RequestFailed && e.why === 'refused')) await wait(e)
+        else if (refused) await lost()
+        // One refusal can come from something on the way, and connecting again is work for the rider.
+        else { refused = true; await pause(TIMES.refused, signal) }
+      }
     }
     if (!sure) { await get(from); return [...all.values()] }
     // It is not known whether a long answer is cut off, so the list has ended only when an answer brings nothing new.
@@ -168,14 +195,14 @@ export async function download(o: Options): Promise<Status> {
   /** The queue as it has to be kept, for a visit that ends early. */
   const progress = (): Partial<Kept> => {
     const left = pending()
-    return { toFetch: left.map(a => a.id), oldest: left.length ? least(...left.map(dayOf)) : null, unreadable: [...unreadable.values()], completeAfter: completeAfter() }
+    return { toFetch: left.map(a => a.id), oldest: left.length ? least(...left.map(dayOf)) : null, unreadable: [...unreadable.values()], completeAfter: completeAfter(), older: older() }
   }
   let rides: NewRide[] = [], since = Date.now()
   async function save() {
     since = Date.now(); if (!rides.length) return
     const now = rides; rides = []; unsaved.clear()
     for (const { ride, from } of now) here.set(ride.id, metaOf(ride, CALCULATIONS, (from as KeptFrom).origin))
-    const p = progress(); is(await store.addRides(now, old => ({ ...keptOf(old), ...p } as Kept))); kept = { ...kept, ...p }
+    const p = { ...progress(), failing: null }; is(await store.addRides(now, old => ({ ...keptOf(old), ...p } as Kept))); kept = { ...kept, ...p }
     tell({ at: 'downloading' })
   }
   /** `single` holds the rides a zip could not give. `partial` holds those of them that were kept from a damaged file. */
@@ -209,9 +236,14 @@ export async function download(o: Options): Promise<Status> {
 
     const all = is(await store.allRides()).filter(r => r.from.kind === 'intervals')
     for (const r of all) here.set(r.ride.id, metaOf(r.ride, r.version, (r.from as KeptFrom).origin))
-    // Deleted on intervals.icu, or no longer a bike ride. An answer without most of the rides looks like a mistake.
-    const inside = all.filter(r => (r.ride.start ?? r.ride.date) >= from), gone = inside.filter(r => !byId.has(r.ride.id) && !stubIds.has(r.ride.id))
-    if (gone.length && gone.length <= inside.length / 2) { is(await store.removeRides(gone.map(r => r.from))); for (const r of gone) here.delete(r.ride.id) }
+    // Deleted on intervals.icu, or no longer a bike ride. An answer without most of many rides looks like a mistake, and is
+    // believed only when another one says the same a day later.
+    const inside = all.filter(r => (r.ride.start ?? r.ride.date) >= from), missing = inside.filter(r => !byId.has(r.ride.id) && !stubIds.has(r.ride.id))
+    const odd = inside.length > DOWNLOAD.few && missing.length > inside.length / 2, earlier = kept.doubt, sure = !!earlier && Date.now() - Date.parse(earlier.at) >= DOWNLOAD.doubtHours * 36e5
+    const deleted = odd ? missing.filter(r => sure && earlier.ids.includes(r.ride.id)) : missing, doubted = odd ? missing.filter(r => !deleted.includes(r)).map(r => r.ride.id) : []
+    if (deleted.length) { is(await store.removeRides(deleted.map(r => r.from))); for (const r of deleted) here.delete(r.ride.id) }
+    if (doubted.length || earlier) await change(() => ({ doubt: doubted.length ? { ids: doubted, at: earlier && !sure ? earlier.at : new Date().toISOString() } : null }))
+    had = [...here.values()].reduce((d, r) => r.start && r.start.slice(0, 10) > d ? r.start.slice(0, 10) : d, '')
     start = first || from === FIRST ? 0 : [...here.values()].filter(r => r.start! < from).sort((a, b) => a.start!.localeCompare(b.start!)).at(-1)?.ftpAfter ?? 0
     limits = reckon()
 
@@ -245,7 +277,9 @@ export async function download(o: Options): Promise<Status> {
   // ---- the two ways to fetch ----
   let size = DOWNLOAD.batch, zipFailures = 0
   /** Asks something small, to tell a problem with one ride from a problem with the token, the connection or the website. */
-  async function works(): Promise<boolean> { for (;;) try { const yes = await requests.works(); won(); return yes } catch (e) { await wait(e) } }
+  async function works(): Promise<boolean> {
+    for (let refused = false; ;) try { const yes = await requests.works(); if (yes || refused) { won(); return yes } refused = true; await pause(TIMES.refused, signal) } catch (e) { await wait(e) }
+  }
 
   async function byZip(ids: string[]) {
     await save(); tell({ at: 'downloading' })
@@ -298,7 +332,7 @@ export async function download(o: Options): Promise<Status> {
     while (queue.size) {
       halt()
       const some = [...queue.values()], zips = DOWNLOAD.by === 'zip' && zipFailures < DOWNLOAD.zipFailures ? some.filter(a => !single.has(a.id)) : [], left = singlesLeft()
-      if (zips.length) await byZip(zips.slice(0, size).map(a => a.id))
+      if (zips.length) await byZip(zips.slice(0, here.size ? size : Math.min(size, DOWNLOAD.first)).map(a => a.id))
       else if (left > 0) await byStreams(some[0]!)
       else throw new Ended({ at: 'failed', why: 'tomorrow' })
     }
@@ -307,8 +341,8 @@ export async function download(o: Options): Promise<Status> {
 
   try {
     const last = is(await standing(store)); before = last.counts; checked = last.checked
-    if (last.at === 'off') throw new Ended({ at: 'off' })
-    tell({ at: 'starting' }); kept = keptOf(is(await store.get('sync'))); for (const u of kept.unreadable) unreadable.set(u.id, u)
+    if (last.at === 'off' || last.at === 'failed') throw await gone()
+    kept = keptOf(is(await store.get('sync'))); tell({ at: 'starting' }); for (const u of kept.unreadable) unreadable.set(u.id, u)
     if (o.asked && kept.stopped) await change(() => ({ stopped: false }))
     if (kept.stopped) throw new Ended({ at: 'stopped' })
     const fresh = !kept.toFetch.length && checked !== null && Date.now() - Date.parse(checked) < DOWNLOAD.recheckMinutes * 6e4 && Date.now() >= Date.parse(checked)
@@ -323,13 +357,14 @@ export async function download(o: Options): Promise<Status> {
       if (!queue.size) break
       await change(() => progress())
     }
-    await account(); checked = new Date().toISOString(); await change(() => ({ ...progress(), checked, rest: null }))
+    await account(); checked = new Date().toISOString(); await change(() => ({ ...progress(), checked, rest: null, failing: null }))
     return tell({ at: 'done' })
   } catch (e) {
     // What has been worked out already is not thrown away.
     if (!(e instanceof Ended && e.status.why === 'store')) try { await save() } catch { /* the first reason counts */ }
     if (e instanceof Ended) return tell(e.status)
     if (e instanceof RequestFailed && e.why === 'stopped') return tell({ at: 'stopped' })
+    try { await failed() } catch { /* the first reason counts */ }
     return tell({ at: 'failed', why: 'broken' })
   }
 }

@@ -18,7 +18,7 @@ export interface WorkoutResponse {
 export function heldAttempt(id: Interval, s: GoalSession) {
   if (s.done !== s.planned || s.why === 'tooHard') return false
   if (LIBRARY[id].sprint) return true
-  if (s.effort !== undefined && s.effort > GOAL.effort) return false
+  if (!s.feel && s.effort !== undefined && s.effort > GOAL.effort) return false
   if (LIBRARY[id].increment && s.target && s.watts < s.target * (1 - GOAL.near)) return false
   return id === 'down' || Math.abs(s.fade) <= GOAL.fell
 }
@@ -27,7 +27,8 @@ export function heldAttempt(id: Interval, s: GoalSession) {
 function strained(id: Interval, s: GoalSession) {
   if (s.why === 'tooHard') return true
   if (LIBRARY[id].sprint) return false
-  return (s.effort ?? 0) >= (s.feel ? 10 : GOAL.tooHard) ||
+  // By feel means as hard as possible, so a high effort is expected.
+  return !s.feel && (s.effort ?? 0) >= GOAL.tooHard ||
     id !== 'down' && s.done === s.planned && s.fade > GOAL.fell
 }
 

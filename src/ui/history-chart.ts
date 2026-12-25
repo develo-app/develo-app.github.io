@@ -39,7 +39,7 @@ export function recordedChart(facts: Facts, width: number) {
     cursor.setAttribute('x1', px); cursor.setAttribute('x2', px)
     dot.setAttribute('cx', px); dot.setAttribute('cy', String(Number.isFinite(v) ? y(v) : bottom))
     dot.setAttribute('visibility', Number.isFinite(v) ? 'visible' : 'hidden')
-    time.textContent = `${clock(from)} – ${clock(until)}`
+    time.textContent = `${clock(from)} to ${clock(until)}`
     power.textContent = Number.isFinite(v) ? watts(v) : 'No power'
     duration.textContent = `${until - from} s average`
     svg.setAttribute('aria-valuenow', String(at))

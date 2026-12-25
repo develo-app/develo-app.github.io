@@ -9,12 +9,12 @@ import { findWindows, type Reason, type RideWindow, type Stream } from './window
 export interface Ride { id: string; date: string; /** Local date and time, when known. */ start?: string; name: string; indoor: boolean; minutes: number; race?: boolean; commute?: boolean; /** Threshold power before the ride. */ ftp?: number; stream: Stream | null }
 export type RideReason = Reason | 'noPower' | 'noHr'
 /** What is kept of a ride once its seconds have been read. */
-export interface RideSummary { id: string; date: string; start?: string; name: string; indoor: boolean; minutes: number; race: boolean; commute: boolean; ftp: number; /** Rolling estimate available once this recording ended. */ ftpAfter?: number; /** Rider mass recorded with this activity. */ weightKg?: number; /** Rider label, independent of the measured efforts. */ intervalTag?: string; facts: Facts | null; /** For rides without power only. */ basics: Basics | null; /** Found with or without power. */ climbs: Climb[]; week: number; windows: RideWindow[]; watts: number; hr: number; reason: RideReason | null }
+export interface RideSummary { id: string; date: string; start?: string; /** The start in UTC. Rides kept before version 3 of the calculations do not have it. */ startUtc?: string; name: string; indoor: boolean; minutes: number; race: boolean; commute: boolean; ftp: number; /** Rolling estimate available once this recording ended. */ ftpAfter?: number; /** Rider mass recorded with this activity. */ weightKg?: number; /** Rider label, independent of the measured efforts. */ intervalTag?: string; facts: Facts | null; /** For rides without power only. */ basics: Basics | null; /** Found with or without power. */ climbs: Climb[]; week: number; windows: RideWindow[]; watts: number; hr: number; reason: RideReason | null }
 export type Period = 'recent' | 'base' | 'other'
 export interface RideRow extends RideSummary { period: Period; counted: boolean; weekStatus: WeekStatus | null }
 /** One question: the recent weeks against one earlier period, with every ride sorted by its part in it. */
 export interface Comparison { id: 'year' | 'twoYears'; rule: Rule; answer: Answer; rides: RideRow[] }
-export interface Result { hrRef: number; corrections: Corrections; weeks: Week[]; nextLook: number; comparisons: Comparison[] }
+export interface Result { hrRef: number; corrections: Corrections; weeks: Week[]; nextLook: number; /** The latest week that is over. */ done?: number; comparisons: Comparison[] }
 
 const some = (x: ArrayLike<number>) => { for (let i = 0; i < x.length; i++) if (x[i]! > 0) return true; return false }
 
@@ -47,5 +47,5 @@ export function evaluate(rides: readonly RideSummary[], today: string, o: Settin
   }) })
   // The longer comparison appears once there is enough riding from two years ago.
   const comparisons = [compare('year', RULE), compare('twoYears', RULE_LONG)].filter(c => c.id === 'year' || c.answer.nBase >= c.rule.minBase)
-  return { hrRef: ref, corrections, weeks, nextLook: now + RULE.every, comparisons }
+  return { hrRef: ref, corrections, weeks, nextLook: now + RULE.every, done, comparisons }
 }

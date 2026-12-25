@@ -115,7 +115,7 @@ export function profilePage(width: number): Page {
     const profile = fitnessProfile(rides, today, choice.period, choice.indoor, meter, result?.hrRef ?? NaN, ftp)
     const { count, reset, start } = profile
     const from = reset && reset > start ? reset : start
-    const dates = `${day(from, true)} – ${day(today, true)} · ${plural(count, 'ride')} with power`
+    const dates = `${day(from, true)} to ${day(today, true)} · ${plural(count, 'ride')} with power`
     const scope = h('div', { class: 'fp-scope' }, h('span', {}, dates),
       reset && h('span', {}, `History starts with your power meter change on ${day(reset, true)}.`))
     const chartWidth = width >= 900 ? width - Math.round(width * .31) - 36 : width
@@ -142,8 +142,8 @@ export function profilePage(width: number): Page {
     ]), h('details', { class: 'fp-method' }, h('summary', {}, 'How Develo builds your profile'),
       h('p', {}, 'Each point is your highest recorded average for that duration. Your history includes the recent period and goes back up to 365 days. A power meter change starts a new history for affected rides. Indoor and outdoor rides stay separate. Commutes are excluded.'),
       h('p', {}, 'A repeated strength requires two recent days within 5% of your best. Develo highlights the duration with the most such days, favoring the longer duration in a tie. It also shows where your recent best is furthest below your best by percentage if the gap exceeds 5%. Both require at least three days of data, including an earlier day. These are descriptive rules. A quiet period can reflect what you chose to ride.'),
-      h('p', {}, `Steady power uses the median across rides, with one reading per ride from steady three-minute stretches within 3 bpm of the reference. The preceding period is ${day(earlier.from, true)} to ${day(earlier.to, true)}. Endurance time uses 55% to under 75% of each ride’s threshold with at least 90% power coverage. Both exclude races and interval workouts.`),
-      h('p', {}, 'For durability, Develo compares five-minute efforts on the same ride using complete five-second readings, including zeros. The suggested workload is close to 4 kJ per watt of threshold power, favoring levels reached on at least three days. Changing the workload can change which ride comes out on top.'),
+      h('p', {}, `Steady power uses the median across rides, with one reading per ride from steady three-minute stretches within 3 bpm of the reference. The preceding period is ${day(earlier.from, true)} to ${day(earlier.to, true)}. Endurance time uses 55% to under 75% of your FTP at the time of each ride, with at least 90% power coverage. Both exclude races and interval workouts.`),
+      h('p', {}, 'For durability, Develo compares five-minute efforts on the same ride using complete five-second readings, including zeros. The suggested workload is close to 4 kJ per watt of your FTP, favoring levels reached on at least three days. Changing the workload can change which ride comes out on top.'),
       h('p', {}, 'These comparisons leave your plan and power targets unchanged.')))
   }
   draw()

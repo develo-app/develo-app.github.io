@@ -137,11 +137,13 @@ function looksLikeCycling(s: Stream) {
 /**
  * Local time minus UTC, in seconds, for a file that gives only UTC. This is the time zone of the
  * device reading the file, at the date of the ride. When the ride has real positions more than
- * four hours from that zone, the rider was traveling, and the hour comes from the longitude.
+ * three hours from that zone, the rider was traveling, and the hour comes from the longitude. Up to
+ * three hours says nothing, because in parts of Spain and China the clock is that far from the sun.
+ * On the islands next to the date line it can be a whole day off, which is why days are left out.
  */
 export function guessOffset(utc: number, lng = NaN) {
-  const here = -new Date(utc * 1000).getTimezoneOffset() * 60, there = Math.round(lng / 15) * 3600
-  return Number.isFinite(there) && Math.abs(there - here) > 4 * 3600 ? there : here
+  const here = -new Date(utc * 1000).getTimezoneOffset() * 60, there = Math.round(lng / 15) * 3600, apart = Math.abs(there - here) % 86400
+  return Math.min(apart, 86400 - apart) > 3 * 3600 ? there : here
 }
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19)
 

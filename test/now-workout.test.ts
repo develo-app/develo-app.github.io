@@ -54,7 +54,7 @@ test('a short ride with no power occupies today and leaves six dates to preview'
   assert.equal(week.length, 6)
   assert.equal(week[0]!.date, isoOf(date + 1))
   assert.equal(week.at(-1)!.date, isoOf(date + 6))
-  assert.equal(noteAsked(k, c), false)
+  noteAsked(k, c); assert.equal(k.asked[isoOf(c.today)], undefined)
   assert.equal(askMorning(k, c), false)
 })
 

@@ -4,6 +4,7 @@ import type { MeterScope } from '../calc/endurance-progress.ts'
 import type { Climb } from '../calc/climbs.ts'
 import { cleanReplays, REPLAYS } from './replay-settings.ts'
 import { LINES, type Line } from '../calc/lines.ts'
+import { forCopies, idsOf } from './same-ride.ts'
 
 export type Theme = 'system' | 'light' | 'dark'
 /** The rider's own threshold power, used from one date on. Earlier rides keep the estimate from their time. */
@@ -70,11 +71,21 @@ export const units = (): Units => settings().units ?? usualUnits(globalThis.navi
 export const setUnits = (units: Units) => put(SETTINGS, JSON.stringify({ ...settings(), units }))
 export const rideLines = () => cleanLines(parse(get(RIDE_LINES)))
 export const saveRideLines = (v: Line[]) => put(RIDE_LINES, JSON.stringify(cleanLines(v)))
-export const raceMarks = (rider: string): Record<string, boolean> => { const all = cleanRaces(parse(get(RACES))); return Object.hasOwn(all, rider) ? all[rider]! : {} }
-/** Null takes the mark away. */
+export const raceMarks = (rider: string): Record<string, boolean> => { const all = cleanRaces(parse(get(RACES))); return Object.hasOwn(all, rider) ? forCopies(all[rider]!) : {} }
+/** Null takes the mark away. Every copy of the ride gets the same mark. */
 export function saveRace(rider: string, ride: string, race: boolean | null) {
-  const all = cleanRaces(parse(get(RACES))), { [ride]: _, ...rest } = Object.hasOwn(all, rider) ? all[rider]! : {}
-  return put(RACES, JSON.stringify(cleanRaces({ ...all, [rider]: race === null ? rest : { ...rest, [ride]: race } })))
+  const all = cleanRaces(parse(get(RACES))), ids = idsOf(ride), rest = Object.entries(Object.hasOwn(all, rider) ? all[rider]! : {}).filter(([id]) => !ids.includes(id))
+  return put(RACES, JSON.stringify(cleanRaces({ ...all, [rider]: Object.fromEntries([...rest, ...(race === null ? [] : ids.map(id => [id, race]))]) })))
+}
+/** Writes race marks, ratings of workouts and climb comparisons to every copy of a ride, so that they outlast the copy they were made on. */
+export function shareWithCopies() {
+  const own = 'own', races = cleanRaces(parse(get(RACES))), plan = object(parse(get(PLAN + own))), replays = parse(get(REPLAYS + own))
+  const save = (key: string, was: unknown, is: unknown) => { if (JSON.stringify(was) !== JSON.stringify(is)) put(key, JSON.stringify(is)) }
+  if (races[own]) save(RACES, races, { ...races, [own]: forCopies(races[own]) })
+  if (plan.said) save(PLAN + own, plan, { ...plan, said: forCopies(object(plan.said), (s, date) => ({ ...object(s), date })) })
+  // The id of a climb is the id of its ride and the second it starts. One comparison is kept for each road, so it moves to the copy on the pages.
+  const now = (id: string) => id.replace(/^(.*)(?=-\d+$)/, ride => idsOf(ride)[0]!)
+  if (Array.isArray(replays)) { const clean = cleanReplays(replays); save(REPLAYS + own, clean, clean.map(r => ({ ...r, road: now(r.road), a: now(r.a), b: now(r.b) }))) }
 }
 export const climbNames = () => cleanNames(parse(get(NAMES)))
 export const saveClimbNames = (v: Named[]) => put(NAMES, JSON.stringify(v))
@@ -100,15 +111,15 @@ export function snapshot(): Kept {
 /** Makes what is kept exactly `v`. If that fails part way, what was there before is put back. */
 export function restore(v: Kept): boolean {
   const before = snapshot(), set = (x: Kept) => { for (const k of Object.keys(snapshot())) if (!Object.hasOwn(x, k)) localStorage.removeItem(k); for (const [k, t] of Object.entries(x)) localStorage.setItem(k, t) }
-  try { set(v); return true } catch { try { set(before) } catch { /* nothing more can be done */ } return false }
+  try { set(v); shareWithCopies(); return true } catch { try { set(before) } catch { /* nothing more can be done */ } return false }
 }
 export const eraseAll = () => restore({})
 
 /** What is kept, in the rider's words. `label` gives a rider's name. */
 export function contents(v: Kept, label: (id: string) => string | undefined): string[] {
-  const s = cleanSettings(parse(v[SETTINGS] ?? null)), who = (ids: string[]) => { const known = ids.map(label).filter(x => x !== undefined), other = ids.length - known.length; return [...known, ...(other ? [`${other} other ${other === 1 ? 'rider' : 'riders'}`] : [])].join(', ') }, names = cleanNames(parse(v[NAMES] ?? null)).length, races = Object.values(cleanRaces(parse(v[RACES] ?? null))).reduce((n, m) => n + Object.keys(m).length, 0)
+  const s = cleanSettings(parse(v[SETTINGS] ?? null)), who = (ids: string[]) => { const known = ids.map(label).filter(x => x !== undefined), other = ids.length - known.length; return [...known, ...(other ? [`${other} other ${other === 1 ? 'rider' : 'riders'}`] : [])].join(', ') }, names = cleanNames(parse(v[NAMES] ?? null)).length, races = Object.values(cleanRaces(parse(v[RACES] ?? null))).reduce((n, m) => n + new Set(Object.keys(m).map(id => idsOf(id)[0])).size, 0)
   const power = Object.keys(s.riders).filter(k => s.riders[k]!.threshold), meter = Object.keys(s.riders).filter(k => s.riders[k]!.meter), plans = Object.keys(v).filter(k => k.startsWith(PLAN)).map(k => k.slice(PLAN.length))
-  return [power.length > 0 && `Your own threshold power (${who(power)})`, meter.length > 0 && `The date of a new power meter (${who(meter)})`, plans.length > 0 && `Plan choices: your usual week, hard days, days you marked, including as sick, and the FTP saved in Zwift (${who(plans)})`, Object.keys(v).some(k => k.startsWith(REPLAYS)) && 'Climb comparisons and replay positions', races > 0 && `Your race marks on ${races} ${races === 1 ? 'ride' : 'rides'}`, names > 0 && `${names} climb ${names === 1 ? 'name' : 'names'}`, v[VIEW] !== undefined && 'The picture you chose on Rides and races', v[DEMO] !== undefined && 'The made-up rider you chose, who is shown when Develo opens', v[RIDE_LINES] !== undefined && 'The lines you chose for the ride chart', APPEARANCE && s.theme !== 'system' && `The ${s.theme} appearance`, s.units !== undefined && `Your choice of ${s.units === 'miles' ? 'miles and feet' : 'kilometers and meters'}`].filter(x => x !== false)
+  return [power.length > 0 && `Your own FTP (${who(power)})`, meter.length > 0 && `The date of a new power meter (${who(meter)})`, plans.length > 0 && `Plan choices: your usual week, hard days, days you marked, including as sick, and the FTP saved in Zwift (${who(plans)})`, Object.keys(v).some(k => k.startsWith(REPLAYS)) && 'Climb comparisons and replay positions', races > 0 && `Your race marks on ${races} ${races === 1 ? 'ride' : 'rides'}`, names > 0 && `${names} climb ${names === 1 ? 'name' : 'names'}`, v[VIEW] !== undefined && 'The picture you chose on Rides and races', v[DEMO] !== undefined && 'The made-up rider you chose, who is shown when Develo opens', v[RIDE_LINES] !== undefined && 'The lines you chose for the ride chart', APPEARANCE && s.theme !== 'system' && `The ${s.theme} appearance`, s.units !== undefined && `Your choice of ${s.units === 'miles' ? 'miles and feet' : 'kilometers and meters'}`].filter(x => x !== false)
 }
 
 // ---- the file ----

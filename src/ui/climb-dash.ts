@@ -64,7 +64,7 @@ export function dash(climbs: Attempt[], play: Player, press: () => void, choose:
       else if (mode === 'power') put(readings[i]!, power.readings[i]!)
       else {
         const value = along(d.hr, play.belongs(i))
-        put(readings[i]!, play.time > play.timeAt(i, 1) ? 'Finished' : Number.isFinite(value) ? bpm(value) : '—')
+        put(readings[i]!, play.time > play.timeAt(i, 1) ? 'Finished' : Number.isFinite(value) ? bpm(value) : 'None')
       }
     })
   }

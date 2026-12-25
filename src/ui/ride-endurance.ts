@@ -6,7 +6,7 @@ import type { RideControl, Stretch } from './draw-ride.ts'
 import { bpm, clock, watts } from './format.ts'
 import { go, note, plural } from './shared.ts'
 
-const powerText = (v: PowerRange) => `${v.low}–${watts(v.high)}`
+const powerText = (v: PowerRange) => `${v.low} to ${watts(v.high)}`
 const share = (v: number) => `${Math.round(100 * v)}%`
 const duration = (secs: number) => secs && secs < 60 ? `${secs} s` : `${secs / 60} min`
 
@@ -30,7 +30,7 @@ export function rideEndurance(r: RideSummary, matches: RideSummary[], control: R
       if (next) update(next)
     } }, h('label', {}, 'Low W', lower), h('label', {}, 'High W', upper),
     h('button', { type: 'submit' }, 'Apply'), h('button', { type: 'button', click: () => update(base) }, 'Reset')),
-    note('This ride only. The default is 55% to under 75% of the threshold before the ride.'))
+    note('This ride only. The default is 55% to under 75% of your FTP before the ride.'))
   for (const el of [lower, upper]) el.addEventListener('input', () => upper.setCustomValidity(''))
   const targets = new Map<Stretch, HTMLButtonElement>()
   let current = base
@@ -42,7 +42,7 @@ export function rideEndurance(r: RideSummary, matches: RideSummary[], control: R
   function button(v: StretchReading, name: string) {
     const k: Stretch = { ...v, name, kind: 'best' }
     const row = h('button', { type: 'button', class: 'review-row', 'aria-pressed': 'false', click: () => control.select?.(k) },
-      h('span', {}, name, h('small', {}, `${clock(v.start)} – ${clock(v.start + v.secs)} · ${watts(v.watts)}`)), h('b', {}, duration(v.secs)))
+      h('span', {}, name, h('small', {}, `${clock(v.start)} to ${clock(v.start + v.secs)} · ${watts(v.watts)}`)), h('b', {}, duration(v.secs)))
     targets.set(k, row)
     return row
   }
@@ -61,7 +61,7 @@ export function rideEndurance(r: RideSummary, matches: RideSummary[], control: R
     const amounts = h('div', { class: 'end-amounts' }, ...groups.map((v, i) => h('div', {},
       h('span', {}, h('i'), words[i]!), h('b', {}, duration(v)))))
     const typical = defaultRange && normal.length >= 3 && x.total >= .9 * (x.total + x.missing) &&
-      note(`Your median was ${share(median(normal))} across ${plural(normal.length, 'similar ride')} at the same percentage of threshold.`)
+      note(`Your median was ${share(median(normal))} across ${plural(normal.length, 'similar ride')} at the same percentage of your FTP.`)
     const rate = h('div', { class: 'end-rate' }, h('h4', {}, 'Heart rate at similar power'))
     if (pulse) {
       const { first, last, difference, pairs } = pulse

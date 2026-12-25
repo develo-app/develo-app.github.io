@@ -24,8 +24,10 @@ export function cleanReplays(raw: unknown): Replay[] {
 function read(rider: string) {
   try { return cleanReplays(JSON.parse(localStorage.getItem(REPLAYS + rider) ?? '[]')) } catch { return [] }
 }
-export function replayFor(rider: string, road: string, aliases: string[]): Replay {
-  return read(rider).find(v => v.road === road || aliases.includes(v.road)) ??
+/** `now` gives the present form of an id, when a ride's climb is kept under another one by now. */
+export function replayFor(rider: string, road: string, aliases: string[], now = (id: string) => id): Replay {
+  const saved = read(rider).find(v => v.road === road || aliases.includes(v.road) || aliases.includes(now(v.road)))
+  return saved ? { ...saved, a: now(saved.a), b: now(saved.b) } :
     { road, a: '', b: '', at: null, view: 'space', terrain: true, overlay: 'gap', speed: 1, large: false }
 }
 export function rememberReplay(rider: string, replay: Replay) {

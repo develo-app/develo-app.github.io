@@ -1,6 +1,6 @@
 // The rider's own rides in this browser: the store they are in, the files being read, and the intervals.icu account. The pages
 // ask here and nowhere else. ../store/rides.ts, ../files/read.ts and ../connect/connect.ts explain the parts.
-import { withoutCopies } from '../calc/clean.ts'
+import { sortCopies } from '../calc/clean.ts'
 import type { RideSummary } from '../calc/evaluate.ts'
 import { fromGarmin, type Origin } from '../connect/activity.ts'
 import { finishSignIn, openAccount, originsOf, startSignIn, type Account, type Answer, type SignedIn, type SignInProblem, type Status } from '../connect/connect.ts'
@@ -10,9 +10,10 @@ import { day } from '../words.ts'
 import { suggestionFrom, toWorkOutAgain, type FromFile, type Suggestion } from './file-rides.ts'
 import type { FromFiles, ToFiles } from './files-worker.ts'
 import { runJob, START, type Job, type Reading } from './read-rides.ts'
-import { riderSettings, SINCE, setRider } from './settings.ts'
+import { setCopies } from './same-ride.ts'
+import { riderSettings, setRider, shareWithCopies, SINCE } from './settings.ts'
 import { plural } from './shared.ts'
-import { makeSource, type Source } from './state.ts'
+import { makeSource, sources, type Source } from './state.ts'
 
 /** What changed. 'rides' comes at most every few seconds while rides arrive. */
 export type News = 'rides' | 'files' | 'account' | 'store'
@@ -36,8 +37,8 @@ const tell = (n: News) => { for (const f of [...heard]) f(n) }
 let store: Store | null = null, account: Account | null = null, details: AccountDetails | null = null
 export const fromFiles = () => own.kept.filter(r => r.from.kind === 'file')
 export const fromAccount = () => own.kept.length - fromFiles().length
-/** File rides made by an older version of the calculations. */
-export const outdatedFiles = () => fromFiles().filter(r => r.version < CALCULATIONS).length
+/** File rides on the pages that an older version of the calculations made. */
+export function outdatedFiles() { const old = new Set(fromFiles().filter(r => r.version < CALCULATIONS).map(r => r.ride.id)); return old.size && own.shown.filter(r => old.has(r.id)).length }
 
 // ---- reading what is kept ----
 /** Milliseconds between two readings while rides arrive. With many rides a reading takes longer, and the pause grows with it. */
@@ -49,8 +50,9 @@ async function read(): Promise<void> {
   const from = store, rides = await from.allRides(), more = await from.get('account'); if (from !== store) return
   if (!rides.ok) { own.trouble = rides.why; return }
   // While a ride is being worked out again it can be here twice for a moment.
-  const once = new Map(rides.value.map(r => [`${r.from.kind} ${r.ride.id}`, r])), today = localDate(), all = withoutCopies([...once.values()].map(r => r.ride))
+  const once = new Map(rides.value.map(r => [`${r.from.kind} ${r.ride.id}`, r])), today = localDate(), { kept: all, same } = sortCopies([...once.values()].map(r => r.ride))
   own.trouble = null; own.kept = [...once.values()]; own.shown = all.filter(r => r.date <= today); own.future = all.length - own.shown.length; details = more.ok ? more.value : null
+  setCopies(same); if (same.length) shareWithCopies()
 }
 async function readSoon() {
   if (busy) return
@@ -234,9 +236,37 @@ export function garminLine(): string {
 export function arriving(): string {
   if (own.reading?.running) return `Files are being read. ${plural(own.reading.added, 'ride')} added so far.`
   if (own.again) return 'Workouts and hard days in your rides from files are being worked out.'
-  const s = own.status; if (!s || !connected() || !s.counts.toFetch || s.counts.completeAfter === '') return ''
+  const s = own.status; if (!s || !connected() || !s.counts.toFetch) return ''
   const after = s.counts.completeAfter, going = !['stopped', 'failed'].includes(s.at)
+  if (!s.counts.older) return s.counts.old && going ? 'Your rides are being updated for a new version of Develo. They stay usable in the meantime.' : ''
   return `${going ? 'Older rides are still arriving' : 'Some older rides are not here yet'}, so comparisons over long periods can change.${after ? ` All rides after ${day(after, true)} are here.` : ''}`
+}
+
+/** One line on a page, with a link to what helps. `to` is a page. */
+export interface Line { text: string; link: string; to: string }
+/** Updates have to fail on this many days in a row before the pages say so. */
+const FAILING_DAYS = 3
+/** Why new rides do not come in from intervals.icu, for the pages that depend on them. Null when they do. */
+export function connectionLine(s = own.status): Line | null {
+  if (s?.at === 'failed' && s.why === 'withdrawn') return { text: 'Intervals.icu no longer accepts the connection, so new rides are not coming in.', link: 'Connect again', to: 'your-rides' }
+  const f = s?.failing; if (!s || !f || s.at === 'off' || s.at === 'stopped' || Date.parse(f.last) - Date.parse(f.since) < (FAILING_DAYS - 1) * 864e5) return null
+  return { text: `Updates from intervals.icu have failed since ${day(f.since)}, so your newest rides may be missing.`, link: 'See why', to: 'your-rides' }
+}
+/** Rides from files that only the rider can bring up to date. */
+export function filesLine(n = outdatedFiles()): Line | null {
+  if (!n || own.reading?.running) return null
+  return { text: `${plural(n, 'ride')} from files ${n === 1 ? 'was' : 'were'} worked out by an older version of Develo. The files are not kept here, so open them again to bring ${n === 1 ? 'this ride' : 'these rides'} up to date.`, link: 'Open files', to: 'your-rides' }
+}
+/** For every page of a made-up rider. `first` means that the first own rides have just come in. */
+export function demoLine(first = false, has = sources[0]!.own, s = own.status): Line {
+  const MADE_UP = 'This is a made-up rider.', line = (text: string, link: string): Line => ({ text, link, to: 'your-rides' })
+  if (has) return { text: first ? 'Your first rides are here.' : MADE_UP, link: 'Show your rides', to: 'now' }
+  if (own.reading?.running) return line('Your rides are being read. Until they are here, you see a made-up rider.', 'See the progress')
+  if (own.signingIn) return line('Your rides are on their way. Until they are here, you see a made-up rider.', 'See the progress')
+  if (s?.at === 'failed' && s.why === 'withdrawn') return line(`Intervals.icu no longer accepts the connection. ${MADE_UP}`, 'Connect again')
+  // An account that was read to the end without a usable ride is not waited for.
+  if (s && s.at !== 'off' && s.at !== 'done' && s.at !== 'stopped' && !(s.checked && !s.counts.toFetch)) return s.at === 'waiting' || s.at === 'failed' ? line(`Your rides could not be downloaded yet. ${MADE_UP}`, 'See why') : line('Your rides are on their way. Until they are here, you see a made-up rider.', 'See the progress')
+  return line(MADE_UP, 'Use your own rides')
 }
 
 /** Days without a ride after which the pages say so. */
@@ -245,10 +275,10 @@ const QUIET_DAYS = 28
 export function missing(rides: readonly RideSummary[] = own.shown, today = localDate(), hasThreshold = !!riderSettings('own').threshold || fromAccount() > 0 && !!details?.ftp): string {
   if (!rides.length) return ''
   const power = rides.filter(r => r.facts), newest = spanOf(rides)[1], number = hasThreshold ? '' : ` The plan uses ${suggestionFrom(rides)?.watts ?? BEGIN} W for now, which you can change in Settings.`
-  if (!power.length) return `None of these rides has power. A power meter or a smart trainer is needed for workouts and fitness.${number}`
+  if (!power.length) return `None of these rides has power. A power meter or a smart trainer is needed for watts in workouts and for fitness.${hasThreshold ? '' : ' Until then, the plan goes by effort.'}`
   if (Date.parse(today) - Date.parse(newest) > QUIET_DAYS * 864e5) return `The newest ride here is from ${day(newest, true)}. Add newer rides to bring these pages up to date.`
   if (power.every(r => r.reason === 'noHr')) return 'None of these rides has heart rate. Wear a heart rate strap or a watch to see fitness over time.'
-  return hasThreshold || suggestionFrom(rides) ? '' : `None of these rides has 20 minutes of power, so there is no estimate of your threshold.${number}`
+  return hasThreshold || suggestionFrom(rides) ? '' : `None of these rides has 20 minutes of power, so there is no estimate of your FTP.${number}`
 }
 
 // ---- whether the browser keeps it ----

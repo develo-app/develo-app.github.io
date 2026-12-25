@@ -103,7 +103,7 @@ test('one sentence says what the rides lack and what helps', () => {
   const all = rides.map(r => summarize(r)), today = '2026-12-16', of = (r: Partial<Ride>, x: { ftp: number } = { ftp: NaN }) => summarize({ ...rides[0]!, ...x, ...r })
   assert.equal(missing([], today, false), ''); assert.equal(missing(all, today, false), '')
   const bare = rides.map(r => summarize({ ...r, stream: { ...r.stream!, watts: new Float64Array(0) } })), noHr = rides.map(r => summarize({ ...r, stream: { ...r.stream!, hr: new Float64Array(r.stream!.watts.length).fill(NaN) } }))
-  assert.match(missing(bare, today, false), /has power.*200 W/); assert.doesNotMatch(missing(bare, today, true), /200 W/); assert.match(missing(noHr, today, false), /heart rate strap/); assert.match(missing(all, '2027-03-01', false), /newest ride here is from Dec/)
+  assert.match(missing(bare, today, false), /has power.*goes by effort/); assert.doesNotMatch(missing(bare, today, true), /200 W/); assert.match(missing(noHr, today, false), /heart rate strap/); assert.match(missing(all, '2027-03-01', false), /newest ride here is from Dec/)
   const s = rides[0]!.stream!, short = of({ stream: { ...s, watts: Array.from(s.watts).slice(0, 900), hr: Array.from(s.hr).slice(0, 900), meters: undefined, altitude: undefined, lat: undefined, lng: undefined } as Ride['stream'] })
   assert.match(missing([short], short.date, false), /20 minutes of power.*200 W/)
 })

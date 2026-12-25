@@ -8,7 +8,7 @@ import { day } from '../words.ts'
 import { h } from './dom.ts'
 import { planTime } from './draw-plan.ts'
 import { watts } from './format.ts'
-import { comingWeek, KEEP, readKept, saveKept, targetOf, workoutOn, type Coming } from './plan-choices.ts'
+import { comingWeek, KEEP, readKept, saveKept, targetOf, workoutOn, type Coming, type Kept } from './plan-choices.ts'
 import { goalText } from './plan-words.ts'
 import { rateRide } from './ride-feedback.ts'
 import { go, part, plural, table } from './shared.ts'
@@ -28,13 +28,18 @@ export function compareWeeks(c: Coming, without: Coming) {
   })
 }
 
+/** The same week without one ride. The usual week stays as it is: one ride can move that estimate, and the plan would then change
+ * for a reason that has little to do with the ride, such as more hard days because this one was hard. */
+export const weekWithout = (k: Kept, c: Coming, r: RideSummary, rides: RideSummary[]) =>
+  comingWeek(k, rides.filter(v => v.id !== r.id), { today: state.source.today, ftp: state.source.ftp, guess: state.source.guess, own: state.source.own, id: state.source.id, suggested: c.suggested })
+
 export function rideWeek(r: RideSummary, rides: RideSummary[]) {
   const age = dayOf(state.source.today) - dayOf(r.date)
   if (age < 0 || age > KEEP) return null
   const box = h('div', { class: 'review-week' })
   const status = h('p', { class: 'note', role: 'status', tabindex: -1 })
   function draw(edit = false) {
-    const k = readKept(), c = comingWeek(k), without = comingWeek(k, rides.filter(v => v.id !== r.id))
+    const k = readKept(), c = comingWeek(k), without = weekWithout(k, c, r, rides)
     const compared = compareWeeks(c, without)
     const changes = compared.filter(x => x.current !== x.omitted)
     const type = c.matched.some(v => v.id === r.id) && r.facts?.workout ? workoutId(r.facts.workout) : null
@@ -74,13 +79,13 @@ export function rideWeek(r: RideSummary, rides: RideSummary[]) {
       if (why) feedback.append(h('p', {}, why))
     }
     const range = compared.length ? `${day(compared[0]!.date)} to ${day(compared.at(-1)!.date)}` : ''
-    const summary = changes.length ? `Including this ride changes ${plural(changes.length, 'day')} from ${range}.` :
+    const summary = changes.length ? `This ride changes ${plural(changes.length, 'day')} of your plan from ${range}.` :
       `Your sessions from ${range} stay the same with or without this ride.`
     const first = compared[0]
     const impact = h('div', {}, h('h3', {}, 'Upcoming rides'), h('p', {}, summary),
       changes.length ? table(['Date', 'Without ride', 'Current plan'], changes.map(x => [day(x.date), x.omitted, h('a', { href: go(`plan/${x.date}`) }, x.current)])) :
         first && h('a', { class: 'review-next', href: go(`plan/${first.date}`) }, day(first.date), ' · ', first.current, ' →'),
-      h('p', { class: 'note' }, 'Develo recalculates both weeks with your current settings and compares the dates they share.'),
+      h('p', { class: 'note' }, 'Both weeks use your current settings and the same usual week. Only the dates they share are compared.'),
       h('a', { href: go('plan') }, 'Open your plan'))
     box.replaceChildren(...(feedback.childElementCount ? [feedback] : []), impact)
   }

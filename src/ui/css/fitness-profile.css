@@ -9,7 +9,7 @@
 .fp-highlights { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 36px }
 .fp-highlights:not(:empty) { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ffffff42 }
 .fp-highlights button { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 0 34px 0 0; text-align: left; border: 0; background: none; font-size: 1.03rem; line-height: 1.4; cursor: pointer }
-.fp-highlights b { color: #ffe480; display: block; font-weight: 760; margin-bottom: 4px }
+.fp-highlights b { color: var(--pale-gold); display: block; font-weight: 760; margin-bottom: 4px }
 .fp-highlights button + button { border-left: 1px solid #ffffff42; padding-left: 30px }
 .fp-highlights button span:last-child { position: absolute; right: 2px; top: 0; font-size: 1.3rem }
 .fp-highlights button:hover b { text-decoration: underline; text-underline-offset: 4px }
@@ -42,13 +42,15 @@
 .fp-stem { stroke: var(--soft); stroke-width: 1; stroke-dasharray: 4 3 }
 .fp-tip { position: absolute; top: 14%; background: var(--night); color: #fff; border-radius: 10px; padding: 10px 14px; pointer-events: none; font-size: .86rem; font-variant-numeric: tabular-nums }
 .fp-tip span { display: block; white-space: nowrap }
-.fp-tip b { color: #ffe480 }
+.fp-tip b { color: var(--pale-gold) }
 .fp-durations { display: grid }
+.fp-durations b { display: flex; gap: .25em }
 .fp-durations button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0; border: 0; border-radius: 0 0 9px 9px; background: transparent; font-size: .95rem; cursor: pointer }
 .fp-durations button:is(:hover,[aria-pressed=true]) { background: var(--wash) }
 .fp-durations button[aria-pressed=true] b { color: var(--easy) }
 .fp-durations button[aria-pressed=true] { box-shadow: inset 0 -3px var(--easy) }
 .fp-durations button span { color: var(--soft); font-weight: 600; border-radius: 6px; min-width: 26px; padding: 1px 4px }
+.fp-durations button b span { all: unset }
 .fp-durations span.repeated { background: color-mix(in srgb,var(--workout) 16%,transparent); color: var(--ink) }
 .fp-chart .note { margin: 12px 0 0; max-width: none }
 .fp-detail { border-radius: 15px; background: var(--wash); padding: 20px 24px; font-variant-numeric: tabular-nums }
@@ -98,6 +100,7 @@
   .fp-highlights button { font-size: .95rem }
   .fp-highlights button + button { padding-left: 0; border: 0 }
   .fp-durations button { font-size: .82rem }
+  .fp-durations b { flex-direction: column; align-items: center; gap: 0; line-height: 1.15 }
   .fp-legend { font-size: .84rem; gap: 4px 13px }
   .fp-legend b { display: none }
   .fp-plot text { font-size: 11px }

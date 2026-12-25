@@ -1,7 +1,7 @@
 // Time spent on each stretch or gained against a second ride.
 import { climbSections, climbSplits, sectionStats, type ClimbSection, type SectionStats } from '../calc/climb-splits.ts'
 import type { Climb } from '../calc/climbs.ts'
-import { h } from './dom.ts'
+import { h, unseen } from './dom.ts'
 import type { ClimbPlace } from './draw-climb.ts'
 import { bpm, clock, measure, watts } from './format.ts'
 import './css/climb-splits.css'
@@ -18,7 +18,7 @@ interface Reading { name: string; time: number; stats: SectionStats }
 
 function measurements(readings: Reading[]) {
   const row = (label: string, values: (string | null)[], half = false) => values.some(v => v !== null) &&
-    h('tr', { class: half ? 'split-half' : undefined }, h('th', { scope: 'row' }, label), ...values.map(v => h('td', {}, v ?? '—')))
+    h('tr', { class: half ? 'split-half' : undefined }, h('th', { scope: 'row' }, label), ...values.map(v => h('td', {}, v ?? unseen('None'))))
   const metric = (label: string, key: keyof SectionStats) =>
     row(label, readings.map(({ stats }) => Number.isFinite(stats[key]) ? (key === 'hr' ? bpm : watts)(stats[key]) : null),
       key === 'firstHalf' || key === 'secondHalf')
@@ -70,24 +70,22 @@ export function splits(a: Climb, b: Climb | undefined, first: string, second: st
       : `${range(r)}, ${shown} ${clock(r.first)}` + (other ? `, ${second} ${clock(comparison[i]!.second)}, ${difference(v)}` : '')
     return h('button', {
       type: 'button', class: direction, 'aria-label': label,
-      style: `--amount:${largest ? Math.abs(v) / largest * (other ? 35 : 75) : 0}%`,
+      style: `--amount:${largest ? Math.abs(v) / largest * (other ? 46 : 94) : 0}%`,
       click: jump,
       keydown: (e: KeyboardEvent) => {
-        const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: rows.length - 1 }[e.key]
+        const to = { ArrowLeft: i - 1, ArrowUp: i - 1, ArrowRight: i + 1, ArrowDown: i + 1, Home: 0, End: rows.length - 1 }[e.key]
         if (to === undefined) return
         e.preventDefault()
         const next = buttons[to]
         if (next) { next.focus({ preventScroll: true }); next.click() }
       }
-    }, h('i'), h('b', {}, other && v ? `${v > 0 ? '+' : '−'}${Math.abs(v)}` : String(v)))
+    }, h('span', {}, range(r)), h('span', { class: 'split-track' }, h('i')), h('b', {}, other && v ? `${v > 0 ? '+' : '−'}${Math.abs(v)}` : String(v)))
   })
-  const axis = h('div', { class: 'split-axis', 'aria-hidden': 'true' },
-    ...[0, .25, .5, .75, 1].map(p => h('span', {}, p ? `${at(p)} ${u.far}` : 'Start')))
   const caption = other && options.simulated ? `${second} compared with ${first}` : other ? `${shown} compared with ${second}` : first
   const units = other ? 'Seconds gained (+) or lost (−)' : 'Seconds per section'
   el.append(h('div', { class: 'split-heading' }, h('p', {}, lead), h('p', { class: 'note' }, caption)),
-    h('div', { class: other ? 'split-bars' : 'split-bars single', role: 'group', 'aria-label': `${caption}, ${units}` }, ...buttons),
-    axis, h('p', { class: 'note split-guide' }, `${units}. Select a section to see it on the climb.`),
+    h('div', { class: other ? 'split-rows' : 'split-rows single', role: 'group', 'aria-label': `${caption}, ${units}` }, ...buttons),
+    h('p', { class: 'note split-guide' }, `${units}. Select a section to see it on the climb.`),
     h('div', { class: 'split-details' }, h('div', {}, selected, grade), replay), summary, table)
 
   const stop = place.listen(share => {

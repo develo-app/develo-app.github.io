@@ -54,7 +54,7 @@
 }
 .pace-total span { font-size: .85rem; font-weight: 570; grid-column: 1/-1 }
 .pace-total strong { font-size: 1.85rem; letter-spacing: -.025em }
-.pace-total b { text-align: right; color: #ffdf72; font-size: 1.06rem }
+.pace-total b { text-align: right; color: var(--pale-gold); font-size: 1.06rem }
 .pace-comparison { padding: 10px 14px 12px; display: grid; gap: 6px }
 .pace-comparison > div {
   display: grid; grid-template-columns: minmax(0,1fr) 5ch 9ch 7ch; column-gap: 6px;
@@ -114,7 +114,7 @@
 .pace-bar::before { position: absolute; content: ""; top: 50%; inset-inline: 0; height: 1px; background: color-mix(in srgb, var(--soft) 45%, transparent) }
 .pace-bar i { position: absolute; bottom: 50%; width: 72%; background: var(--easy); height: var(--amount); border-radius: 4px 4px 0 0 }
 .pace-bar.less { align-items: flex-start }
-.pace-bar.less i { top: calc(50% + 1px); background: var(--gold-line); border-radius: 0 0 4px 4px }
+.pace-bar.less i { top: calc(50% + 1px); background: var(--earlier); border-radius: 0 0 4px 4px }
 .pace-axis { font-size: .82rem; color: var(--soft) }
 @container (max-width: 520px) {
   .pace-bars { gap: 2px }

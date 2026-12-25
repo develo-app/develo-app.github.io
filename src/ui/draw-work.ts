@@ -11,11 +11,19 @@ export function shape(blocks: Block[]): SVGElement {
   return s('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'workouts-shape', 'aria-hidden': 'true' }, s('rect', { x: 0, y: H - 7, width: W, height: 7, class: 'rest' }), ...bars.map(([t, secs]) => s('rect', { x: X(t), y: 0, width: Math.max(1.6, X(t + secs) - X(t)), height: H, rx: secs > 45 ? 2 : 0 })))
 }
 
+/** The distance between the numbers on an axis. A short axis that would show a single number gets steps of half the size. */
+export function axisStep(lo: number, hi: number, ticks: number): number {
+  const step = [5, 10, 20, 50, 100].find(k => (hi - lo) / k <= ticks) ?? 200
+  return step > 5 && Math.floor(hi / step) - Math.ceil(lo / step) < 1 ? step / 2 : step
+}
+/** The name under the middle of a gauge, for the room in pixels between its middle and the next label. */
+export const middleName = (room: number) => room < 56 ? '0' : 'No change'
+
 /** `y` is the power of each interval, `hr` the highest heart rate in each, and `end` a short name written where the line ends. */
-export interface Line { name: string; css: 'easy' | 'gold' | 'faint'; end?: string; y: number[]; hr?: number[] }
+export interface Line { name: string; css: 'easy' | 'earlier' | 'faint'; end?: string; y: number[]; hr?: number[] }
 
 /** The main line has solid round dots. The one it is compared with is dashed with open squares, so color is never the only cue. */
-const marker = (x: number, y: number, css: Line['css']) => css === 'gold' ? s('path', { d: `M${x - 5},${y - 5}h10v10h-10z`, class: 'workouts-square' }) : s('circle', { cx: x, cy: y, r: css === 'faint' ? 2.5 : 5, class: `spot ${css}` })
+const marker = (x: number, y: number, css: Line['css']) => css === 'earlier' ? s('path', { d: `M${x - 5},${y - 5}h10v10h-10z`, class: 'workouts-square' }) : s('circle', { cx: x, cy: y, r: css === 'faint' ? 2.5 : 5, class: `spot ${css}` })
 
 /** Power of each interval, and heart rate below it when known. The last line is the one with numbers. */
 export function intervals(lines: Line[], width: number, unit: string): HTMLElement {
@@ -23,13 +31,13 @@ export function intervals(lines: Line[], width: number, unit: string): HTMLEleme
   const beats = main.filter(l => l.hr?.some(Number.isFinite)), X = (i: number) => m.l + (i + 0.5) / n * (w - m.l - m.r), upper = { a: 40, b: 200 + tall }, lower = { a: 244 + tall, b: 314 + tall * 1.4 }, H = (beats.length ? lower.b : upper.b) + 28
   const svg = s('svg', { viewBox: `0 0 ${w} ${H}`, width: w, height: H, role: 'group', 'aria-label': `Power${beats.length ? ' and heart rate' : ''} of each ${unit}. Use the arrow keys to move along.` })
   const scale = (all: number[], least: number, p: { a: number; b: number }, ticks: number) => {
-    const lo0 = Math.min(...all), hi0 = Math.max(...all), half = Math.max(least, (hi0 - lo0) / 2 * 1.12), lo = (lo0 + hi0) / 2 - half, hi = (lo0 + hi0) / 2 + half, step = [5, 10, 20, 50, 100].find(k => (hi - lo) / k <= ticks) ?? 200, Y = (v: number) => p.b - (v - lo) / (hi - lo) * (p.b - p.a)
+    const lo0 = Math.min(...all), hi0 = Math.max(...all), half = Math.max(least, (hi0 - lo0) / 2 * 1.12), lo = (lo0 + hi0) / 2 - half, hi = (lo0 + hi0) / 2 + half, step = axisStep(lo, hi, ticks), Y = (v: number) => p.b - (v - lo) / (hi - lo) * (p.b - p.a)
     for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) svg.append(s('line', { x1: m.l, x2: w - m.r, y1: Y(v), y2: Y(v), class: 'grid' }), s('text', { x: m.l - 8, y: Y(v) + 4, class: 'tick', 'text-anchor': 'end' }, String(v)))
     return Y
   }
   const draw = (l: Line, y: number[], Y: (v: number) => number) => {
     const at = y.flatMap((v, i) => Number.isFinite(v) ? [[X(i), Y(v)] as const] : [])
-    svg.append(s('polyline', { points: at.map(p => p.join()).join(' '), class: `curve ${l.css}${l.css === 'gold' ? ' workouts-dash' : ''}` }), ...at.map(([cx, cy]) => marker(cx, cy, l.css)))
+    svg.append(s('polyline', { points: at.map(p => p.join()).join(' '), class: `curve ${l.css}${l.css === 'earlier' ? ' workouts-dash' : ''}` }), ...at.map(([cx, cy]) => marker(cx, cy, l.css)))
   }
   svg.append(s('text', { x: 4, y: 12, class: 'tick' }, 'Watts'))
   const Y = scale(lines.flatMap(l => l.y), 15, upper, 5)
@@ -53,7 +61,7 @@ export function intervals(lines: Line[], width: number, unit: string): HTMLEleme
     const say = [...main].reverse().flatMap(l => l.y[i] === undefined ? [] : [`${l.name}: ${Math.round(l.y[i]!)} W${Number.isFinite(l.hr?.[i]) ? `, ${Math.round(l.hr![i]!)} bpm` : ''}`]), el = s('g', { class: 'workouts-column', role: 'img', 'aria-label': `${word} ${i + 1}. ${say.join('. ')}` }, s('line', { x1: X(i), x2: X(i), y1: upper.a - 8, y2: H - 24 }))
     svg.prepend(el); return { x: X(i), y: upper.a + 10, el, tip: [h('b', {}, `${word} ${i + 1}`), ...say.flatMap(t => [h('br'), t])] }
   })
-  const named = [...main].reverse(), box = h('div', { class: 'chart workouts-intervals' }, h('ul', { class: 'key' }, ...named.map(l => h('li', {}, h('i', { class: `line ${l.css}${l.css === 'gold' ? ' workouts-dashed' : ''}` }), l.name)), others.length > 0 && h('li', {}, h('i', { class: others.length > 5 ? 'workouts-range' : 'line faint' }), others.length > 5 ? `Range of ${others.length} others` : 'Others')), svg)
+  const named = [...main].reverse(), box = h('div', { class: 'chart workouts-intervals' }, h('ul', { class: 'key' }, ...named.map(l => h('li', {}, h('i', { class: `line ${l.css}${l.css === 'earlier' ? ' workouts-dashed' : ''}` }), l.name)), others.length > 0 && h('li', {}, h('i', { class: others.length > 5 ? 'workouts-range' : 'line faint' }), others.length > 5 ? `Range of ${others.length} others` : 'Others')), svg)
   box.append(explore(svg, spots, w, 0)); return box
 }
 
@@ -85,15 +93,16 @@ export function sessions(all: Session[], width: number, pick: (id: string) => vo
 }
 
 /** The change in watts with its likely range, against the size needed for a clear answer. `reach` sets the scale, so two gauges can share one. */
-export function gauge(change: number, likely: number, needed: number, width: number, clear: boolean, reach = Math.max(Math.abs(change) + likely, needed) * 1.18): SVGElement {
+export function gauge(change: number, likely: number, needed: number, width: number, clear: boolean, reach = Math.max(Math.abs(change) + likely, needed) * 1.18, range = ''): SVGElement {
   const H = 138, w = width, X = (v: number) => w / 2 + v / reach * (w / 2 - 8), y = 60, need = Math.ceil(needed), signed = `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(Math.round(change))} W`
-  // The range is left out of the spoken version of an unclear answer: in words, one that leaves out zero would read as an answer.
-  const svg = s('svg', { viewBox: `0 0 ${w} ${H}`, width: w, height: H, class: 'better-gauge', role: 'img', 'aria-label': `The change so far is ${Math.round(change)} watts${clear ? `, most likely between ${Math.round(change - likely)} and ${Math.round(change + likely)}` : ''}. A clear answer needs about ${need} watts either way.` })
+  const svg = s('svg', { viewBox: `0 0 ${w} ${H}`, width: w, height: H, class: 'better-gauge', role: 'img', 'aria-label': `The change so far is ${Math.round(change)} watts${range && `, and it is likely ${range}`}. A clear answer needs about ${need} watts either way.` })
   const a = X(-needed), b = X(needed), box = (x: number, to: number, css: string) => s('rect', { x, y: y - 18, width: Math.max(0, to - x), height: 36, class: css })
   svg.append(box(0, a - 1.5, 'down'), box(a + 1.5, b - 1.5, 'middle'), box(b + 1.5, w, 'up'), s('line', { x1: X(0), x2: X(0), y1: y - 18, y2: y + 18, class: 'zero' }))
   svg.append(s('line', { x1: X(change - likely), x2: X(change + likely), y1: y, y2: y, class: 'likely' }), s('circle', { cx: X(change), cy: y, r: 12, class: 'now' }), s('text', { x: Math.min(Math.max(X(change), 34), w - 34), y: 28, class: 'big', 'text-anchor': 'middle' }, signed))
   const under = (x: number, text: string, anchor = 'middle') => s('text', { x, y: 98, class: 'tick', 'text-anchor': anchor }, text)
-  svg.append(...[under(a, `−${need} W`), under(X(0), 'No change'), under(b, `+${need} W`), s('text', { x: 0, y: 124, class: 'zone' }, '▼ Slipping'), clear ? null : s('text', { x: X(0), y: 124, class: 'zone', 'text-anchor': 'middle' }, "Can't tell"), s('text', { x: w, y: 124, class: 'zone', 'text-anchor': 'end' }, 'Better ▲')].filter(v => v !== null))
+  // On a phone the middle part can be too narrow for its three labels.
+  const room = b - X(0), tight = room < 24
+  svg.append(...[under(a, `−${need} W`, tight ? 'end' : 'middle'), under(X(0), middleName(room)), under(b, `+${need} W`, tight ? 'start' : 'middle'), s('text', { x: 0, y: 124, class: 'zone' }, '▼ Slipping'), clear ? null : s('text', { x: X(0), y: 124, class: 'zone', 'text-anchor': 'middle' }, 'Too close to call'), s('text', { x: w, y: 124, class: 'zone', 'text-anchor': 'end' }, 'Better ▲')].filter(v => v !== null))
   return svg
 }
 

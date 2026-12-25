@@ -15,7 +15,7 @@ const paper = (url: string, title: string) => h('a', { href: url, target: '_blan
 
 function ftpDetail(data: Estimates, plan: number) {
   const { rolling, twenty, ftp20, longer } = data
-  return h('div', {}, h('h3', {}, 'Functional threshold power'),
+  return h('div', {}, h('h3', {}, 'FTP'),
     rolling && h('p', {}, `Intervals.icu reported a rolling estimate of ${watts(rolling.watts)} on ${day(rolling.date, true)}. It covers indoor and outdoor riding.`),
     h('p', {}, 'Your ', h('a', { href: go('settings') }, 'training settings'), ` use ${watts(plan)}. Viewing these estimates leaves your zones and workout targets unchanged.`),
     ftp20 !== null && twenty ? h('p', {}, `The 20-minute estimate is ${watts(ftp20)}. It uses 95% of your best effort in this setting, `,
@@ -43,7 +43,7 @@ function modelDetail(data: Estimates, reserve: boolean) {
   } else {
     const cp = model.pairs.map(p => p.cp), w = model.pairs.map(p => p.reserve)
     panel.append(h('div', { class: 'pe-efforts' }, ...model.efforts.map(e => ride(e))),
-      h('p', {}, `Leaving out one day at a time gives ${Math.round(Math.min(...cp))}–${watts(Math.max(...cp))} for CP and ${Math.round(Math.min(...w))}–${work(Math.max(...w))} for W′. This spread shows how sensitive the estimates are to your choice of rides.`))
+      h('p', {}, `Leaving out one day at a time gives ${Math.round(Math.min(...cp))} to ${watts(Math.max(...cp))} for CP and ${Math.round(Math.min(...w))} to ${work(Math.max(...w))} for W′. This spread shows how sensitive the estimates are to your choice of rides.`))
   }
   panel.append(h('p', { class: 'note' }, 'Develo uses ',
     paper('https://pubmed.ncbi.nlm.nih.gov/24022574/', '3, 7 and 12 minutes'),
@@ -75,7 +75,7 @@ export function estimatePanel(data: Estimates, plan: number) {
     const kg = preview ? weight.valueAsNumber : five?.ride.weightKg
     const value = five && compoundScore(five.watts, kg)
     const button = buttons.get('score')!
-    button.querySelector('b')!.textContent = value ? Math.round(value.score).toLocaleString('en-US') : '—'
+    button.querySelector('b')!.textContent = value ? Math.round(value.score).toLocaleString('en-US') : 'None yet'
     button.querySelector('small')!.textContent = value ? `${preview ? 'Preview' : '5 min'} · ${value.relative.toFixed(2)} W/kg` :
       !five ? 'No recent effort' : 'Enter rider weight'
     readout.textContent = value ? `${five!.watts.toFixed(2)} W × ${value.relative.toFixed(3)} W/kg ≈ ${Math.round(value.score).toLocaleString('en-US')} W²/kg` :
@@ -92,14 +92,14 @@ export function estimatePanel(data: Estimates, plan: number) {
       click: () => open(key) }, h('span', {}, label), h('b', {}, value), h('small', {}, context))
     grid.append(b); buttons.set(key, b)
   }
-  add('ftp', 'FTP estimate', ftp === null ? '—' : watts(ftp), rolling ? `Intervals.icu · ${day(rolling.date)}` : ftp ? '20 min × 95%' : 'Needs a recent effort')
+  add('ftp', 'FTP estimate', ftp === null ? 'None yet' : watts(ftp), rolling ? `Intervals.icu · ${day(rolling.date)}` : ftp ? '20 min × 95%' : 'Needs a recent effort')
   const why = critical.reason === 'shape' ? 'Poor fit' : critical.reason === 'dates' ? 'Needs separate days' : 'Needs stronger evidence'
-  add('cp', 'Critical power', critical.reason === null ? watts(critical.cp) : '—', critical.reason === null ? 'CP from 3 ride days' : why)
-  add('work', 'W′ estimate', critical.reason === null ? work(critical.reserve) : '—', critical.reason === null ? 'Work above CP' : why)
+  add('cp', 'Critical power', critical.reason === null ? watts(critical.cp) : 'None yet', critical.reason === null ? 'CP from 3 ride days' : why)
+  add('work', 'W′ estimate', critical.reason === null ? work(critical.reserve) : 'None yet', critical.reason === null ? 'Work above CP' : why)
   add('score', 'Compound score', '', '')
   updateScore()
   return h('section', { class: 'pe', 'aria-label': 'Current power estimates' },
     h('div', { class: 'fp-heading' }, h('h2', {}, 'Current estimates'),
-      h('span', {}, `${day(from, true)} – ${day(today, true)} · ${data.indoor ? 'Indoor' : 'Outdoor'} efforts${rolling ? ' · FTP across all rides' : ''}`)),
+      h('span', {}, `${day(from, true)} to ${day(today, true)} · ${data.indoor ? 'Indoor' : 'Outdoor'} efforts${rolling ? ' · FTP across all rides' : ''}`)),
     grid, panel)
 }

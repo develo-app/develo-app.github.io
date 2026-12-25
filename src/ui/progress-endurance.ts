@@ -3,7 +3,7 @@ import type { Reading, TrainingBlock } from '../calc/progress.ts'
 import { day } from '../words.ts'
 import { h, s } from './dom.ts'
 import { bpm, hours, inUnits, temperature, watts } from './format.ts'
-import { directionGuide, progressChange, type ComparisonMetric } from './progress-change.ts'
+import { directionGuide, progressChange } from './progress-change.ts'
 import { go, note, plural } from './shared.ts'
 import { meterOf, meterScopeOf } from './settings.ts'
 import { state } from './state.ts'
@@ -14,14 +14,9 @@ interface Point { name: string; label: string; values: Pair<number | null> }
 const periodClass = (i: number) => i ? 'earlier' : 'recent'
 const when = (i: number) => i ? 'Earlier' : 'Recent'
 const mark = (i: number) => h('i', { class: `progress-key ${periodClass(i)}`, 'aria-hidden': 'true' })
-const print = (key: Measure, n: number | null) => n === null ? '—' : key === 'efficiency' ? watts(n) : n < 60 ? `${n} s` : hours(n / 60)
+const print = (key: Measure, n: number | null) => n === null ? 'No reading' : key === 'efficiency' ? watts(n) : n < 60 ? `${n} s` : hours(n / 60)
 const link = (v: Reading['ride']) => go(`ride/${encodeURIComponent(v.id)}`)
 const warmth = (v: number | null) => v === null ? 'No temperature' : temperature(inUnits(32 + v * 1.8, v))
-
-function guide(key: ComparisonMetric) {
-  const { arrow, title } = directionGuide[key]
-  return h('p', { class: 'end-guide' }, arrow && h('span', { 'aria-hidden': 'true' }, arrow), h('strong', {}, title))
-}
 
 function changeLabel(change: string | null) {
   return change && h('div', { class: 'end-delta' }, h('span', {}, 'Change'), h('b', {}, change))
@@ -66,8 +61,7 @@ function plot(name: string, points: Point[], unit: string, preferred: number, ch
         const next = Math.max(0, Math.min(points.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)))
         buttons[next]!.focus({ preventScroll: true }); select(next)
       } },
-      h('span', { class: 'end-column' }, p.values.every(v => v === null) && h('span', { class: 'end-empty' }, '—'),
-        ...p.values.map((v, j) => v !== null && h('i', { class: periodClass(j), style: `top:${y(v)}%` }))),
+      h('span', { class: 'end-column' }, ...p.values.map((v, j) => v !== null && h('i', { class: periodClass(j), style: `top:${y(v)}%` }))),
       h('b', {}, p.label))
   })
   function select(i: number) {
@@ -98,8 +92,8 @@ function weekly(blocks: Pair<TrainingBlock>, hr: number, choice: EnduranceChoice
     const mixed = power && spansMeter(rows.flat(), meter.date, meter.scope)
     const brief = power ? Number.isFinite(hr) ? `Each ride counts once. The value is its median power over steady three-minute stretches within 3 bpm of ${bpm(hr)}.` :
       'More steady riding with heart rate is needed to choose a reference.' : metric === 'time' ?
-      'Time at 55% to under 75% of each ride’s threshold, measured in 30-second averages.' :
-      'Median duration at 55% to under 75% of threshold. A gap breaks the stretch.'
+      'Time at 55% to under 75% of your FTP at the time of each ride, measured in 30-second averages.' :
+      'Median duration at 55% to under 75% of your FTP. A gap breaks the stretch.'
     const change = mixed ? null : progressChange(metric, values[0]!, values[1]!)
     const summary = h('div', { class: 'end-values' }, ...values.map((n, i) => h('div', {},
       h('span', {}, mark(i), when(i)), h('b', {}, print(metric, n)), h('small', {}, plural(rows[i]!.length, 'ride')))), changeLabel(change))
@@ -114,7 +108,7 @@ function weekly(blocks: Pair<TrainingBlock>, hr: number, choice: EnduranceChoice
       const sides = weeks.map(w => w[i]!), count = sides.reduce((n, side) => n + side.entries.length, 0)
       const weekChange = mixed && spansMeter(sides.flatMap(v => v.entries), meter.date, meter.scope) ? null : progressChange(metric, sides[0]!.value, sides[1]!.value)
       details.replaceChildren(h('div', { class: 'end-days' }, ...sides.map((v, j) => h('div', {},
-        h('span', {}, mark(j), day(v.from), ' – ', day(v.to)), h('b', {}, print(metric, v.value)))), changeLabel(weekChange)),
+        h('span', {}, mark(j), day(v.from), ' to ', day(v.to)), h('b', {}, print(metric, v.value)))), changeLabel(weekChange)),
         ...(count ? [h('details', {}, h('summary', {}, `View ${plural(count, 'ride')} from week ${i + 1}`),
           ...sides.flatMap((v, j) => v.entries.map(r => h('a', { href: link(r.ride) },
             h('span', {}, mark(j), day(r.ride.date, true), ' · ', r.ride.name), h('b', {}, print(metric, r.value))))))] : [note('No eligible rides this week.')]))
@@ -129,8 +123,8 @@ function weekly(blocks: Pair<TrainingBlock>, hr: number, choice: EnduranceChoice
       }))))
     const message = mixed ? h('p', { class: 'end-meter' },
       h('strong', {}, `Your ${meterName(meter.scope)} changed on ${day(meter.date!, true)}.`),
-      ' The difference in recorded watts may partly reflect the change in equipment.') : guide(metric)
-    body.replaceChildren(message, note(brief), summary,
+      ' The difference in recorded watts may partly reflect the change in equipment.') : null
+    body.replaceChildren(...(message ? [message] : []), note(mixed ? brief : `${brief} ${directionGuide[metric]}`), summary,
       ...(rows.some(v => v.length) ? [h('div', { class: 'end-caption' }, `${power ? 'Watts' : 'Minutes'} by week in each block`), chart, details] : [note('No matching readings for these dates. Try another measure or a longer period.')]),
       ...(blocks.some(b => b.rides.some(r => r.indoor)) && blocks.some(b => b.rides.some(r => !r.indoor)) ? [split] : []))
   }
@@ -189,7 +183,7 @@ function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter:
   } })
   function draw() {
     const bands = pulseByPower(blocks[0], blocks[1], source.ftp, meter.date, strict.checked, meter.scope)
-    if (!bands.length) return wrap.replaceChildren(note('Set your threshold power to choose an endurance range.'))
+    if (!bands.length) return wrap.replaceChildren(note('Set your FTP to choose an endurance range.'))
     const start = bands[0]!.w, end = bands.at(-1)!.w, best = bands[suggestedBand(bands)]!, home = best.w
     if (!best.recent) {
       const blocked = bands.some(b => b.pairs.length + b.meterLoss >= MIN_PAIRS)
@@ -252,7 +246,7 @@ function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter:
     chart.addEventListener('pointerdown', e => { chart.setPointerCapture(e.pointerId); slide(e) })
     chart.addEventListener('pointermove', e => { if (chart.hasPointerCapture(e.pointerId)) slide(e) })
     update()
-    wrap.replaceChildren(guide('pulse'), note('Each pair compares a recent day with an earlier day within 3 W. Gaps mean fewer than three pairs matched.'),
+    wrap.replaceChildren(note(`Each pair compares a recent day with an earlier day within 3 W. Gaps mean fewer than three pairs matched. ${directionGuide.pulse}`),
       h('div', { class: 'end-adjust' }, target, reset), el,
       h('div', { class: 'end-slider' }, range, h('span', {}, watts(start)), h('span', {}, watts(end))), value)
   }
@@ -260,7 +254,7 @@ function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter:
   return h('div', { class: 'end-panel pulse-panel' }, h('div', { class: 'progress-heading' }, h('h4', {}, 'Heart rate by power'), legend()),
     wrap, h('label', { class: 'end-match' }, strict, `Match temperatures within ${distance}`),
     h('details', { class: 'end-method' }, h('summary', {}, 'How the rides match'),
-      h('p', {}, `Both blocks use the same 10 W window. The slider stays within 55% to under 75% of your current ${watts(source.ftp)} threshold. The suggested wattage favors windows with six or more pairs. Ties go to the window closest to the center of the range. If no window has six pairs, it uses the largest number available. You need at least three pairs.`),
+      h('p', {}, `Both blocks use the same 10 W window. The slider stays within 55% to under 75% of your current FTP of ${watts(source.ftp)}. The suggested wattage favors windows with six or more pairs. Ties go to the window closest to the center of the range. If no window has six pairs, it uses the largest number available. You need at least three pairs.`),
       h('p', {}, 'Each ride contributes the median power and heart rate of its steady three-minute stretches in the window. Each date contributes one ride. Partners must be within 3 W and both indoors or both outdoors. Each point averages the matched days.'),
       date && h('p', {}, `Your ${meterName(meter.scope)} changed on ${date}. Pairs across that date are left out${meter.scope === 'all' ? '' : ' for ' + meter.scope + ' rides'}. `, h('a', { href: go('settings') }, 'Meter settings')),
       h('p', {}, 'Temperature matching requires readings on both rides. Without it, heat can differ between periods. In a study of 10 trained men cycling at a steady power, heart rate rose 11% between minutes 15 and 45 in the heat and 2% in cool air. Neighboring points share rides, and the mix can change across watts. Treat the difference as a description of those rides.'),

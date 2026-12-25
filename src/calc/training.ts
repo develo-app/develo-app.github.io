@@ -32,7 +32,7 @@ export type History = Record<Interval, GoalSession[]>
 export interface Recommendation {
   advice?: string
   options: Interval[]
-  reason: 'chosen' | 'favorite' | 'consistent' | 'familiar' | 'time' | 'usual' | 'goal' | 'moved' | 'lighter' | 'different' | 'recover' | 'taper' | 'unavailable'
+  reason: 'chosen' | 'favorite' | 'consistent' | 'familiar' | 'time' | 'usual' | 'goal' | 'moved' | 'lighter' | 'longer' | 'different' | 'recover' | 'taper' | 'unavailable'
   minutes: number
 }
 export const trainingDefaults = (): Training => ({ focus: 'usual', experience: 'regular', where: 'both', noSprints: false, useHistory: true, favorite: null, avoid: [], power: {} })
@@ -67,12 +67,17 @@ export function riderPower(rides: RideSummary[], t: Training, today: string): Ph
   }
   return p
 }
+/** Two full 3 x 12 min in a row, held to the end, open the workout with a fourth interval. */
+export function readyForLonger(history: History) {
+  const two = history.twelve.slice(-2); return two.length === 2 && two.every(s => s.planned === LIBRARY.twelve.blocks && heldAttempt('twelve', s))
+}
 export function allowed(t: Training, history: History): Interval[] {
   if (t.experience === 'new') return []
   return FORMATS[t.focus].filter(id => {
     if (t.avoid.includes(id) || t.noSprints && LIBRARY[id].sprint) return false
     if (id === 'embedded' || id === 'long') {
       const last = history[id].at(-1)
+      if (id === 'long' && !last) return readyForLonger(history)
       return (id !== 'embedded' || t.experience === 'racer') && !!last && last.planned === LIBRARY[id].blocks && finished(last)
     }
     return true
@@ -109,7 +114,7 @@ function latest(history: History, id: Interval, date: number) {
 function difficult(s: GoalSession | undefined, id: Interval, date: number) {
   // A hard sprint is expected, and so is riding decreasing intervals until the power drops. Do not treat the effort rating alone as a failure.
   if (!s || s.why === 'other' || date - dayOf(s.date) > GOAL.every) return false
-  return s.why === 'tooHard' || !finished(s) || !LIBRARY[id].sprint && id !== 'down' && (s.effort ?? 0) >= (s.feel ? 10 : GOAL.tooHard)
+  return s.why === 'tooHard' || !finished(s) || !LIBRARY[id].sprint && id !== 'down' && !s.feel && (s.effort ?? 0) >= GOAL.tooHard
 }
 // Only substitute a shorter effort of a similar kind after an unsuccessful
 // ride. An unfamiliar format with more work is a poor recovery choice.
@@ -173,6 +178,7 @@ export function selectWorkouts(days: AdaptedDay[], t: Training, picks: Record<st
       reason = choice ? 'lighter' : 'recover'
     } else if (fits(t.favorite)) { choice = t.favorite; reason = 'favorite' }
     else if (usual && fits(original)) { choice = original; reason = 'usual' }
+    else if (t.focus === 'sustain' && t.useHistory && !taper && fits('long') && !records.long.attempts.length && d.why !== 'moved' && !from && daysSinceHard(done, d.date) > 2) { choice = 'long'; reason = 'longer' }
     else if (!usual && first && (!familiar || familiar === first) && used(first) && fits(second) && !used(second) && !struggled(second)) {
       choice = second; reason = 'different'
     } else if (familiar) { choice = familiar; reason = records[familiar].consecutive >= 2 ? 'consistent' : 'familiar' }

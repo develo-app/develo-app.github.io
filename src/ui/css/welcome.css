@@ -4,8 +4,7 @@
 .welcome-hero .lead { max-width: 74ch; margin: 0 }
 .welcome-hero + .wrap.body { padding-top: 22px }
 header .brand + .settings-way { margin-left: auto }   /* where the choice of a rider is on other pages */
-.welcome-jump { margin-top: 18px }
-@media (min-width: 901px) { .welcome-jump { display: none } }
+.welcome-jump { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 18px } .welcome-jump .quiet { box-shadow: inset 0 0 0 2px currentColor }
 
 .welcome-pictures { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 41%); gap: 0 48px }
 .welcome-pictures section { margin-bottom: 22px }

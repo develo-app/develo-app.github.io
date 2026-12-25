@@ -12,6 +12,7 @@
     "replay": "node check/replay.ts",
     "recognition": "node check/recognition.ts",
     "local": "node check/import_local.ts",
+    "welcome": "node check/make_welcome.ts",
     "fixtures": "Rscript check/make_fixtures.R"
   },
   "devDependencies": {

@@ -4,7 +4,7 @@ import { h, s } from './dom.ts'
 import { span, watts } from './format.ts'
 import { go, plural } from './shared.ts'
 
-const label = (seconds: number) => seconds < 60 ? `${seconds}s` : `${seconds / 60}m`
+const label = (seconds: number) => seconds < 60 ? [String(seconds), 's'] : [String(seconds / 60), 'min']
 export const durationName = (seconds: number) => seconds < 60 ? `${seconds}-second` : `${seconds / 60}-minute`
 export const rideUrl = (id: string, part = '') => go(`ride/${encodeURIComponent(id)}/profile${part ? '/' + part : ''}`)
 
@@ -78,7 +78,7 @@ export function powerByDuration(profile: FitnessProfile, width: number, initial:
       if (next < 0) return
       e.preventDefault(); choose(next); buttons[next]!.focus()
     }
-  }, h('b', {}, label(p.seconds)), h('span', { class: p.near >= 2 ? 'repeated' : '' }, p.recent.length ? String(p.near) : '–')))
+  }, h('b', {}, ...label(p.seconds).map(t => h('span', {}, t))), h('span', { class: p.near >= 2 ? 'repeated' : '' }, p.recent.length ? String(p.near) : '')))
   choices.append(...buttons)
 
   function choose(i: number) {

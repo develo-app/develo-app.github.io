@@ -30,7 +30,7 @@
 .review-delta { min-width: 52px; text-align: right; color: var(--soft); font-size: .88rem }
 .review-bar { position: relative; flex: 1; height: 10px; background: var(--wash); border-radius: 3px }
 .review-bar i { display: block; height: 100%; background: var(--easy); border-radius: 3px }
-.review-bar .review-tick { position: absolute; top: -4px; height: 18px; width: 3px; background: var(--gold-line); transform: translateX(-50%); box-shadow: 0 0 0 1px var(--card) }
+.review-bar .review-tick { position: absolute; top: -4px; height: 18px; width: 3px; background: var(--ink); transform: translateX(-50%); box-shadow: 0 0 0 1px var(--card) }
 .review-hint { margin: 10px 0 6px }
 .review-side summary { padding: 6px 0; font-weight: 600; cursor: pointer; text-decoration: underline }
 .review-source { margin-top: 6px; overflow-wrap: anywhere }

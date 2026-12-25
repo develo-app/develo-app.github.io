@@ -90,8 +90,8 @@ test('the last session of a type comes from the past year, and races are left ou
 })
 test('the suggested week follows the last eight full weeks', () => {
   const rides = Array.from({ length: 8 }, (_, k) => dayOf('2026-12-07') - 7 * k).flatMap(m => [ride(isoOf(m + 1), 75, '8 min'), ride(isoOf(m + 3), 60), ride(isoOf(m + 5), 120, undefined, true)])
-  assert.deepEqual(suggestWeek([...rides, ride('2026-12-15', 400), ride('2026-01-05', 900)], '2026-12-16'), { weeks: 8, hardDays: 2, week: { hours: [0, 1.25, 0, 1, 0, 2, 0], total: 4.25, longest: 2, most: 2, hardDays: ['Tue', 'Sat'] } })
-  assert.deepEqual(suggestWeek([], '2026-12-16'), { weeks: 0, hardDays: 0, week: STARTER })
+  assert.deepEqual(suggestWeek([...rides, ride('2026-12-15', 400), ride('2026-01-05', 900)], '2026-12-16'), { general: false, weeks: 8, hardDays: 2, week: { hours: [0, 1.25, 0, 1, 0, 2, 0], total: 4.25, longest: 2, most: 2, hardDays: ['Tue', 'Sat'] } })
+  assert.deepEqual(suggestWeek([], '2026-12-16'), { general: true, weeks: 0, hardDays: 0, week: { ...STARTER, most: 1, hardDays: ['Sat'] } })
 })
 
 test('commutes do not count, and enough time above threshold makes a day hard', () => {

@@ -14,7 +14,7 @@
 <main>
 <div class="hero"><div class="wrap"><h1>Privacy</h1><p class="lead">Develo runs in your browser. Your rides and settings are kept on your device and are not sent to Develo.</p></div></div>
 <div class="wrap body">
-<p class="note">Last changed December 24, 2026</p>
+<p class="note">Last changed December 25, 2026</p>
 
 <section>
 <h2>Who runs Develo</h2>
@@ -23,35 +23,43 @@
 
 <section>
 <h2>Opening ride files</h2>
-<p>Ride files are read in your browser and are not uploaded. Develo reads the power, heart rate, cadence, speed, distance, elevation, temperature, and GPS positions in them, with the date and the device. The files themselves are not kept or changed.</p>
+<p>Ride files are read in your browser and are not uploaded. Develo reads the power, heart rate, cadence, speed, distance, elevation, temperature, breathing rate, and GPS positions in them, with the date, the name, the sport, and the device. The files themselves are not kept or changed.</p>
 </section>
 
 <section>
 <h2>Connecting intervals.icu</h2>
 <p>You sign in on the intervals.icu website, so Develo never sees your password. Intervals.icu then asks whether Develo may read your activities. Develo asks for permission to read them and cannot change anything in your account.</p>
-<p>These details are read from your cycling activities:</p>
+<p>To find your bike rides, Develo asks for the list of all your activities, including runs and other sports. The list holds these details of each activity:</p>
 <ul>
 <li>name, date, type, tags, and duration</li>
+<li>whether it is marked as a race, a commute, or an indoor ride</li>
+<li>FTP and body weight saved with it</li>
+<li>the service and device it came from, and which measurements were recorded</li>
+</ul>
+<p>Develo then uses only the bike rides. From the other activities it keeps the date of the newest one, and the dates of those whose details intervals.icu does not pass on. The rest is dropped once the list has been read.</p>
+<p>For bike rides only, Develo also downloads the recordings:</p>
+<ul>
 <li>power, heart rate, cadence, speed, distance, elevation, temperature, and breathing rate, where recorded</li>
 <li>GPS positions, where recorded</li>
-<li>threshold power and body weight saved with each activity</li>
-<li>the service and device each activity came from</li>
 </ul>
-<p>They are used to show your rides, find workouts and climbs, track changes in fitness, and suggest a weekly plan. They go straight from intervals.icu to your browser.</p>
+<p>These details are used to show your rides, find workouts and climbs, track changes in fitness, and suggest a weekly plan. They go straight from intervals.icu to your browser.</p>
 </section>
 
 <section>
 <h2>What is kept, and where</h2>
 <p>All of this is kept in your browser, on your device:</p>
 <ul>
-<li>summaries of your rides, with the device that recorded them</li>
-<li>for rides from files, the power of every second and the heart rate of every five seconds</li>
+<li>the name, date, start time, and duration of each ride, the device that recorded it, and what Develo works out from it, such as best efforts, workouts, and climbs</li>
+<li>the power of the whole ride for every five seconds, and for every second in rides with short repeats and in all rides from files</li>
+<li>the heart rate, cadence, speed, elevation, temperature, and breathing rate over the whole ride, as averages over steps that are longer in longer rides, and for rides from files also the heart rate for every five seconds</li>
 <li>the part of the GPS track that covers each climb</li>
+<li>for rides from intervals.icu, the FTP and body weight saved with each ride, and the workout type from its tags</li>
 <li>the key that lets Develo read your intervals.icu activities, with your intervals.icu name and athlete number</li>
-<li>your settings, including threshold power, climb names, rides marked as races, plan choices, days marked sick or tired, and ratings of workouts</li>
+<li>how far the download has come, the FTP estimates of intervals.icu for each day, and the dates of rides without a usable recording and of activities whose details intervals.icu does not pass on</li>
+<li>your settings, including FTP, climb names, rides marked as races, events and other plan choices, days marked sick or tired, answers about fatigue and sore legs, ratings of workouts, and the climb comparisons you opened</li>
 </ul>
 <p>It stays there until you delete it. A browser can also delete it, for example when you clear its history or it runs out of space. Safari deletes it after seven days of use without a visit to Develo. Anyone who can use your browser can see it.</p>
-<p>The settings file you can download holds a copy of your settings. It can include days marked sick, ride IDs, and the start and end positions of climbs you named.</p>
+<p>The settings file you can download holds a copy of your settings. It can include days marked sick, answers about fatigue and sore legs, ride IDs, and the start and end positions of climbs you named.</p>
 </section>
 
 <section>

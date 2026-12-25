@@ -5,9 +5,9 @@
 .now-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 48px } @media (max-width: 860px) { .now-pair { grid-template-columns: minmax(0, 1fr) } }
 .now-pair .figures { gap: 8px 28px; margin-bottom: 4px } .now-pair .figures b { font-size: 1.5rem } .now-pair .figures div:not(:first-child) b { font-weight: 600; color: var(--soft) }
 
-.now-trend .chart svg { touch-action: pan-y } .now-label { font-size: .9rem; font-weight: 600; margin: 0 0 2px } .now-trend .key { color: #ffffffe6; margin: 6px 0 0 } .now-trend .key b { white-space: nowrap }
-.now-week.rest { fill: #ffffff8c; background: #ffffff8c } .now-week.earlier { fill: var(--blue); stroke: #fff; stroke-width: 1.8; background: none; box-shadow: inset 0 0 0 2px #fff } .now-week.recent { fill: var(--gold); background: var(--gold) }
-.now-average { stroke-width: 4; stroke-linecap: round } .now-average.earlier { stroke: #fff } .now-average.recent { stroke: var(--gold) }
+.now-trend .chart svg { touch-action: pan-y } .now-label { font-size: .9rem; font-weight: 600; margin: 0 0 2px } .now-trend .key { margin: 6px 0 0 } .now-trend .key b { white-space: nowrap }
+.now-week.rest { fill: var(--other); background: var(--other) } .now-week.earlier { fill: var(--card); stroke: var(--earlier); stroke-width: 1.8; background: none; box-shadow: inset 0 0 0 2px var(--earlier) } .now-week.recent { fill: var(--easy); background: var(--easy) }
+.now-average { stroke-width: 4; stroke-linecap: round } .now-average.earlier { stroke: var(--earlier) } .now-average.recent { stroke: var(--easy) }
 .now-ring { fill: none; stroke: currentcolor; stroke-width: 2.5; pointer-events: none } .now-trend svg, .now-pair svg { -webkit-tap-highlight-color: transparent } .now-opens { cursor: pointer } .tip.now-above { transform: translate(-50%, -100%) }
 
 .now-past { fill: none; stroke: var(--other); stroke-width: 1.4; opacity: .55; stroke-linejoin: round } .now-usual { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-dasharray: 6 5 } .now-usual-dot { fill: var(--ink) } .key i.now-dash { width: 22px; height: 0; border-radius: 0; border-top: 3px dashed var(--ink) }

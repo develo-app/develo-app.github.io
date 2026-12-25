@@ -21,11 +21,11 @@
 /* Markers on the middle of the road: a solid bead, and a larger ring for the compared attempt, so both show when they are at the same place. */
 .climb3d-mark { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; z-index: 2; --size: 16px } .climb3d-mark.ring { --size: 28px } .large .climb3d-mark { --size: 18px } .large .climb3d-mark.ring { --size: 32px }
 .climb3d-mark b { position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); border-radius: 50% }
-.climb3d-mark.bead b { background: var(--gold); border: 2px solid #fff; box-shadow: 0 0 0 1.5px #12142b, 0 2px 6px 1px #0a0c1c80 } .climb3d-mark.bead.plain b { background: #12142b } .climb3d-mark.bead.easy b { background: #2f62ff }
-.climb3d-mark.ring b { border: 4px solid #2f62ff; box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff, 0 2px 7px 2px #0a0c1c66 } .climb3d-mark.ring.gold b { border-color: var(--gold) } .climb3d-mark.ring.plain b { border-color: #12142b }
-.climb3d-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50% } i.climb3d-dot.bead { margin: 0 1px; width: 10px; height: 10px; background: var(--gold); box-shadow: 0 0 0 1.5px #12142b } i.climb3d-dot.bead.easy { background: #2f62ff; box-shadow: 0 0 0 1px #fff, 0 0 0 2px #12142b } i.climb3d-dot.bead.plain { background: #12142b; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #12142b } i.climb3d-dot.ring { background: none; border: 3.5px solid #4d7dff } i.climb3d-dot.ring.gold { border-color: var(--gold) }
+.climb3d-mark.bead b { background: var(--gold); border: 2px solid #fff; box-shadow: 0 0 0 1.5px #12142b, 0 2px 6px 1px #0a0c1c80 } .climb3d-mark.bead.plain b { background: #12142b } .climb3d-mark.bead.easy b { background: var(--road-mark) }
+.climb3d-mark.ring b { border: 4px solid var(--road-mark); box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff, 0 2px 7px 2px #0a0c1c66 } .climb3d-mark.ring.gold b { border-color: var(--gold) } .climb3d-mark.ring.plain b { border-color: #12142b }
+.climb3d-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50% } i.climb3d-dot.bead { margin: 0 1px; width: 10px; height: 10px; background: var(--gold); box-shadow: 0 0 0 1.5px #12142b } i.climb3d-dot.bead.easy { background: var(--road-mark); box-shadow: 0 0 0 1px #fff, 0 0 0 2px #12142b } i.climb3d-dot.bead.plain { background: #12142b; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #12142b } i.climb3d-dot.ring { background: none; border: 3.5px solid var(--road-line) } i.climb3d-dot.ring.gold { border-color: var(--gold) }
 .climb3d-label.aside { opacity: 0 }
-.climb3d-dots { width: 18px; height: 13px; border-radius: 2px; flex: none; background: #fff radial-gradient(circle at 3px 3px, #e0203f 1.9px, transparent 2.3px) 0 0 / 6px 6px }
+.climb3d-dots { width: 18px; height: 13px; border-radius: 2px; flex: none; background: #fff radial-gradient(circle at 3px 3px, #d43b49 1.9px, transparent 2.3px) 0 0 / 6px 6px }
 .climb3d input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; margin: 0; background: none; cursor: pointer }
 .climb3d input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--climb3d-track) } .climb3d input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; background: var(--climb3d-track) }
 .climb3d input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: var(--card); border: 5px solid var(--ink) } .climb3d input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--card); border: 5px solid var(--ink) }
@@ -37,7 +37,7 @@
 /* The road from above. The line of what is done is narrower than the road, so the steepness still shows on both sides of it. */
 .climb3d-flat { cursor: default } .climb3d-flat.near { cursor: pointer } .climb3d-flat.held { cursor: grabbing }
 .climb3d-flat .climbs-map polyline { stroke-width: var(--wide) } .climb3d-flat .climbs-map polyline.climbs-casing { stroke-width: calc(var(--wide) + 3px) }
-.climb3d-flat .climbs-map polyline.climb3d-done { stroke: #fff; stroke-width: calc(var(--wide) * .22 + 1.6px) } .climb3d-flat .climbs-map polyline.climb3d-done.gold { stroke: var(--gold) } .climb3d-flat .climbs-map polyline.climb3d-done.easy { stroke: #4d7dff } .climb3d-flat .climbs-map polyline.climb3d-under { stroke: #12142b; stroke-width: calc(var(--wide) * .36 + 1.6px) }
+.climb3d-flat .climbs-map polyline.climb3d-done { stroke: #fff; stroke-width: calc(var(--wide) * .22 + 1.6px) } .climb3d-flat .climbs-map polyline.climb3d-done.gold { stroke: var(--gold) } .climb3d-flat .climbs-map polyline.climb3d-done.easy { stroke: var(--road-line) } .climb3d-flat .climbs-map polyline.climb3d-under { stroke: #12142b; stroke-width: calc(var(--wide) * .36 + 1.6px) }
 
 .climb-replay { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: 26px; margin: -16px 0 28px; align-items: start }
 .climb-replay.expanded { grid-template-columns: minmax(0,1fr); gap: 16px }
@@ -49,7 +49,7 @@
 .climbs-tools button:disabled { opacity: .5 }
 .climb3d-corner, .replay-caption { position: absolute; top: 12px; left: 12px; background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--ink); border-radius: 10px; padding: 6px 10px; font-size: .86rem; box-shadow: 0 1px 3px #12142b14 }
 .climb3d-corner { width: min(198px, 58%); font-variant-numeric: tabular-nums }
-.climb3d-corner select { width: 100%; font-weight: 700; color: var(--ink); background: transparent; padding: 0; margin-bottom: 2px; min-height: 32px; cursor: pointer }
+.climb3d-corner select { width: 100%; font-weight: 700; color: var(--ink); background: transparent; padding: 0; margin-bottom: 2px; min-height: 36px; cursor: pointer }
 .climb3d-corner p:not([hidden]) { display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; align-items: center; margin: 0; line-height: 1.65; font-size: .84rem }
 .climb3d-corner span { font-weight: 560; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .replay-grade { font-size: 1.5rem; font-weight: 760 }
@@ -101,7 +101,7 @@
   .climbs-tools .climb3d-button svg { display: none }
   .climb3d-corner { padding: 3px 6px 5px; width: min(172px,61%); left: 6px; top: 6px }
   .climb3d-corner p:not([hidden]) { gap: 4px; font-size: .75rem; line-height: 1.6 }
-  .climb3d-corner select { font-size: .84rem; min-height: 30px; margin: 0 }
+  .climb3d-corner select { font-size: .84rem; min-height: 40px; margin: 0 }
   .replay-zoom { top: 6px; right: 6px; gap: 3px }
   .replay-zoom .climb3d-mini { width: 34px; height: 34px }
   .replay-caption { bottom: 6px; left: 6px; font-size: .71rem }
@@ -180,7 +180,7 @@
 .moment-actions { margin-left: auto; gap: 3px }
 .moments button { min-height: 34px; border: 0; border-radius: 7px; background: var(--wash); color: var(--ink); font-weight: 670; font-size: inherit; padding: 4px; cursor: pointer }
 .moment-actions button { padding-inline: 10px; color: var(--easy); background: transparent }
-.moment-actions button:first-child { background: var(--easy); color: white }
+.moment-actions button:first-child { background: var(--easy); color: var(--page) }
 .moment-grid { display: grid; align-items: center; gap: 5px 7px; grid-template-columns: minmax(85px,1fr) repeat(var(--durations), minmax(0,1.4fr)); text-align: center }
 .moment-grid > span:not(.moment-ride), .moment-grid strong { font-size: .82rem; font-weight: 620; color: var(--soft) }
 .moment-grid strong { text-align: left }

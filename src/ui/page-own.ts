@@ -25,7 +25,7 @@ export function ownPage(width: number): Page {
   const update = () => {
     const n = own.shown.length, [from, to] = spanOf(own.shown); see.hidden = !n
     lead.textContent = n ? `${plural(n, 'ride')}, ${from === to ? day(from, true) : `${day(from, true)} to ${day(to, true)}`}.` : 'Every page can show your own rides. They stay in this browser.'
-    fill(top, JSON.stringify([own.trouble, own.signingIn, own.signedIn]), notices)
+    fill(top, JSON.stringify([own.trouble, own.signingIn, own.signedIn, arrivingNow()]), notices)
     threshold.update(); files.update(); account?.update(); kept.update()
   }
   const forget = watchOwn(() => { if (box.isConnected) update(); else { forget(); undrop() } }), undrop = dropping(box)
@@ -33,13 +33,15 @@ export function ownPage(width: number): Page {
   return { hero: hero('ink own-hero', h('h1', {}, 'Your rides'), lead, see), body: [box] }
 }
 
+/** The first moments after connecting, and the download itself. */
+const arrivingNow = () => ['ready', 'starting', 'listing', 'downloading', 'elsewhere', 'waiting'].includes(own.status?.at ?? '')
 function notices(): Kid[] {
   const r = own.signedIn, trouble = troubleText()
   return [
     trouble && h('div', { class: 'own-notice bad', role: 'alert' }, h('h2', {}, own.trouble === 'unavailable' ? 'Rides cannot be kept here' : 'Your rides could not be opened'), h('p', {}, trouble),
       own.trouble === 'damaged' ? h('p', {}, 'Rides are erased under ', h('a', { href: go('settings') }, 'Settings'), '.') : null, own.trouble !== 'unavailable' && button('Reload', () => location.reload())),
     own.signingIn && h('div', { class: 'own-notice', role: 'status' }, h('p', {}, 'Finishing the sign-in with intervals.icu.')),
-    r && (r.ok ? h('div', { class: 'own-notice', role: 'status' }, h('p', {}, `Connected${r.athleteName ? ` to the account of ${r.athleteName}` : ''}. The newest rides come first, and you can look around in the meantime.`))
+    r && (r.ok ? arrivingNow() && h('div', { class: 'own-notice', role: 'status' }, h('p', {}, `Connected${r.athleteName ? ` to the account of ${r.athleteName}` : ''}. The newest rides come first, and you can look around in the meantime.`))
       : h('div', { class: 'own-notice bad', role: 'alert' }, h('p', {}, SIGN_IN_WHY[r.why], r.store && r.why === 'notSaved' ? ` ${WHY[r.store]}` : ''))),
   ]
 }
@@ -54,16 +56,16 @@ function thresholdPart() {
     if (!ok) return input.focus()
     if (!saveThreshold(input.valueAsNumber)) { wrong.textContent = 'This browser did not keep the number.'; return }
     const done = box.querySelector<HTMLElement>('p'); if (done) { done.tabIndex = -1; done.focus() }
-  } }, h('label', { for: 'own-ftp' }, 'Threshold power'), h('span', { class: 'settings-field' }, input, h('span', {}, 'W')), h('button', { type: 'submit', class: 'button' }, 'Use this number'), wrong)
+  } }, h('label', { for: 'own-ftp' }, 'FTP'), h('span', { class: 'settings-field' }, input, h('span', {}, 'W')), h('button', { type: 'submit', class: 'button' }, 'Use this number'), wrong)
   return { box, update() {
     const mine = riderSettings('own').threshold, files = fromFiles().some(r => r.ride.facts), guess = suggestion(), ask = files && !mine && !fromAccount() && !own.reading?.running
     box.hidden = !files || !!fromAccount() && !mine || !ask && !mine; box.classList.toggle('ask', ask)
     if (box.hidden) return
-    if (!ask) return fill(box, `set ${mine!.watts} ${own.again}`, () => [h('p', {}, `Your threshold power is ${watts(mine!.watts)}. `, own.again ? 'Workouts and hard days are being worked out with it. ' : '', h('a', { href: go('settings') }, 'Change it in Settings'))])
+    if (!ask) return fill(box, `set ${mine!.watts} ${own.again}`, () => [h('p', {}, `Your FTP is ${watts(mine!.watts)}. `, own.again ? 'Workouts and hard days are being worked out with it. ' : '', h('a', { href: go('settings') }, 'Change it in Settings'))])
     if (guess && !typed) input.value = String(Math.min(WATTS[1], Math.max(WATTS[0], guess.watts)))
-    about.replaceChildren('Ride files do not hold your threshold power, the power you could hold for about an hour. Develo needs it to find workouts and hard days. ',
+    about.replaceChildren('Ride files do not hold your FTP, the highest power you can hold for about an hour. Develo needs it to find workouts and hard days. ',
       ...(guess ? [`Your best 20 minutes in the last year were ${watts(guess.best)}, on `, h('a', { href: go(`ride/${guess.ride.id}`) }, day(guess.ride.date, true)), `, and 95% of that is ${watts(guess.watts)}. That is too low if you never went all out, and it can be a little higher than you could hold for an hour.`] : ['None of these rides has 20 minutes of power to estimate it from.']))
-    fill(box, 'ask', () => [h('h2', {}, 'Threshold power for your files'), about, form])
+    fill(box, 'ask', () => [h('h2', {}, 'FTP for your files'), about, form])
   } }
 }
 
@@ -81,13 +83,13 @@ function filesPart() {
   return { box, update() {
     const r = own.reading; progress.hidden = !r?.running
     if (r?.running) { if (r.of) { bar.max = r.of; bar.value = r.files } else bar.removeAttribute('value'); words.textContent = `${count(r.files)}${r.of ? ` of ${count(r.of)}` : ''} ${r.files === 1 && !r.of ? 'file' : 'files'} read, ${plural(r.added, 'ride')} added` }
-    fill(result, r && !r.running ? JSON.stringify([r, own.future, copies()]) : '', () => r && !r.running ? resultOf(r) : [])
+    fill(result, r && !r.running ? JSON.stringify([r, own.future, copies(), connected()]) : '', () => r && !r.running ? resultOf(r) : [])
   } }
 }
 /** Rides from files that are the same ride as one from intervals.icu or from another file. */
 const copies = () => own.kept.length - own.shown.length - own.future
 function resultOf(r: Reading): Kid[] {
-  const were = (n: number) => n === 1 ? 'was' : 'were', twice = copies(), problems = r.problems.length + r.more, none = !r.added && !r.here && !r.other && !r.short && !problems && !r.failed
+  const were = (n: number) => n === 1 ? 'was' : 'were', twice = copies(), problems = r.problems.length + r.more, next = r.added > 0 && !connected(), none = !r.added && !r.here && !r.other && !r.short && !problems && !r.failed
   const failed = r.failed && (r.failed === 'broken' ? 'Something went wrong while the files were being read. Reload the page and open them again. Rides that are here already are skipped.' : WHY[r.failed])
   const lines = [r.here && `${plural(r.here, 'ride')} ${were(r.here)} already here.`, r.other && `${plural(r.other, 'recording')} of other sports ${were(r.other)} left out.`, r.short && `${plural(r.short, 'recording')} under 5 minutes ${were(r.short)} left out.`,
     r.damaged && `${plural(r.damaged, 'ride')} came from a damaged file, so a part may be missing.`, r.added && twice && `${plural(twice, 'ride')} ${twice === 1 ? 'is' : 'are'} here twice, from two files or also from intervals.icu, and ${twice === 1 ? 'is' : 'are'} shown once.`,
@@ -95,6 +97,7 @@ function resultOf(r: Reading): Kid[] {
   return [h('h3', {}, none ? 'No ride files were found' : r.added ? `${plural(r.added, 'ride')} added` : 'No new rides'), failed && h('p', { class: 'own-failed' }, failed),
     r.stopped && h('p', {}, 'Reading was stopped. Open the same files again to go on. Rides that are here already are skipped.'), none && !r.notRides && h('p', {}, 'Ride files end in .fit, .tcx or .gpx.'),
     lines.length > 0 && h('ul', {}, ...lines.map(t => h('li', {}, t))),
+    next && h('p', {}, 'After your next ride, open its file here as well.', canConnect() && ' If you connect intervals.icu, new rides come in without files.'),
     problems > 0 && h('details', {}, h('summary', {}, `${plural(problems, 'file')} gave no ride`), h('ul', {}, ...r.problems.map(p => h('li', {}, h('b', {}, p.file), ` ${p.why}`)), r.more > 0 && h('li', {}, `And ${count(r.more)} more.`)))]
 }
 let asked = false
@@ -161,7 +164,7 @@ function accountPart() {
     words.textContent = first ? 'Your rides come from your account and stay up to date.' : sentenceFor(x); before.hidden = way !== 'connect'
     bar.hidden = !going || !toFetch; if (toFetch) { bar.max = here + toFetch; bar.value = here }
     aside.textContent = x.at === 'waiting' ? `The next try is at ${clockOf(new Date(x.until))}.` : !going && x.checked && !first ? `Last checked ${moment(x.checked)}.` : ''; aside.hidden = !aside.textContent
-    leave.hidden = !connected(); all.hidden = x.at !== 'done'; said.textContent = told
+    leave.hidden = !connected() && way !== 'connect' || first; all.hidden = x.at !== 'done'; said.textContent = told
     // Read out only when the state changes. The counts change several times a second.
     const state = `${x.at} ${x.at === 'failed' || x.at === 'waiting' ? x.why : ''}`; if (heard.dataset.at !== state) { const had = heard.dataset.at; heard.dataset.at = state; if (had) heard.textContent = words.textContent }
     fill(notes, first ? '' : JSON.stringify([notesFor(x), x.counts.unreadable, own.athlete, going]), () => first ? [] : [...notesFor(x).map(note), x.counts.unreadable > 0 && unreadable(going), own.athlete && connected() && note(`Connected to the account of ${own.athlete}.`)])
@@ -175,6 +178,9 @@ function unreadable(going: boolean) {
 }
 
 // ---- what is kept ----
+/** Safari's rule does not apply to a website that was added to the Home Screen of an iPhone or iPad. Only those have `standalone`. No source was found for the Dock of a Mac. */
+const hasHomeScreen = () => 'standalone' in navigator
+const isApp = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 const isSafari = () => /safari/i.test(navigator.userAgent) && !/chrome|chromium|android|crios|fxios|edg/i.test(navigator.userAgent)
 function keptPart(width: number) {
   const inner = h('div', {}), told = h('p', { class: 'own-said', role: 'status' }), box = h('section', { class: 'own-kept' }, h('h2', {}, 'Kept in this browser'), inner, told); let sure = false
@@ -182,8 +188,9 @@ function keptPart(width: number) {
     const files = fromFiles().length, online = fromAccount(); box.hidden = !own.kept.length && !told.textContent
     fill(inner, JSON.stringify([own.shown.length, own.kept.length, spanOf(own.shown), safe, sure, outdatedFiles(), connected()]), () => !own.kept.length ? [] : [
       files > 0 && online > 0 && figures([count(online), 'from intervals.icu'], [count(files), 'from files']), months(width > 900 ? (width - 48) / 2 : width),
-      outdatedFiles() > 0 && h('p', {}, `${plural(outdatedFiles(), 'ride')} from files ${outdatedFiles() === 1 ? 'was' : 'were'} worked out by an older version of Develo. Open the files again to bring them up to date.`),
-      h('p', {}, safe ? 'This browser has agreed not to clear them by itself. ' : 'A browser can clear them when space runs low. ', isSafari() && h('span', {}, 'Safari ', away('https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/', 'deletes what a website keeps'), ' after seven days of use without a visit to it. '), files > 0 && 'Keep the files, so you can open them again.'),
+      outdatedFiles() > 0 && h('p', {}, `${plural(outdatedFiles(), 'ride')} from files ${outdatedFiles() === 1 ? 'was' : 'were'} worked out by an older version of Develo. The files are not kept here, so open them again to bring ${outdatedFiles() === 1 ? 'it' : 'them'} up to date. Until then, a change of your FTP does not reach ${outdatedFiles() === 1 ? 'it' : 'them'}.`),
+      h('p', {}, safe ? 'This browser has agreed not to clear them by itself. ' : 'A browser can clear them when space runs low. ', isSafari() && !isApp() && h('span', {}, 'Safari ', away('https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/', 'deletes what a website keeps'), ' after seven days of use without a visit to it. '), files > 0 && 'Keep the files, so you can open them again.'),
+      isSafari() && !isApp() && h('p', {}, hasHomeScreen() && 'The seven days do not count when Develo is opened from the Home Screen. The Share menu can add it there, and it starts empty there. ', 'The settings file under ', h('a', { href: go('settings') }, 'Settings'), hasHomeScreen() ? ' brings your settings, race marks and climb names along, and it is a good copy to keep in any case.' : ' is a copy of your settings, race marks and climb names.'),
       files > 0 && (sure ? h('div', { class: 'settings-ask danger', role: 'group', 'aria-label': 'Remove rides from files' }, h('p', {}, `This takes away ${plural(files, 'ride')}. Your files stay where they are.`), h('div', { class: 'own-buttons' }, button('Cancel', () => { sure = false; update(); inner.querySelector('button')?.focus() }), button(`Remove ${plural(files, 'ride')}`, () => void remove(files), 'button settings-danger')))
         : button('Remove rides from files', () => { sure = true; update(); inner.querySelector('button')?.focus() })),
       h('p', { class: 'note own-erase' }, h('a', { href: go('settings') }, 'Settings'), connected() ? ' can erase everything, with the connection.' : ' can erase everything.')])

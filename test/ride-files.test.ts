@@ -165,7 +165,8 @@ test('times in XML files', () => {
 })
 test('a file with only UTC gets the zone of this device, or of the place when that is far away', () => {
   const here = -new Date(START * 1000).getTimezoneOffset() * 60; assert.equal(guessOffset(START), here); assert.equal(guessOffset(START, here / 240), here)
-  const far = here > 0 ? -120 : 150; assert.equal(guessOffset(START, far), far * 240)
+  // Eight hours away, on the side where that is a longitude.
+  const far = here > 0 ? here / 240 - 120 : here / 240 + 120; assert.equal(guessOffset(START, far), Math.round(far / 15) * 3600)
 })
 test('long and broken XML takes little time', async () => {
   const point = (i: number) => `<trkpt lat="${10 + i / 1e5}" lon="5"><time>${stamp(i)}</time><extensions><gpxtpx:hr>140</gpxtpx:hr></extensions></trkpt>`, from = performance.now()

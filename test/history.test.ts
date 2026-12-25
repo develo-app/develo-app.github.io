@@ -111,7 +111,7 @@ test('follow-up fixes the original heart rate, needs six completed weeks and mul
 test('weekly replay distinguishes the initial plan, later changes and recorded hard days', () => {
   const rows = Array.from({ length: 8 }, (_, i) => [0, 1, 2, 4, 5].map(d =>
     ({ ...ride(d - 7 * (i + 1)), minutes: 90, race: d === 0 || d === 4 }))).flat()
-  const thu = summarize({ ...ride(2), stream: { watts: Array(2000).fill(260), hr: Array(2000).fill(147) } })
+  const thu = { ...summarize({ ...ride(2), stream: { watts: Array(2000).fill(260), hr: Array(2000).fill(147) } }), ftpAfter: 220 }
   const spin = summarize({ ...ride(2), id: 'spin', start: date(2) + 'T17:00:00', minutes: 15,
     stream: { watts: Array(900).fill(100), hr: Array(900).fill(105) } })
   const a = { today, rides: [...rows, { ...ride(0), race: true }, thu, spin, { ...ride(4), race: true }] }

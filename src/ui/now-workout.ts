@@ -10,8 +10,10 @@ import { dayShape, planTime, workoutShape } from './draw-plan.ts'
 import { exportPanel } from './export-workout.ts'
 import { bpm, rode, watts } from './format.ts'
 import { recorded, scheduled, upcoming, type Next } from './next-workout.ts'
-import { askAfter, averagePower, comingWeek, noteAsked, pressTired, readKept, saveKept, undoTired, type Coming, type Kept } from './plan-choices.ts'
+import { askAfter, askDid, averagePower, comingWeek, noteAsked, noteVisit, pressTired, readKept, saveKept, undoTired, type Coming, type Kept } from './plan-choices.ts'
+import { didCard, introCard, returnCard, type Decide } from './plan-notices.ts'
 import { dowName, goalText, swapLine } from './plan-words.ts'
+import { rideFact } from './ride-fact.ts'
 import { rateRide } from './ride-feedback.ts'
 import { go, hero, plural, type Kid } from './shared.ts'
 import { state } from './state.ts'
@@ -55,12 +57,12 @@ function nextRide(week: Next[], after: number, view: (date: number) => void) {
     h('b', {}, title(w), ' →'), summary(w), dayShape(w.day, w.steps, w.hours * 3600, w.most))
 }
 
-function completed(done: Recorded) {
+function completed(done: Recorded, rides: RideSummary[]) {
   const { main, rows, minutes } = done, f = main.facts
   const body = h('div', {}, h('h1', {}, rows.length === 1 ? main.name : plural(rows.length, 'ride') + ' recorded'),
     stats(time(Math.round(minutes * 60)), rows.length === 1 && !!f && f.miles > 0.1 && rode(f.miles),
       rows.length === 1 && !!f && Number.isFinite(f.watts) && watts(f.watts) + ' avg'),
-    rows.length === 1 && h('p', {}, main.race ? 'Race recorded.' : f?.workout ? `The recording shows ${f.workout.label}.` : main.intervalTag ? 'You tagged this workout on Intervals.icu.' : f ? 'Your ride is in the log.' : 'This ride has no recorded power.'),
+    rows.length === 1 && h('p', {}, main.race ? 'Race recorded.' : f?.workout ? `The recording shows ${f.workout.label}.` : main.intervalTag ? 'You tagged this workout on Intervals.icu.' : rideFact(main, rides)),
     link('Open ride', rideLink(main), 'button'))
   const list = h('div', { class: 'today-log' }, ...rows.map(r => h('a', { href: go(rideLink(r)) },
     h('b', {}, r.name), r.facts && r.facts.trace.watts.length > 1 && thumb(r.facts.trace),
@@ -84,6 +86,8 @@ export function todayPanel(width: number, rides: RideSummary[]) {
   const top = hero('today-board', snapshot && h('div', { class: 'today-snapshot' },
     `This plan uses an import dated ${day(source.today, true)}. Newer rides may change the plan.`), main, notice, weekBar, dialog)
   let selected = today, c = comingWeek(k), week = upcoming(k, c)
+  // What the plan asks for is kept on every visit, so that the ride can be compared with it later.
+  if (source.own && !snapshot && noteVisit(k, c)) saveKept(k)
   const previewWidth = width >= 860 ? Math.round((width - (width <= 1120 ? 28 : 46)) * .56) : width
   const save = () => {
     const ok = saveKept(k)
@@ -153,7 +157,7 @@ export function todayPanel(width: number, rides: RideSummary[]) {
   function planned(w: Next) {
     const { target, explanation, day: d } = w, id = target?.type, tiredToday = k.tired.some(t => t.date === w.date && t.by === 'rider')
     const pacing = id ? LIBRARY[id].description : d.kind === 'easy' ? 'Keep the pace easy enough to talk.' : ''
-    const basis = id && target ? powerText(id, c.power) || (w.feel
+    const basis = c.noPower && id ? 'Your rides have no power yet, so there are no watts to aim for. Go by effort.' : id && target ? powerText(id, c.power) || (w.feel
       ? 'Use the watts on the chart as a guide. Ride at an effort you can hold through the last interval.' : goalText(target, source.ftp)) : ''
     const details = () => open(title(w), summary(w), h('p', {}, explanation), id && h('p', {}, selectionText(id, d, c)),
       h('p', {}, pacing), basis && h('p', {}, basis), id && recentWorkouts(id, c), id && study(id), link('Open this day in Plan', 'plan/' + w.date, 'button quiet'))
@@ -168,14 +172,15 @@ export function todayPanel(width: number, rides: RideSummary[]) {
     const reason = c.options[d.date]?.reason
     const why = c.options[d.date]?.advice ?? (!c.moved.includes(d.date) && id && reason && !['usual', 'goal', 'moved'].includes(reason) ? selectionText(id, d, c) : explanation)
     const [first, settle] = w.steps.filter(s => s.hard)
-    const cue = id === 'fast' && first && settle ? `Start each interval at ${watts(first.watts)} for 1 minute, then settle at ${watts(settle.watts)} for 2 minutes.`
+    const cue = c.noPower ? ''
+      : id === 'fast' && first && settle ? `Start each interval at ${watts(first.watts)} for 1 minute, then settle at ${watts(settle.watts)} for 2 minutes.`
       : id && LIBRARY[id].sprint && first ? `Sprint by feel for ${first.secs} seconds each time.`
       : id && w.feel && w.target?.from ? `You averaged ${watts(w.guide)} on ${day(w.target.from.date, w.target.from.date.slice(0, 4) !== w.date.slice(0, 4))}. Use that as a guide.` : ''
 
     const left = h('div', { class: 'today-copy' }, h('h1', {}, title(w)), summary(w),
       h('p', { class: 'today-why' }, why, cue && ' ' + cue, w.steps.length > 0 && ' ', w.steps.length > 0 && action('now-details', 'Details', details, 'today-text')),
       buttons)
-    return [left, w.steps.length ? workoutShape(w.steps, d.kind, source.ftp, previewWidth, 0, previewWidth < 500 ? 176 : 205) : nextRide(week, d.date, show)]
+    return [left, w.steps.length ? workoutShape(w.steps, d.kind, source.ftp, previewWidth, 0, previewWidth < 500 ? 176 : 205, c.noPower) : nextRide(week, d.date, show)]
   }
   function show(date: number) {
     if (selected !== date) {
@@ -187,7 +192,7 @@ export function todayPanel(width: number, rides: RideSummary[]) {
     const topic = logged ? 'Recorded' : w?.day.kind === 'hard' ? FOCUS[k.training.focus] : w?.day.kind === 'race' ? 'Race day' : 'Recovery'
     const where = snapshot ? '' : date === today ? 'Today · ' : date === today + 1 ? 'Tomorrow · ' : ''
     const when = h('div', { class: 'today-kicker' }, h('span', {}, where + stamp(date)), h('span', {}, topic))
-    const layout = h('div', { class: 'now-next ' + (w?.day.kind ?? 'recorded') }, ...(!w && done ? completed(done) : planned(w!)))
+    const layout = h('div', { class: 'now-next ' + (w?.day.kind ?? 'recorded') }, ...(!w && done ? completed(done, rides) : planned(w!)))
     layout.firstElementChild!.prepend(when)
     const heading = layout.querySelector('h1')!
     heading.tabIndex = -1; heading.setAttribute('aria-live', 'polite')
@@ -205,7 +210,7 @@ export function todayPanel(width: number, rides: RideSummary[]) {
         'aria-label': [stamp(n), name, duration ? planTime(duration) : ''].filter(Boolean).join(', '), 'aria-pressed': String(selectedDay),
         click: () => { show(n); document.getElementById('now-day-' + n)?.focus({ preventScroll: true }) } },
         h('span', {}, h('b', {}, label), label !== 'Today' && h('span', {}, String(+isoOf(n).slice(-2)))),
-        ride && ride.day.kind !== 'rest' ? dayShape(ride.day, ride.steps, longest, peak) : h('span', { class: 'today-off' }, ride ? '—' : '✓'),
+        ride && ride.day.kind !== 'rest' ? dayShape(ride.day, ride.steps, longest, peak) : h('span', { class: 'today-off' }, ride ? '' : '✓'),
         h('span', { class: 'today-kind' }, short),
         h('span', { class: 'today-minutes' }, duration ? String(Math.round(duration * 60)) + ' min' : 'Rest'))
       weekBar.append(tab)
@@ -214,7 +219,10 @@ export function todayPanel(width: number, rides: RideSummary[]) {
   }
   function renderFeedback() {
     feedback.replaceChildren()
-    const x = !snapshot && c.sickFrom === null && askAfter(k, c)
+    if (snapshot || c.sickFrom !== null) return
+    const decide: Decide = (edit, told) => { const draft = structuredClone(k); edit(draft); commit(draft, told) }
+    feedback.append(...[introCard(c, 'now', decide), didCard(c, 'now', decide), returnCard(c, 'now', decide, false)].filter(v => v !== null))
+    const x = askDid(c) ? null : askAfter(k, c)   // one question at a time
     if (x) feedback.append(rateRide(x, 'now', said => {
       const draft = structuredClone(k)
       draft.said[x.ride.id] = said

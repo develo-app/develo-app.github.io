@@ -11,8 +11,6 @@
 .end-panel .end-meter, .end-gap { margin: 0 0 10px; padding: 10px 14px; border-radius: 8px; background: var(--wash); line-height: 1.45; font-size: .94rem }
 .end-gap p { margin: 8px 0 0 }
 .end-values, .end-days { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
-.end-panel .end-guide { display: flex; gap: 9px; align-items: center; font-size: .97rem; margin: 0 0 5px; line-height: 1.35 }
-.end-guide span { display: inline-grid; place-items: center; flex: none; width: 25px; height: 25px; border-radius: 50%; background: color-mix(in srgb,var(--workout) 15%,var(--card)); color: color-mix(in srgb,var(--workout) 46%,var(--ink)); font-size: 1.15rem; font-weight: 800 }
 .end-values { padding: 12px 16px; border-radius: 10px; background: var(--wash); gap: 12px }
 .end-values:has(.end-delta), .end-days:has(.end-delta) { grid-template-columns: repeat(2,minmax(0,1fr)) minmax(120px,.85fr) }
 .end-values .end-delta, .end-days .end-delta { display: flex; flex-flow: column nowrap; justify-content: center; gap: 3px; padding-left: 16px; border-left: 1px solid var(--line) }
@@ -33,16 +31,15 @@
 .end-plot svg path, .end-plot svg line { vector-effect: non-scaling-stroke; fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round }
 .end-plot svg .grid { stroke: var(--line); stroke-width: 1 }
 .end-plot .recent { background: var(--easy); stroke: var(--easy) }
-.end-plot .earlier { background: var(--gold-line); stroke: var(--gold-line); stroke-dasharray: 5 4 }
+.end-plot .earlier { background: var(--card); stroke: var(--earlier); stroke-dasharray: 5 4 }
 .end-plot i { width: 10px; height: 10px; border-radius: 50%; position: absolute; left: 50%; transform: translate(-50%,-50%); border: 1.5px solid var(--card); pointer-events: none }
-.end-plot i.earlier { transform: translate(-50%,-50%) rotate(45deg); border-radius: 1px; width: 9px; height: 9px }
+.end-plot i.earlier { transform: translate(-50%,-50%) rotate(45deg); border: 2px solid var(--earlier); border-radius: 1px; width: 9px; height: 9px }
 .end-grid button { display: block; position: relative; flex: 1; padding: 0; font-size: .83rem; min-width: 0; color: var(--soft); border: 0; background: none; cursor: pointer }
 .end-grid button b { display: block; padding: 5px 0; border-radius: 7px }
 .end-grid button:is(:hover, [aria-pressed=true]) b { background: var(--wash); color: var(--ink) }
 .end-grid button[aria-pressed=true] b { background: var(--ink); color: var(--page) }
 .end-column { display: block; position: relative; height: var(--height) }
 .end-grid button[aria-pressed=true] .end-column:before { position: absolute; left: 50%; content: ''; height: 100%; border-left: 1px dashed var(--soft) }
-.end-empty { display: block; position: absolute; top: 50%; left: 0; width: 100%; transform: translateY(-50%); text-align: center }
 .end-inspect, .end-result { margin: 12px 0 0 }
 .end-days { font-size: .86rem; line-height: 1.45 }
 .end-days b, .end-days span, .end-days small { display: block }
@@ -76,7 +73,6 @@
   .end-values { padding: 10px; gap: 8px }
   .end-values:has(.end-delta), .end-days:has(.end-delta) { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .end-panel .end-values .end-delta, .end-days .end-delta { grid-column: 1 / -1; display: flex; flex-flow: row wrap; justify-content: start; gap: 4px 8px; padding: 7px 0 0; border: 0; border-top: 1px solid var(--line); align-items: baseline }
-  .end-panel .end-guide { align-items: start }
   .end-panel .end-delta b { font-size: .95rem }
   .end-values > div { display: block }
   .end-values b { display: block; font-size: 1.18rem }

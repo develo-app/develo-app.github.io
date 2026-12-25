@@ -4,8 +4,9 @@ import { day } from '../words.ts'
 import { h } from './dom.ts'
 import { hours, span, watts } from './format.ts'
 import { enduranceProgress, type EnduranceChoice } from './progress-endurance.ts'
+import { dotPlace, whenCompared } from './progress-change.ts'
 import { blockClimbs, dateLabel } from './progress-climbs.ts'
-import { go, note, plural } from './shared.ts'
+import { go, note, noWait, plural } from './shared.ts'
 import { loaded, state, type Loaded } from './state.ts'
 
 const periodNames: Record<Period, string> = {
@@ -19,28 +20,35 @@ const signed = (v: number) => `${v > 0 ? '+' : ''}${watts(v)}`
 const blockName = (i: number) => i ? 'Earlier' : 'Recent'
 const key = (i: number) => h('i', { class: i ? 'progress-key earlier' : 'progress-key recent', 'aria-hidden': 'true' })
 const setting = (r: Reading) => r.ride.indoor ? 'Indoors' : 'Outdoors'
-const typical = (rows: Reading[], format: (v: number) => string) => rows.length ? format(median(rows.map(r => r.value))) : '—'
+const typical = (rows: Reading[], format: (v: number) => string) => rows.length ? format(median(rows.map(r => r.value))) : 'No reading'
 
 function blockHeader(b: TrainingBlock, i: number) {
   return h('div', {}, h('span', {}, key(i), blockName(i)), h('b', {}, dateLabel(b.dates)),
     h('p', {}, b.rides.length ? [hours(b.minutes), plural(b.rides.length, 'ride'), plural(b.workouts, 'workout'), plural(b.races, 'race')].join(' · ') : 'No rides recorded'))
 }
 
-// Both bars use the same watt scale across the whole chart. A dash hides the difference when either block lacked a test.
+// Two dots joined by a line in each row, on one watt scale for the whole chart. The change is given only when both blocks had a test.
 function powerPanel(recent: TrainingBlock, prior: TrainingBlock, choice: Choices) {
   const detail = h('div', { class: 'progress-source', 'aria-live': 'polite' })
-  const peak = Math.max(1, ...[...recent.power, ...prior.power].map(p => p.best?.value ?? 0))
+  const all = [...recent.power, ...prior.power].flatMap(p => p.best ? [p.best.value] : []), low = Math.min(...all), high = Math.max(...all)
   const rows = recent.power.map((a, i) => {
     const b = prior.power[i]!, n = a.seconds
-    const bars = [a, b].map(p => h('i', { style: `width:${100 * (p.best?.value ?? 0) / peak}%` }))
+    const at = [a, b].map(p => p.best ? dotPlace(p.best.value, low, high) : null), ends = at.filter(v => v !== null)
+    const dots = [ends.length > 1 && h('i', { class: 'progress-join', style: `left:${Math.min(...ends)}%;width:${Math.abs(ends[0]! - ends[1]!)}%` }),
+      ...[1, 0].map(j => at[j] !== null && h('i', { class: j ? 'earlier' : 'recent', style: `left:${at[j]}%` }))]
     const label = n < 60 ? `${n} s` : `${n / 60} min`
-    const change = a.tested && b.tested ? signed(Math.round(a.best!.value) - Math.round(b.best!.value)) : '—'
-    const values = [a, b].map(p => p.best ? watts(p.best.value) : '—')
+    const change = a.tested && b.tested ? signed(Math.round(a.best!.value) - Math.round(b.best!.value)) : null, why = a.tested ? 'Recent only' : b.tested ? 'Earlier only' : 'Neither'
+    const values = [a, b].map(p => p.best ? watts(p.best.value) : '')
     return h('button', { type: 'button', class: 'progress-effort', 'aria-pressed': String(n === choice.seconds),
-      'aria-label': `${span(n)}. Recent ${values[0]}. Earlier ${values[1]}. ${change === '—' ? 'No matched test' : 'Change ' + change}. Show rides.`,
-      click: () => show(i) }, h('b', {}, label), h('span', { class: 'progress-bars', 'aria-hidden': 'true' }, ...bars),
-      ...values.map(v => h('span', {}, v)), h('b', {}, change))
+      'aria-label': `${span(n)}. Recent ${values[0] || 'no reading'}. Earlier ${values[1] || 'no reading'}. ${change ? 'Change ' + change : missing(a, b)} Show rides.`,
+      click: () => show(i) }, h('b', {}, label), h('span', { class: 'progress-dots', 'aria-hidden': 'true' }, ...dots),
+      ...values.map(v => h('span', {}, v)), change ? h('b', {}, change) : h('span', { class: 'progress-why' }, why))
   })
+  /** Why two bests are not compared, in full. */
+  function missing(a: TrainingBlock['power'][number], b: TrainingBlock['power'][number]) {
+    const soft = [a, b].flatMap((p, i) => p.tested ? [] : [p.best ? `the best of the ${i ? 'earlier' : 'recent'} weeks, ${watts(p.best.value)}, was more than 5% below your best in the year up to then` : `the ${i ? 'earlier' : 'recent'} weeks have no reading`])
+    return `No change is given, because ${soft.join(', and ')}.${[a, b].some(p => p.best && !p.tested) ? ' An effort like that was probably not all out.' : ''}`
+  }
   function show(index: number) {
     const a = recent.power[index]!, b = prior.power[index]!
     choice.seconds = a.seconds
@@ -50,13 +58,13 @@ function powerPanel(recent: TrainingBlock, prior: TrainingBlock, choice: Choices
         h('div', {}, h('small', {}, key(i), blockName(i)), p.best
           ? h('a', { href: rideLink(p.best) }, `${day(p.best.ride.date, true)} · ${watts(p.best.value)}`)
           : h('b', {}, 'No reading'),
-        p.best && h('span', {}, choice.indoor === null && setting(p.best) + ' · ', `${plural(p.count, 'ride')}${p.tested ? '' : ' · below test range'}`)))))
+        p.best && h('span', {}, choice.indoor === null && setting(p.best) + ' · ', `${plural(p.count, 'ride')}${p.tested ? '' : ' · not a hard effort'}`)))), ...(a.tested && b.tested ? [] : [note(missing(a, b))]))
   }
   show(Math.max(0, recent.power.findIndex(p => p.seconds === choice.seconds)))
   return h('div', { class: 'progress-power' }, h('h4', {}, 'Power by duration'),
     note('Higher watts mean a stronger effort for that duration. Select a row to see the rides.'),
     h('div', { class: 'progress-effort progress-labels', 'aria-hidden': 'true' }, h('span', {}, 'Time'), h('span'), h('span', {}, key(0), 'Recent'), h('span', {}, key(1), 'Earlier'), h('span', {}, 'Change')),
-    ...rows, detail, note('A dash means at least one block lacked an effort within 5% of your best in the year ending with that block.' + (choice.indoor === null ? ' The two efforts can come from different power meters.' : ' The comparison uses the selected setting.')))
+    ...rows, detail, note('The change is given when both periods have a hard effort, which means within 5% of your best in the year up to then. “Recent only” and “Earlier only” name the period that has one.' + (choice.indoor === null ? ' The two efforts can come from different power meters.' : ' The comparison uses the selected setting.')))
 }
 
 function comparison<T extends Reading>(a: T[], b: T[], format: (v: number) => string, missing: string, extra?: (rows: T[]) => string) {
@@ -100,11 +108,12 @@ export function progressDashboard() {
   function draw() {
     const hr = result?.hrRef ?? NaN
     const { recent, prior, formats } = trainingBlocks(rides, today, choice.period, choice.indoor, hr)
-    summary.replaceChildren(blockHeader(recent, 0), blockHeader(prior, 1))
+    summary.replaceChildren(blockHeader(recent, 0), ...(prior.rides.length ? [blockHeader(prior, 1)] : [])); summary.classList.toggle('alone', !prior.rides.length)
     if (!recent.rides.length && !prior.rides.length) {
       body.replaceChildren(note('No rides match these dates and filters. Try all rides or a longer period.'))
       return
     }
+    if (!prior.rides.length) return body.replaceChildren(note(whenCompared(rides.filter(r => choice.indoor === null || r.indoor === choice.indoor).map(r => r.date), choice.period, today, choice.indoor)), noWait(rides) ?? '')
     const durability = h('div', { class: 'progress-stat' }, h('h4', {}, 'Durability'),
       note('At 100%, you matched the ride’s best five-minute power after minute 45.'),
       comparison(recent.late, prior.late, percent, 'Needs rides of at least an hour with a complete power trace.'),
@@ -121,6 +130,6 @@ export function progressDashboard() {
     h('div', { class: 'progress-controls' }, period, filter)),
     summary, body, h('details', { class: 'progress-method' }, h('summary', {}, 'How to read these comparisons'),
       h('p', {}, 'The colors always identify the two time periods. The ride filter applies to both. Gaps in recording and differences in weather, equipment and effort can affect the numbers. A change alone cannot tell you which training helped.'),
-      h('p', {}, 'Steady power, durability and repeatability use the median across eligible rides. Endurance time requires at least 90% power coverage. Each ride uses its own threshold at the time. The steady-power comparison uses the median of the three-minute stretches on each ride. The adjusted trend uses a separate test with its own time periods.'),
+      h('p', {}, 'Steady power, durability and repeatability use the median across eligible rides. Endurance time requires at least 90% power coverage. Each ride uses your FTP at the time. The steady-power comparison uses the median of the three-minute stretches on each ride. The adjusted trend uses a separate test with its own time periods.'),
       h('p', {}, 'Durability uses complete five-second power readings on rides of at least an hour. Repeatability compares sessions with the same format and number of repeats. A value above 100% means the last set was stronger.')))
 }

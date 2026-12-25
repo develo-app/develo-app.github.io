@@ -38,20 +38,23 @@ const ROADS: Partial<Record<string, (d: number) => number>> = {
   'Long climb indoors': d => 40 + Math.max(0, Math.min(d, 13000) - 4000) * 0.055 + (d > 4000 ? 12 * Math.sin((Math.min(d, 13000) - 4000) / 1400) : 0),
   'Tuesday night race': d => 60 + 45 * [5000, 13000, 21000, 29000].reduce((s, k) => s + rise((d - k) / 160) - rise((d - k - 2600) / 300), 0),
 }
+/** How much of the rise is there, from 0 to 1: flat until 22 weeks ago, then a steady rise for 14 weeks. */
+export const progressOf = (p: Rider, back: number) => p.weeks > 30 ? Math.min(1, Math.max(0, (22 - back) / 14)) : 1 - back / p.weeks
 
 /**
  * A rider's rides, a week at a time, oldest first. The last week is that of `today`, with only the days before it.
  * The weeks up to TODAY share one run of random numbers, and each later week has its own. A week is therefore the same
  * whenever the visitor comes, and a ride that is still in the list keeps its date, name, and road.
+ * With `mine`, only those weeks are given, so that several workers can share the rides.
  */
-export function* demoWeeks(p: Rider, today: string): Generator<Ride[]> {
+export function* demoWeeks(p: Rider, today: string, mine = (_week: number) => true): Generator<Ride[]> {
   const last = weekOf(today), first = last - p.weeks, own = weekOf(TODAY), run = random(p.seed); let hard = 0
   // The run starts with the first week it was made for, even when that week is no longer in the list.
   for (let week = first < own ? Math.min(first, own - p.weeks) : first; week <= last; week++) {
+    if (week >= own && !mine(week)) continue
     const g = week < own ? run : random(p.seed, week), rides: Ride[] = []
     const back = last - week, monday = Date.parse(mondayOf(week) + 'T00:00:00Z'), season = 15 - 13 * Math.cos(2 * Math.PI * new Date(monday).getUTCMonth() / 12)
-    // Watts at 135 bpm: flat until 22 weeks ago, then a steady rise for 14 weeks.
-    const progress = p.weeks > 30 ? Math.min(1, Math.max(0, (22 - back) / 14)) : 1 - back / p.weeks, fitness = p.ftp * 0.68 + p.change * progress + g.n() * 1.5, ftp = p.ftp + p.change * progress
+    const progress = progressOf(p, back), /* watts at 135 bpm */ fitness = p.ftp * 0.68 + p.change * progress + g.n() * 1.5, ftp = p.ftp + p.change * progress
     const days = [1, 2, 3, 5, 6, 0, 4].slice(0, p.perWeek).filter(() => g.u() > 0.08).sort()
     for (const day of days) {
       const date = new Date(monday + day * 864e5).toISOString().slice(0, 10)
@@ -82,9 +85,11 @@ export function* demoWeeks(p: Rider, today: string): Generator<Ride[]> {
       }
       rides.push({ id: `${p.id}-${date}`, date, start: `${date}T17:30:00`, name, indoor, minutes, race: kind === 'race', ftp, stream: { watts, hr, cadence, temp: new Float64Array(n).fill(temp), meters, altitude, lat, lng } })
     }
-    yield week < first ? [] : rides
+    if (week >= first && mine(week)) yield rides
   }
 }
+/** The FTP that goes with the newest rides. The one in `RIDERS` is from before the rise. */
+export const ftpNow = (p: Rider) => p.ftp + p.change
 export const demoRides = (p: Rider, today = TODAY): Ride[] => [...demoWeeks(p, today)].flat()
 
 /** Names for the climbs on the made-up roads. */

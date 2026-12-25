@@ -52,7 +52,7 @@ async function* open(file: string, source: Source, budget: Budget, depth: number
     let any = false
     for await (const e of entriesOf(source, budget)) {
       if (hidden(e.name)) continue
-      any = true; yield* one(`${file}/${e.name}`, () => e.open(/\.zip$/i.test(e.name) ? MOST_INNER_ZIP : MOST_FILE), budget, depth + 1)
+      any = true; yield* one(`${file}/${e.name}`, () => /\.zip$/i.test(e.name) ? e.open(MOST_INNER_ZIP, true) : e.open(MOST_FILE), budget, depth + 1)
     }
     if (!any) throw new Problem('This zip file is empty.')
     return

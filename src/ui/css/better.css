@@ -2,13 +2,13 @@
 .hero .better-summary { font-size: clamp(1.2rem, 2.4vw, 1.45rem); font-weight: 700; line-height: 1.25; margin-bottom: 8px } .better-measure { margin-bottom: 22px }
 .better-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 80px; margin-bottom: 48px } @media (max-width: 800px) { .better-answers { grid-template-columns: minmax(0, 1fr); gap: 34px } .better-answer + .better-answer { border-top: 1px solid var(--line); padding-top: 28px } }
 .better-answer { display: flex; flex-direction: column; position: relative } @media (min-width: 801px) { .better-answer + .better-answer::before { content: ''; position: absolute; left: -40px; top: 0; bottom: 0; border-left: 1px solid var(--line) } .better-answer > .better-lead { min-height: 3.1em } } .better-answer h2 { font-size: 1.05rem; font-weight: 650; color: var(--soft); margin: 0 0 6px } .better-answer p { margin-bottom: 10px } .better-answer .more { align-self: start; margin-top: 6px }
-.better-verdict { display: flex; align-items: center; gap: 14px; font-size: clamp(2rem, 4vw, 2.7rem); line-height: 1.15; font-weight: 800; font-stretch: 112%; letter-spacing: -.015em }
+.better-verdict .icon { flex: none } .better-verdict { display: flex; align-items: center; gap: 14px; font-size: clamp(2rem, 4vw, 2.7rem); line-height: 1.15; font-weight: 800; font-stretch: 112%; letter-spacing: -.015em }
 .better-answer.better .icon { background: var(--easy); color: var(--page) } .better-answer.slipping .icon { background: var(--g3) } .better-answer.unknown .icon, .better-answer.same .icon { background: var(--line); color: var(--ink) }
 .better-answer.none .better-verdict { color: var(--soft) }
 .better-detail { font-size: .92rem } .better-weeks { font-size: .92rem; color: var(--soft) } .better-weeks b { color: var(--ink) } .better-answer .note { margin-top: 4px }
-.better-gauge { margin-top: 6px } .better-gauge .up { fill: var(--easy) } .better-gauge .down { fill: var(--g3) } .better-gauge .middle { fill: var(--line) } .better-gauge .zero { stroke: var(--soft); stroke-width: 2 } .better-gauge .likely { stroke: var(--ink); stroke-width: 6; stroke-linecap: round } .better-gauge .now { fill: var(--page); stroke: var(--ink); stroke-width: 4 } .better-gauge .big { fill: var(--ink); font-size: 19px; font-weight: 800 } .better-gauge .zone { fill: var(--ink); font-size: 13.5px; font-weight: 700 }
-.better-answer figure { margin: 6px 0 12px } .better-answer figcaption { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .88rem; color: var(--soft); margin-top: 8px } .better-answer figcaption i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--other) } .better-answer figcaption i.yes { background: var(--easy); border-color: var(--easy) } .better-answer figcaption i.no { border-color: var(--easy) } .better-answer figcaption i.ahead { border-style: dashed } .better-answer figcaption i.flag { border-radius: 2px; background: var(--gold); border-color: var(--ink) }
-.better-waiting circle { fill: none; stroke: var(--other); stroke-width: 2 } .better-waiting .yes { fill: var(--easy); stroke: var(--easy) } .better-waiting .no { stroke: var(--easy) } .better-waiting .ahead { stroke-dasharray: 3 3 } .better-waiting .flag { fill: var(--gold); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round }
+.better-gauge { margin-top: 6px } .better-gauge .up { fill: color-mix(in srgb, var(--easy) 45%, var(--page)) } .better-gauge .down { fill: color-mix(in srgb, var(--g3) 45%, var(--page)) } .better-gauge .middle { fill: var(--line) } .better-gauge .zero { stroke: var(--soft); stroke-width: 2 } .better-gauge .likely { stroke: var(--ink); stroke-width: 6; stroke-linecap: round } .better-gauge .now { fill: var(--page); stroke: var(--ink); stroke-width: 4 } .better-gauge .big { fill: var(--ink); font-size: 19px; font-weight: 800 } .better-gauge .zone { fill: var(--ink); font-size: 13.5px; font-weight: 700 }
+.better-answer figure { margin: 6px 0 12px } .better-answer figcaption { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .88rem; color: var(--soft); margin-top: 8px } .better-answer figcaption i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 2px solid var(--other) } .better-answer figcaption i.yes { background: var(--easy); border-color: var(--easy) } .better-answer figcaption i.no { border-color: var(--easy) } .better-answer figcaption i.ahead { border-style: dashed } .better-answer figcaption i.flag { border-radius: 2px; background: var(--ink); border-color: var(--ink) }
+.better-waiting circle { fill: none; stroke: var(--other); stroke-width: 2 } .better-waiting .yes { fill: var(--easy); stroke: var(--easy) } .better-waiting .no { stroke: var(--easy) } .better-waiting .ahead { stroke-dasharray: 3 3 } .better-waiting .flag { fill: var(--ink); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round }
 
 .better-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 80px; align-items: start } @media (max-width: 800px) { .better-next { grid-template-columns: minmax(0, 1fr) } } .better-next .try p:last-child { margin: 0 } .better-day { font-size: 1.75rem; font-weight: 780; line-height: 1.1; font-stretch: 112% }
 .better-cap { stroke-width: 4 } .better-cap.recent { stroke: var(--easy) } .better-cap.base { stroke: var(--ink) } .better-band { opacity: .09 } .better-band.recent { fill: var(--easy); opacity: .16 } .better-band.base { fill: var(--soft) } #weeks .avg.base { stroke: var(--ink) } #weeks svg { cursor: pointer; touch-action: pan-y } #weeks .key { margin-top: 14px } .key i.better-open { border-radius: 50%; border: 2px solid var(--ink) }
@@ -23,7 +23,7 @@
 @media (max-width: 700px) { .better-rides a { grid-template-columns: minmax(0, 1fr) auto } .better-date { grid-column: 1; grid-row: 1 } .better-name { grid-column: 1 / -1; grid-row: 2 } .better-steady { grid-column: 2; grid-row: 1 } .better-use { grid-column: 1 / -1 } }
 
 .better-lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 40px; margin: 4px 0 0 } .better-lines dt { font-size: .9rem; opacity: .85 } .better-lines dd { margin: 0; font-size: 1.08rem; font-weight: 700; line-height: 1.35 } .hero .back { padding: 4px 0 } .hero .better-summary { margin-bottom: 0 }
-:root { --outdoors: #b8430a } @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --outdoors: #ff9163 } } :root[data-theme=dark] { --outdoors: #ff9163 }
+:root { --outdoors: #af4c25 } @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --outdoors: #f59770 } } :root[data-theme=dark] { --outdoors: #f59770 }
 .better-index { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: -6px 0 30px } .better-index a { text-decoration: none; text-align: left; background: none; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-height: 58px; font-size: .88rem; line-height: 1.35; cursor: pointer } .better-index a:hover { border-color: var(--ink) } .better-index b { display: block; font-size: .95rem; font-weight: 700 } .better-sign { color: var(--soft) }
 .better-group { margin-bottom: 34px } .better-group > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px }
 .better-block { display: flex; flex-direction: column; gap: 14px; padding: 22px 24px 14px; background: var(--wash); border: 1px solid var(--line); border-radius: 18px; text-decoration: none; font-size: .9rem; line-height: 1.35 } .better-block:hover { border-color: var(--easy); box-shadow: 0 0 0 2px var(--easy) } .better-block:hover .better-more b { text-decoration-thickness: 3px } .better-block > *, .better-block span { color: var(--soft) } .better-block b { color: var(--ink) }
@@ -56,7 +56,7 @@
 .progress-heading select { color: var(--ink); max-width: 100%; min-height: 42px; border: 1px solid var(--other); background: var(--card); border-radius: 9px; padding: 6px 10px; font-size: .95rem; font-weight: 620; cursor: pointer }
 .progress-dashboard, .progress-history { font-variant-numeric: tabular-nums }
 .progress-blocks, .progress-pair, .progress-metrics, .progress-history-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-.progress-blocks { background: var(--wash); border-radius: 14px; overflow: hidden }
+.progress-blocks { background: var(--wash); border-radius: 14px; overflow: hidden } .progress-blocks.alone { grid-template-columns: minmax(0, 1fr); margin-bottom: 14px }
 .progress-dashboard { margin-bottom: 0 }
 .progress-section { margin: 40px 0 0 }
 .progress-section > .progress-heading { margin-bottom: 18px }
@@ -68,12 +68,12 @@
 .progress-history-tests .better-group h3 { font-size: 1.16rem; margin: 0 0 14px }
 .progress-section .progress-legend { margin: 0 }
 .progress-blocks > div { padding: 14px 20px; border-top: 4px solid var(--easy) }
-.progress-blocks > div + div { border-color: var(--gold-line); border-left: 2px solid var(--page) }
+.progress-blocks > div + div { border-color: var(--earlier); border-left: 2px solid var(--page) }
 .progress-blocks span, .progress-pair small, .progress-history-values small { display: block; color: var(--soft); font-size: .87rem; font-weight: 600 }
 .progress-blocks b, .progress-dashboard h4 { font-size: 1.16rem; font-weight: 750; line-height: 1.25 }
 .progress-blocks p { margin: 2px 0 0; font-size: .95rem }
 .progress-key { display: inline-block; width: 12px; height: 7px; border-radius: 2px; vertical-align: .12em; margin-right: 5px; background: var(--easy) }
-.progress-key.earlier { background: var(--gold-line) }
+.progress-key.earlier { background: none; box-shadow: inset 0 0 0 2px var(--earlier) }
 .progress-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .88rem; color: var(--soft); margin: 10px 0 }
 .progress-legend div { display: flex; align-items: center; gap: 6px }
 .progress-legend .progress-key { width: 22px; margin: 0 }
@@ -91,13 +91,14 @@
 .progress-pair span { display: block; color: var(--soft); font-size: .85rem }
 .progress-effort { display: grid; width: 100%; grid-template-columns: 56px 1fr repeat(3, 68px); align-items: center; gap: 7px; text-align: right; border: none; border-top: 1px solid var(--line); background: transparent; padding: 7px 8px; min-height: 46px; font-size: .93rem; font-variant-numeric: tabular-nums }
 .progress-effort > :first-child { text-align: left }
-button.progress-effort { cursor: pointer }
+button.progress-effort { cursor: pointer } .progress-why { font-size: .8rem; line-height: 1.2; color: var(--soft) }
 button.progress-effort:is(:hover, [aria-pressed=true]) { background: var(--wash) }
 button.progress-effort[aria-pressed=true] { box-shadow: inset 3px 0 var(--easy) }
 .progress-labels { font-weight: 600; font-size: .82rem; color: var(--soft); min-height: 32px; border: none; padding-block: 2px }
-.progress-bars { display: grid; gap: 3px }
-.progress-bars i { height: 7px; background: var(--easy); border-radius: 0 4px 4px 0 }
-.progress-bars i + i { background: var(--gold-line) }
+.progress-dots { position: relative; height: 16px; margin-right: 10px }
+.progress-dots i { position: absolute; top: 50%; width: 11px; height: 11px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--easy) }
+.progress-dots i.earlier { width: 13px; height: 13px; background: var(--card); border: 2.5px solid var(--earlier) }
+.progress-dots i.progress-join { height: 2px; transform: translateY(-50%); border-radius: 0; background: var(--other) }
 .progress-source { background: var(--wash); border-radius: 10px; padding: 12px 14px; margin: 14px 0; font-size: .93rem }
 .progress-source h5 { margin: 0; font-size: 1rem }
 .progress-source a { display: inline-block; font-weight: 650; margin: 2px 0 4px }
@@ -127,6 +128,7 @@ button.progress-effort[aria-pressed=true] { box-shadow: inset 3px 0 var(--easy) 
 .progress-plot i { position: absolute; pointer-events: none }
 .progress-median { width: 50%; border-top: 2px dashed var(--soft) }
 .progress-dot, .progress-pin { width: 9px; height: 9px; transform: translate(-50%, -50%); background: var(--easy); border-radius: 50%; border: 1.5px solid var(--page) }
+.progress-dot.earlier { border: 2px solid var(--earlier); background: var(--card) }
 .progress-pin { width: 15px; height: 15px; background: var(--gold); border: 2px solid var(--ink) }
 .progress-axis { display: flex; justify-content: space-between; font-size: .83rem; color: var(--soft); margin: 6px 0 12px var(--scale) }
 .progress-step { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px }
@@ -150,7 +152,10 @@ button.progress-effort[aria-pressed=true] { box-shadow: inset 3px 0 var(--easy) 
   .progress-blocks b { display: block; font-size: 1rem; margin-top: 2px }
   .progress-blocks p { font-size: .86rem }
   .progress-power { padding: 0; border: none }
-  .progress-effort { grid-template-columns: 45px 1fr repeat(3, 59px); font-size: .82rem; gap: 3px; padding-inline: 5px }
+  .progress-effort { grid-template-columns: 45px 1fr repeat(3, 53px); font-size: .82rem; gap: 3px; padding-inline: 5px }
+  .progress-dots { margin-right: 4px }
+  .progress-dots i { width: 9px; height: 9px }
+  .progress-dots i.earlier { width: 11px; height: 11px; border-width: 2px }
   .progress-labels { font-size: .78rem }
   .progress-labels .progress-key { width: 8px; margin-right: 3px }
   .progress-legend { display: grid }

@@ -2,7 +2,7 @@
 import { FINE, unpack } from '../calc/lines.ts'
 import { clamp } from './climb3d-road.ts'
 import type { Attempt, Effort, Player } from './climb-play.ts'
-import { h, s } from './dom.ts'
+import { h, s, unseen } from './dom.ts'
 import { clock, watts } from './format.ts'
 
 interface Sample { t: number; w: number }
@@ -121,7 +121,7 @@ function moments(lines: Power[], runs: Attempt[], play: Player, track: HTMLEleme
     grid.append(h('span', { class: 'moment-ride' }, h('i', { class: `climbs-swatch ${run.css}` }), run.name))
     for (const d of columns) {
       const effort = row.find(p => p.end - p.start === d)
-      if (!effort) { grid.append(h('span', {}, '—')); continue }
+      if (!effort) { grid.append(h('span', {}, unseen(`No best for ${lengthLabel(d)}`))); continue }
       const label = `${run.name}, best ${lengthLabel(d)}, ${watts(effort.watts)}, ${clock(effort.start)} to ${clock(effort.end)}`
       const button = h('button', { type: 'button', 'aria-label': label, title: label,
         click: () => {
@@ -151,7 +151,7 @@ function moments(lines: Power[], runs: Attempt[], play: Player, track: HTMLEleme
     previous = e
     hint.hidden = !!e
     actions.hidden = band.hidden = !e
-    status.textContent = e ? `${runs[e.rider]!.name} · ${lengthLabel(e.end - e.start)} at ${watts(e.watts)} · ${clock(e.start)}–${clock(e.end)}` : ''
+    status.textContent = e ? `${runs[e.rider]!.name} · ${lengthLabel(e.end - e.start)} at ${watts(e.watts)} · ${clock(e.start)} to ${clock(e.end)}` : ''
     if (e) {
       band.style.left = 100 * e.start / play.finish + '%'
       band.style.width = 100 * (e.end - e.start) / play.finish + '%'

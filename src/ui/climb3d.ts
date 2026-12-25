@@ -234,7 +234,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
   // Loading, size, and colors -----------------------------------------------------------------------------------
   function colors() {
     const css = getComputedStyle(el), v = (name: string) => css.getPropertyValue(name).trim() || '#888'
-    stage?.look({ dark: dark.matches, page: v('--page'), bands: r.blocks.map(b => v(`--${b.css}`)), lines: climbs.map(a => a.css === 'gold' ? v('--gold') : a.css === 'easy' ? dark.matches ? v('--easy') : '#4d7dff' : '#fff') }); wake()
+    stage?.look({ dark: dark.matches, page: v('--page'), bands: r.blocks.map(b => v(`--${b.css}`)), lines: climbs.map(a => a.css === 'gold' ? v('--gold') : a.css === 'easy' ? dark.matches ? v('--easy') : v('--road-line') : '#fff') }); wake()
   }
   function resize() {
     const w = stageBox.clientWidth, t = stageBox.clientHeight; if (!stage || !w || !t || (w === W && t === H && home)) return

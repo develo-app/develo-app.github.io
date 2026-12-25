@@ -6,6 +6,7 @@ import type { RideSummary } from './evaluate.ts'
 import { HARD_SECS } from './facts.ts'
 import { blockSeconds, LIBRARY, startingPower, type Physiology } from './library.ts'
 import { BLOCKS, DAYS, dayOf, daysRidden, dowOf, isoOf, mondayBefore, sessionsOf, perWorkout, turnOf, USED_TO_THREE, type Done, type Interval, type Mark, type PlanDay, type UsualWeek } from './plan.ts'
+import type { ReturnDay } from './returning.ts'
 import { finite, groupBy, mean, median, roundEven, sd, sum } from './stats.ts'
 import { workoutPower } from './workouts.ts'
 
@@ -13,7 +14,7 @@ import { workoutPower } from './workouts.ts'
 export type Basis = 'trials' | 'reasoned' | 'practice'
 export const BASIS = {
   /** The cut-offs and the counting of signals are from one trial in runners, which used a 3-day HRV average. The 7-day average, and using answers alone, were not tested. */ readiness: 'reasoned', /** What to do when signals are missing. */ missingSignals: 'reasoned', readyQuestion: 'reasoned', tooTired: 'reasoned',
-  targetFromHeldPower: 'reasoned', /** Checked in simulation only. */ byFeel: 'reasoned', feelLimits: 'practice', stepAndLimits: 'practice', longGap: 'practice', twoHardDays: 'reasoned', thirdHardDay: 'reasoned', usedToThree: 'practice', easierWeek: 'practice', waitAfterIgnoring: 'practice', taper: 'trials', taperShape: 'practice',
+  targetFromHeldPower: 'reasoned', /** Checked in simulation only. */ byFeel: 'reasoned', feelLimits: 'practice', stepAndLimits: 'practice', longGap: 'practice', twoHardDays: 'reasoned', thirdHardDay: 'reasoned', usedToThree: 'practice', easierWeek: 'practice', waitAfterIgnoring: 'practice', taper: 'trials', taperShape: 'practice', easierReturn: 'practice', lightTarget: 'practice',
 } as const satisfies Record<string, Basis>
 
 // ---- 1. recovery ----
@@ -100,12 +101,12 @@ export function readiness(rides: readonly RideSummary[], answers: readonly Answe
 
 // ---- 2. the next target ----
 export { BLOCKS }
-export const GOAL = { step: 0.01, every: 7, held: 1, fell: 4, effort: 7, tooHard: 9, near: 0.02, gap: 42 }
+export const GOAL = { step: 0.01, every: 7, held: 1, fell: 4, effort: 7, tooHard: 9, near: 0.02, gap: 42, /** An effort this low means the target is well below what the rider can do, so it goes up by more. */ light: 5, lightStep: 0.03 }
 /** What the rider said after a workout. `effort` goes from 0 to 10. `why` is only asked when a workout was cut short. `target` is the
     power the plan asked for and `planned` the number of blocks, if the page kept them. */
 export interface Note { /** Ridden by feel, without a target. */ feel?: boolean; /** The workout by feel was put off to the next one, because the rider was tired. */ waits?: boolean; effort?: number; why?: 'tooHard' | 'other'; target?: number; planned?: number }
 export interface GoalSession extends Note { /** This workout may stop before the last effort. */ mayStop?: boolean; date: string; indoor?: boolean; planned: number; done: number; /** Average power of the blocks. */ watts: number; /** Fall from the first block to the last, in percent. */ fade: number }
-export type GoalCode = 'first' | 'longGap' | 'held' | 'heldTwice' | 'fell' | 'veryHard' | 'cutTooHard' | 'cutTwice' | 'cutShort' | 'someFade' | 'hard' | 'tired' | 'raisedLately' | 'repeat' | 'secondNeeded' | 'feelSet' | 'feelLimited' | 'feelCut' | 'feelFell'
+export type GoalCode = 'first' | 'longGap' | 'held' | 'heldTwice' | 'fell' | 'veryHard' | 'cutTooHard' | 'cutTwice' | 'cutShort' | 'someFade' | 'hard' | 'tired' | 'raisedLately' | 'light' | 'repeat' | 'secondNeeded' | 'feelSet' | 'feelLimited' | 'feelCut' | 'feelFell'
 export interface Goal { watts: number; change: 'start' | 'up' | 'same' | 'down'; code: GoalCode; /** The workout it is based on. */ from: GoalSession | null; /** The target before this decision. */ before: number; lastRaise: string | null }
 
 /** A set of 30/15s counts with 12 of its 13 repeats, and a longer interval with 95 percent of its time. */
@@ -128,7 +129,7 @@ export const finished = (s: GoalSession) => s.done >= s.planned || !!s.mayStop
     target than `far` is limited to it: pacing varies by about 1.5 percent and ability by about 2 percent from day to day, which together
     is 2.5 percent, so 6 percent leaves room for two such differences and a small change in fitness. Without a recent target the starting share of
     threshold stands in. It differs more between riders, so `start` is wider. */
-export const FEEL = { far: 0.06, start: 0.10 }
+export const FEEL = { far: 0.06, start: 0.10, /** Two results this close to each other are used as they are. */ agree: 0.03 }
 /** Whether the workout of one type on `day` is the one to ride by feel. A workout put off as too tired does not use up the turn. */
 export const feelDue = (history: readonly GoalSession[], day: number, presses: readonly Press[] = []) => !history.some(s => !s.waits && dayOf(s.date) < day && turnOf(dayOf(s.date)) === turnOf(day) && !presses.some(p => p.date.slice(0, 10) === s.date.slice(0, 10)))
 const rating = (s: GoalSession) => s.effort !== undefined && s.effort >= 0 && s.effort <= 10 ? s.effort : undefined
@@ -149,7 +150,7 @@ export function nextGoal(type: Interval, history: readonly GoalSession[], ready:
   // A short or interrupted ride can have a higher average than a whole workout.
   const level = s.why === 'other' ? reference : !regular(s) || !finished(s) ? Math.min(reference, ridden(s)) : ridden(s)
   const lastRaise = H.findLast((x, i) => i > 0 && ridden(x) > ridden(H[i - 1]!) * 1.004)?.date ?? null
-  const before = roundEven(level), goal = (change: Goal['change'], code: GoalCode): Goal => ({ watts: change === 'up' ? Math.max(before + 1, roundEven(level * (1 + GOAL.step))) : change === 'down' ? Math.min(before - 1, roundEven(level * (1 - GOAL.step))) : before, change, code, from: s, before, lastRaise })
+  const before = roundEven(level), goal = (change: Goal['change'], code: GoalCode): Goal => ({ watts: change === 'up' ? Math.max(before + 1, roundEven(level * (1 + (code === 'light' ? GOAL.lightStep : GOAL.step)))) : change === 'down' ? Math.min(before - 1, roundEven(level * (1 - GOAL.step))) : before, change, code, from: s, before, lastRaise })
   if (dayOf(today) - dayOf(s.date) >= GOAL.gap) { const watts = ftp > 0 ? Math.min(before, start) : before; return { ...goal('same', 'longGap'), watts, change: watts < before ? 'down' : 'same' } }
   if (s.why === 'other') return goal('same', finished(s) ? 'repeat' : 'cutShort')
   if (s.feel && regular(s)) {
@@ -157,8 +158,12 @@ export function nextGoal(type: Interval, history: readonly GoalSession[], ready:
     const set = (w: number, code: GoalCode): Goal => { const watts = roundEven(w); return { watts, change: watts > was.watts ? 'up' : watts < was.watts ? 'down' : 'same', code, from: s, before: was.watts, lastRaise: watts > was.watts ? s.date : was.lastRaise } }
     if (!finished(s)) return set(was.watts, 'feelCut')
     if (near > was.watts && (ready.state === 'hold' || ready.state === 'easy')) return set(was.watts, 'tired')
-    if (near > was.watts && rating(s) === 10) return set(was.watts, 'veryHard')
-    return s.fade > GOAL.fell ? set(Math.min(was.watts, near), 'feelFell') : set(near, near === s.watts ? 'feelSet' : 'feelLimited')
+    if (s.fade > GOAL.fell) return set(Math.min(was.watts, near), 'feelFell')
+    // Two results by feel that agree are better evidence than the target they are both far from.
+    const twin = previous.findLast(x => x.feel && finished(x) && x.fade <= GOAL.fell)
+    if (near !== s.watts && twin && Math.abs(s.watts / twin.watts - 1) <= FEEL.agree) return set(Math.min(s.watts, twin.watts), 'feelSet')
+    // The rider was asked to go as hard as possible, so a high effort is expected and says nothing against a higher target.
+    return set(near, near === s.watts ? 'feelSet' : 'feelLimited')
   }
   const effort = rating(s)
   if (s.fade > GOAL.fell) return goal('down', 'fell')
@@ -178,7 +183,8 @@ export function nextGoal(type: Interval, history: readonly GoalSession[], ready:
     return goal('same', 'repeat')
   const p = previous.at(-1)
   // Give the rider a second try at this level after trouble on the same workout.
-  if (p && (p.why === 'tooHard' || p.fade > GOAL.fell || (rating(p) ?? 0) >= (p.feel ? 10 : GOAL.tooHard))) return goal('same', 'repeat')
+  if (p && (p.why === 'tooHard' || p.fade > GOAL.fell || !p.feel && (rating(p) ?? 0) >= GOAL.tooHard)) return goal('same', 'repeat')
+  if (effort !== undefined && effort <= GOAL.light && s.target) return goal('up', 'light')
   if (effort !== undefined && ready.state === 'normal') return goal('up', 'held')
   // Without a rating or a recovery check, two held workouts at this target are needed.
   return p && p === H.at(-2) && heldWell(p) && (!lastRaise || p.date >= lastRaise) ? goal('up', 'heldTwice') : goal('same', 'secondNeeded')
@@ -206,7 +212,7 @@ function lastTwoDone(days: readonly Done[], sessions: Partial<Record<Interval, G
 }
 export function hardDayLimit(days: readonly Done[], own: OwnLimit, ready: Readiness, today: string, easier: boolean, sessions: Partial<Record<Interval, GoalSession[]>> = {}): HardLimit {
   const used = usedToThree(days, today), two = lastTwoDone(days, sessions, dayOf(today)), tired = ready.state === 'easy' && !ready.anyway
-  const [normal, code, optional]: [number, HardLimit['code'], boolean] = own.chosen ? [Math.min(HARD.most, Math.max(1, Math.round(own.days))), 'chosen', false]
+  const [normal, code, optional]: [number, HardLimit['code'], boolean] = own.chosen ? [Math.min(HARD.most, Math.max(0, Math.round(own.days))), 'chosen', false]
     : used.yes ? tired ? [HARD.usual, 'extraTired', false] : [HARD.extra, 'usedToThree', false]
     : ready.state === 'hold' || ready.state === 'easy' ? [HARD.usual, 'extraTired', false]
     : two.n === 2 && !two.ok ? [HARD.usual, 'extraUnfinished', false] : two.n < 2 ? [HARD.usual, 'two', false]
@@ -251,14 +257,14 @@ export function easierWeek(days: readonly Done[], marks: readonly Mark[], answer
 export const TAPER = { days: 14, short: 7, within: 28, share: 0.5, few: 3, /** Sets or intervals kept in a workout. Power stays the same. */ blocks: perWorkout(() => 2) }
 export interface TaperDay { date: number; /** Share of the usual hours. */ share: number; /** The race the day leads up to. */ race: number; daysToRace: number; /** No hard workout the day before the race. */ noHard: boolean }
 /** The days from `today` that fall before a main race. A main race within four weeks of the last one gets a week instead of two. */
-export function taper(mainRaces: readonly string[], today: string, n = 7): { days: TaperDay[]; code: 'taper' | 'shortTaper' | 'none'; /** More than three main races within a year. */ many: boolean } {
-  const races = [...new Set(mainRaces.map(dayOf))].sort((a, b) => a - b), start = dayOf(today), days: TaperDay[] = []; let short = false
+export function taper(mainRaces: readonly string[], today: string, n = 7): { days: TaperDay[]; code: 'taper' | 'shortTaper' | 'none'; /** More than three main races within a year. */ many: boolean; /** The next two main races, when they are so close that the easier days run into each other. */ close: [number, number] | null } {
+  const races = [...new Set(mainRaces.map(dayOf))].sort((a, b) => a - b), start = dayOf(today), days: TaperDay[] = [], near = races.findIndex((r, i) => r >= start && i + 1 < races.length && races[i + 1]! - r <= TAPER.days); let short = false
   for (let d = start; d < start + n; d++) {
     const i = races.findIndex(r => r >= d); if (i < 0 || races[i] === d) continue
     const race = races[i]!, close = i > 0 && race - races[i - 1]! <= TAPER.within
     if (race - d <= (close ? TAPER.short : TAPER.days)) { if (!days.length) short = close; days.push({ date: d, share: TAPER.share, race, daysToRace: race - d, noHard: race - d === 1 }) }
   }
-  return { days, code: !days.length ? 'none' : short ? 'shortTaper' : 'taper', many: races.some(r => races.filter(v => v >= r && v < r + 365).length > TAPER.few) }
+  return { days, code: !days.length ? 'none' : short ? 'shortTaper' : 'taper', many: races.some(r => races.filter(v => v >= r && v < r + 365).length > TAPER.few), close: near >= 0 ? [races[near]!, races[near + 1]!] : null }
 }
 
 // ---- putting them into a plan ----
@@ -273,21 +279,24 @@ export function weekFor(S: UsualWeek, limit: HardLimit): UsualWeek {
 /** Days to keep easy, for planWeek(): the day of the check, and the day after when the rider answered or pressed, so a workout moves by at least two days. */
 export const easyDays = (r: Readiness) => r.state === 'easy' && !r.anyway ? r.direct ? [dayOf(r.date), dayOf(r.date) + 1] : [dayOf(r.date)] : []
 
-export interface AdaptedDay extends PlanDay { changed: 'easierWeek' | 'limit' | 'tired' | 'taper' | null; /** Hours before the change. */ usualHours: number; /** Sets or intervals, when fewer than usual. */ blocks: number | null }
+export interface AdaptedDay extends PlanDay { changed: 'easierWeek' | 'limit' | 'tired' | 'taper' | 'return' | null; /** Hours before the change. */ usualHours: number; /** Sets or intervals, when fewer than usual. */ blocks: number | null }
 /** Makes the changes planWeek() does not know about. `total` is the hours of a usual week. It only takes hard workouts and hours away. Races and workouts the rider moved stay as they are. */
-export function adjustPlan(P: readonly PlanDay[], marks: readonly Mark[], done: readonly Done[], total: number, a: { ready: Readiness; limit: HardLimit; easier: EasierWeek; taper: TaperDay[]; /** Monday of a week in which the rider added one hard day. */ extra?: number | null }): AdaptedDay[] {
+export function adjustPlan(P: readonly PlanDay[], marks: readonly Mark[], done: readonly Done[], total: number, a: { ready: Readiness; limit: HardLimit; easier: EasierWeek; taper: TaperDay[]; /** Monday of a week in which the rider added one hard day. */ extra?: number | null; /** Easier days after a break, being sick, or a main race. */ back?: readonly ReturnDay[] }): AdaptedDay[] {
   const start = P[0]!.date, week = a.easier.state === 'accepted' ? a.easier.week : NaN, inWeek = (d: number) => d >= week && d < week + 7, pinned = (d: number) => marks.some(m => m.date === d && (m.what === 'hardHere' || m.what === 'easyHere'))
   const room = new Map([...new Set(P.map(d => mondayBefore(d.date)))].map(w => [w, (w === week ? 1 : a.limit.normal) + (w === a.extra ? 1 : 0) - new Set([...done.filter(d => d.hard && d.date < start && d.date >= w), ...P.filter(d => d.date >= w && d.date < w + 7 && (d.kind === 'race' || d.kind === 'hard' && pinned(d.date)))].map(d => d.date)).size]))
   const left = (d: number) => { const w = mondayBefore(d), n = room.get(w)!; room.set(w, n - 1); return n > 0 }
   const tired = a.ready.state === 'easy' && !a.ready.anyway, quarter = (h: number) => Math.max(0.5, Math.round(4 * h) / 4)
+  let backHard = 0
   const A = P.map((d): AdaptedDay => {
     const same: AdaptedDay = { ...d, changed: null, usualHours: d.hours, blocks: null }
     if (d.kind === 'race' || d.kind === 'rest' || pinned(d.date)) return same
-    const t = a.taper.find(v => v.date === d.date)
+    const t = a.taper.find(v => v.date === d.date), b = a.back?.find(v => v.date === d.date)
     let x = same
-    if (d.kind === 'hard' && (t?.noHard || !left(d.date))) x = { ...x, kind: 'easy', session: 'Easy', why: 'enough', changed: t?.noHard ? 'taper' : inWeek(d.date) ? 'easierWeek' : 'limit' }
+    if (d.kind === 'hard' && b && (b.noHard || b.one && backHard++ > 0)) x = { ...x, kind: 'easy', session: 'Easy', why: 'enough', changed: 'return' }
+    else if (d.kind === 'hard' && (t?.noHard || !left(d.date))) x = { ...x, kind: 'easy', session: 'Easy', why: 'enough', changed: t?.noHard ? 'taper' : inWeek(d.date) ? 'easierWeek' : 'limit' }
     const cuts: [number, AdaptedDay['changed']][] = []
     if (t) cuts.push([t.share, 'taper'])
+    if (b && x.kind === 'easy') cuts.push([b.share, 'return'])
     if (x.kind === 'easy' && inWeek(d.date)) cuts.push([EASIER.hours, 'easierWeek'])
     if (x.kind === 'easy' && tired && d.date >= dayOf(a.ready.date) && d.date <= dayOf(a.ready.until)) cuts.push([a.ready.easyHours, 'tired'])
     // When several apply, only the largest cut counts.

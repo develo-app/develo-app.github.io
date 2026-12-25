@@ -17,6 +17,9 @@ export const part = (title: string, ...kids: Kid[]) => h('section', {}, h('h2', 
 
 export const note = (text: string) => h('p', { class: 'note' }, text)
 
+/** What works before the first answer about steady power. Without power that is the climbs only. */
+export const noWait = (rides: RideSummary[]) => !rides.length ? null : h('p', { class: 'now-already' }, 'You do not have to wait for ', h('a', { href: go('climbs') }, 'climbs'), ...!rides.some(r => r.facts) ? ['.'] : [', ', h('a', { href: go('workouts') }, 'workouts'), ', and ', h('a', { href: go('better/profile') }, 'best power'), '.'])
+
 export const plural = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`
 
 export const place = (r: RideSummary) => r.indoor ? 'indoors' : 'outdoors'
@@ -32,6 +35,7 @@ export const table = (head: string[], rows: (Node | string)[][]) => h('div', { c
 export const tag = (r: RideSummary) => h('span', { class: `tag ${kindOf(r)}` }, r.race ? KIND.race : kindOf(r) === 'workout' ? r.facts?.workout?.label ?? r.intervalTag : r.indoor ? 'Indoors' : 'Outdoors')
 
 export function rideCard(r: RideSummary) {
-  return h('a', { class: `ride ${kindOf(r)}`, href: go(`ride/${r.id}`) }, h('span', { class: 'when' }, day(r.date)), h('span', { class: 'what' }, h('b', {}, r.name), tag(r)), r.facts ? thumb(r.facts.trace) : h('span', { class: 'thumb none' }, 'No power data'),
-    h('span', { class: 'nums' }, h('b', {}, hours(r.minutes)), r.facts && Number.isFinite(r.facts.miles) ? rode(r.facts.miles) : ''), h('span', { class: 'nums' }, h('b', {}, r.facts ? watts(r.facts.np) : ''), r.facts ? Number.isFinite(r.facts.hr) ? bpm(r.facts.hr) : 'No heart rate' : ''))
+  const f = r.facts, any = f ?? r.basics
+  return h('a', { class: `ride ${kindOf(r)}`, href: go(`ride/${r.id}`) }, h('span', { class: 'when' }, day(r.date)), h('span', { class: 'what' }, h('b', {}, r.name), tag(r)), f ? thumb(f.trace) : h('span', { class: 'thumb none' }, 'No power data'),
+    h('span', { class: 'nums' }, h('b', {}, hours(r.minutes)), any && any.miles > 0.1 ? rode(any.miles) : ''), h('span', { class: 'nums' }, h('b', {}, f ? watts(f.np) : any && any.hr > 0 ? bpm(any.hr) : ''), f ? f.hr > 0 ? bpm(f.hr) : 'No heart rate' : ''))
 }

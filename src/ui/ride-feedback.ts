@@ -19,7 +19,7 @@ export function rateRide(x: NonNullable<ReturnType<typeof askAfter>>, prefix: st
   const skip = h('button', { type: 'button', class: 'more', id: prefix + '-rate-skip', click: () => keep({ date, skip: true }) }, 'Skip')
   const reasons = [['tooHard', 'Too hard'], ['other', 'I ran out of time or had to stop for another reason']] as const
   const name = titleOf(x.type).replace('Threshold, ', '')
-  return h('div', { class: 'plan-notice', role: 'group', 'aria-label': 'After the workout' },
+  return h('div', { class: `plan-notice plan-rate${prefix === 'review' ? '' : ' wide'}`, role: 'group', 'aria-label': 'After the workout' },
     h('p', {}, h('b', {}, `How hard did the ${name} workout feel on ${day(date)}?`),
       LIBRARY[x.type].increment ? ' Your answer helps set the next target.' : ' Your answer helps choose the next workout.'),
     scale(prefix + '-effort', 'Effort', 0, 10, 'no effort', 'as hard as possible', v => { effort = v; save.disabled = false }),

@@ -91,7 +91,7 @@ test('tired and morning answers move the actual selected format and clear stale 
     assert.equal(c.swaps[0]?.workout, 'fast')
     noteAsked(tired, c)
     assert.equal(tired.asked[today], undefined)
-    assert.ok(rememberWorkout(tired, c, c.plan[2]!))
+    assert.ok(!rememberWorkout(tired, c, c.plan[2]!), 'the days ahead are kept already')
     saveKept(tired)
     assert.equal(readKept().asked[isoOf(day + 2)]?.workout, 'fast')
     assert.equal(nextWorkout(true)?.day.kind, 'easy')
@@ -114,7 +114,7 @@ test('a hard or incomplete ride cannot lead to a longer automatic follow-up', ()
   const tired = readiness([], [{ date: today, fatigue: 7, soreness: 7 }], today)
   const interrupted = { ...s, done: 3, target: 260, fade: 10, why: 'other' as const, feel: false }
   assert.equal(nextGoal('four', [interrupted], normal, today, 230).watts, 260)
-  assert.equal(nextGoal('four', [s], normal, today, 230).change, 'same')
+  assert.equal(nextGoal('four', [s], normal, today, 230).change, 'up', 'by feel means as hard as possible')
   assert.equal(nextGoal('four', [{ ...s, effort: 7 }], tired, today, 230).change, 'same')
 })
 
@@ -144,6 +144,9 @@ test('the longest formats require a matching full ride and racing experience for
   k.training.focus = 'sustain'
   assert.ok(allowed(k.training, history).includes('long'))
   assert.ok(!allowed(k.training, { ...history, long: [] }).includes('long'))
+  const held: GoalSession = { date: today, planned: 3, done: 3, watts: 216, fade: 1 }
+  assert.ok(allowed(k.training, { ...history, long: [], twelve: [held, held] }).includes('long'))
+  assert.ok(!allowed(k.training, { ...history, long: [], twelve: [held, { ...held, done: 2 }] }).includes('long'))
 })
 
 test('a second open day can use another format and a day with less time gets a full workout', () => {

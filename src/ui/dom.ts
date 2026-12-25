@@ -10,4 +10,6 @@ function fill<T extends Element>(el: T, attrs: Attrs, kids: Child[]): T {
 }
 /** Builds an element. Text is always set as text, so a ride's name can never run as code. */
 export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...kids: Child[]) => fill(document.createElement(tag), attrs, kids)
+/** Stands in for a missing value: the cell stays empty on screen, and screen readers get the reason. */
+export const unseen = (why: string) => h('span', { class: 'hide' }, why)
 export const s = (tag: string, attrs: Attrs = {}, ...kids: Child[]) => fill(document.createElementNS('http://www.w3.org/2000/svg', tag), attrs, kids)

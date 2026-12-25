@@ -40,6 +40,7 @@ export function replayMorning(archive: Archive, date: string, focus: ReplayGoal 
   const k = defaultPlan()
   k.training.focus = focus
   k.training.noSprints = true
+  k.knows = true   // the replay assumes that the rider already does intervals
   const c = comingWeek(k, rides, { today: date, ftp }), d = c.plan[0]!
   const workout = workoutOn(d, c)
   const recent = c.done.filter(r => r.date >= c.today - 7)

@@ -37,7 +37,7 @@ The check comes before a hard workout and uses up to three signals.
 
 The limits for the answers, the heart rate and the HRV range, and the counting of signals, come from a trial with 30 recreational runners. Their 10 km times improved more than with a fixed plan (6.2 against 2.9 percent), and their top treadmill speed did not differ clearly (4.0 against 3.0 percent) [1]. The trial averaged HRV over the last 3 nights, checked twice a week, and raised training when all signals were normal. The 7-day average, the check before each hard workout, and leaving a normal workout unchanged are choices made here. No repeat of the trial and no trial of these limits in cyclists was found. Pooled trials of HRV alone show a small benefit at most, and the interval for performance includes zero [2]. How a rider feels follows training load at least as well as most measurements [3]. What to do when signals are missing is reasoned.
 
-Easy rides are compared with these limits, which are judgments: power up to 85 percent of threshold, early in the ride, at least five steady stretches of 3 minutes, average power within 10 percent of threshold of each other, and outdoor rides no more than 9°F hotter than before.
+Easy rides are compared with these limits, which are judgments: power up to 85 percent of FTP, early in the ride, at least five steady stretches of 3 minutes, average power within 10 percent of FTP of each other, and outdoor rides no more than 9°F hotter than before.
 
 ### "Too tired" (reasoned, not tested in trials)
 
@@ -52,13 +52,14 @@ The target starts from the power held in the last workout of the same type. The 
 
 | Last workout | Next target |
 |---|---|
-| None in six weeks | The lower of the last target and the starting share of today's threshold |
+| None in six weeks | The lower of the last target and the starting share of today's FTP |
 | Power fell over 4 percent from the first block to the last | 1 percent lower |
-| Effort of 9 or 10 out of 10 | 1 percent lower |
+| Effort of 9 or 10 out of 10 at a set target | 1 percent lower |
 | Cut short because it was too hard, or cut short twice in a row without another reason | 1 percent lower |
 | Cut short otherwise | Same |
 | Power fell 1 to 4 percent, effort of 8, a recovery check of hold or easy, or a raise within the last seven days | Same |
-| All blocks done, power fell 1 percent at most, effort of 7 or less, normal recovery | 1 percent higher |
+| All blocks done, power fell 1 percent at most, effort of 5 or less at a set target | 3 percent higher, also without a recovery check |
+| All blocks done, power fell 1 percent at most, effort of 6 or 7, normal recovery | 1 percent higher |
 | As above, without an effort rating or without a recovery check | 1 percent higher after two such workouts at the same target |
 
 All blocks means 3 sets of 30/15s, 4 blocks of 8 minutes, or 3 blocks of 15 minutes. A set of 30/15s counts with 12 of its 13 repeats, and a longer block with 95 percent of its time.
@@ -73,16 +74,43 @@ Turns are three weeks long and are counted from January 1, 2024. 30/15s and 4 x 
 |---|---|
 | All blocks done, power fell 4 percent at most | The average of the blocks |
 | As above, but the average is more than 6 percent from the last target | The last target plus or minus 6 percent |
+| Two workouts by feel in a row within 3 percent of each other | The lower of the two averages, however far from the last target |
 | Power fell over 4 percent | The average, but never above the last target |
 | Blocks missing | The last target |
 
-The 6 percent is a judgment. Pacing varies by about 1.5 percent and ability by about 2 percent from day to day. Together that is 2.5 percent, so 6 percent leaves room for two such differences and a small change in fitness. Without a target from the last six weeks, the starting share of threshold is used for comparison, with 10 percent of room, because riders differ more from it.
+The 6 percent is a judgment. Pacing varies by about 1.5 percent and ability by about 2 percent from day to day. Together that is 2.5 percent, so 6 percent leaves room for two such differences and a small change in fitness. Without a target from the last six weeks, the starting share of FTP is used for comparison, with 10 percent of room, because riders differ more from it.
 
-After that workout, the normal target rules apply. If it was not finished, they apply with the last target. If the rider is too tired that day, the workout by feel waits for the next one of that turn. It is not used in the two weeks before a main race. The rider can choose a set target for one workout or for all of them.
+An effort of 9 or 10 is what riding by feel asks for, so it does not hold the result back. After that workout, the normal target rules apply. If it was not finished, they apply with the last target. If the rider is too tired that day, the workout by feel waits for the next one of that turn. It is not used in the two weeks before a main race. The rider can choose a set target for one workout or for all of them.
 
 The simulation assumes that riders pace within about 1.5 percent. Riders who pace less evenly would get less steady targets, and this was not simulated.
 
+### Finding the planned workout (tested on made-up and recorded rides)
+
+The page keeps the workouts it plans for the coming days, with their targets. When a ride is recorded on such a day, the known format is looked for first: the number of efforts, their length, and the recoveries between them. A general search for any workout has to be strict to avoid mistakes. A search for one format can allow uneven power, a target that was missed by up to a tenth, and an FTP that is set too high.
+
+- On made-up rides, nearly all planned workouts were found, also with 3 to 6 percent of slow changes in power and with an FTP set 10 percent too high. The general search found 0 to 30 percent of those. Decreasing intervals ridden 10 percent below the target were found in only a third of the rides.
+- Steady and tempo rides were never taken for the workout. Hilly rides and group rides with many surges were taken for it in 0 to 2 of 40 cases, and in 7 of 40 for 4 x 3 minutes.
+- When a ride has about the length of the planned workout and the workout can't be found, the day counts as hard, and the page asks whether the rider did it. "All" and "part" keep the day hard. "Something else" takes that back.
+
+### Starting out (practice)
+
+- With fewer than four weeks of rides, or fewer than four rides, the plan is a general week with at most one hard day. It has no workouts until the rider says that they already do them.
+- Time above FTP makes a day hard only after four weeks with power, with an FTP estimate from intervals.icu, or with a number from the rider. An FTP from a handful of easy rides is too low, and an easy ride would then look hard.
+- The usual week comes from the first suggestion and is kept. When riding differs from it by a clear amount for a month, the page offers a new one. Without this, missed rides made the next plan smaller each time, although the rider had chosen nothing.
+
+### Easier days after a break, being sick, or a main race (practice)
+
+| Before | Easier days |
+|---|---|
+| 10 to 20 days without a ride, or 4 or more sick days | A week with three quarters of the usual hours and at most one workout, none in the first 4 days |
+| 21 days or more | A week with half the hours and no workout, then a week with three quarters and at most one |
+| A main race | 3 days without a workout and with three quarters of the hours, or 5 days after 3 hours or more of racing |
+
+A rider with fewer than 1.5 rides a week needs 21 days without a ride. Every one of these can be skipped, and skipping can be taken back. The numbers are common habits. No trial that compares them was found.
+
 ### Hard days (reasoned)
+
+- A day is hard with a race, a workout, 10 minutes above FTP, or the rider's own tag for intervals. A tag for sweet spot work does not count by itself, and neither does a tag on a ride with less than 2 minutes above FTP, except for sprints.
 
 - The suggestion is two hard days a week, races included.
 - A third is added when the check is normal and the last two hard days were finished. Without a check it is only offered.
@@ -117,12 +145,13 @@ For the 14 days before a main race, hours are half the usual. Power in hard work
 | `feelOff` | You rated your fatigue 6 out of 7, so today is easy. |
 | `saidNo`, `tooTired` | You are too tired today, so the workout moves to Saturday. |
 | `noData` | There is no recovery information, so this is your usual plan. |
-| `first` | This is your first 4 x 8, so the target starts at 102 percent of your threshold power. |
+| `first` | This is your first 4 x 8, so the target starts at 102 percent of your FTP. |
 | `longGap` | Your last 4 x 8 was seven weeks ago, so the target starts lower. |
 | `held` | You finished all four blocks at an effort of 6 out of 10, so the target goes up 3 W. |
 | `heldTwice` | You held the last two workouts to the end, so the target goes up 3 W. |
 | `secondNeeded` | You held your power to the end. One more workout like it raises the target. |
 | `raisedLately` | The target went up less than a week ago, so it stays the same. |
+| `light` | You finished every block at an effort of only 4 out of 10, so the target goes up 8 W. |
 | `someFade` | Your power fell 2 percent by the last block, so the target stays the same. |
 | `hard` | You rated the last workout 8 out of 10, so the target stays the same. |
 | `tired` | Your recovery check was not normal, so the target stays the same. |
@@ -147,6 +176,8 @@ For the 14 days before a main race, hours are half the usual. Power in hard work
 `node check/simulate_adapt.ts` runs the rules on made-up riders for 26 weeks. The results below are for 300 riders in each row, with the seed 20261216. Fitness in the simulation is set in advance, so it can't show that any plan improves fitness. Heart rate varies by 2 bpm from week to week and 1.5 bpm from ride to ride. Power a rider can hold varies by 2 percent from day to day. Tired riders have two weeks with 5 bpm higher heart rate, 5 percent less power, and answers 2 points worse. Riders accept half of the suggested easier weeks.
 
 The pass marks were written before the first run, and those for the button before the runs that included it. The plans with a first workout by feel in each turn and with the extra day only offered were added after the first results. Three more things changed after that, and the simulation was run again: a newer answer wins over an earlier press, four hard days can't be chosen, and the average of a workout by feel is taken over within the limits above. The first and third of these changed the results by at most 1 percentage point in the tables on targets. Two rules changed after the first run. Two workouts cut short in a row now lower the target, because riders who answered nothing had 30 percent of their workouts over 3 percent too hard. The limit on hard days is now counted from Monday to Sunday, because an extra day late in one week canceled the first workout of the next. The size of the fall in power for very easy workouts was also corrected in the simulation.
+
+On December 25, 2026, the simulation was run once more, after three rules on targets had changed: the 3 percent raise after an effort of 5 or less, two workouts by feel that agree, and a high effort that no longer holds back the result of a workout by feel. The tables hold these results. On the Plan page, targets stayed within 1 percent of ability in all three cases, as before.
 
 ### Recovery check
 
@@ -177,8 +208,8 @@ The same check with feel and heart rate, with other assumptions:
 
 | Rider in two tired weeks | Hard workouts in those weeks | Workouts swapped a week, over all 26 weeks | Early suggestions of an easier week |
 |---|---|---|---|
-| Answers, never uses the button | 3.2 | 0.06 | 0.0 |
-| Answers, uses the button | 2.3 | 0.14 | 0.6 |
+| Answers, never uses the button | 3.1 | 0.06 | 0.0 |
+| Answers, uses the button | 2.2 | 0.14 | 0.6 |
 | Does not answer, never uses the button | 4.7 | 0.00 | 0.0 |
 | Does not answer, uses the button | 2.7 | 0.12 | 0.6 |
 
@@ -191,9 +222,9 @@ Each cell has three numbers: the average target against true ability over the la
 | Plan | Fitness flat | Up 0.5 percent a week | Down 0.5 percent a week |
 |---|---|---|---|
 | Earlier rule (`nextTarget`) | +6.0%, 71%, 60% | +2.3%, 40%, 36% | +7.7%, 83%, 74% |
-| New rules | 0.0%, 2%, 15% | -4.6%, 1%, 4% | +3.1%, 35%, 37% |
-| New rules, first workout of each three-week turn by feel | -0.1%, 8%, 16% | -1.0%, 5%, 12% | +0.6%, 14%, 21% |
-| Plan page: by feel every turn, answers only, third day only offered | -0.1%, 9%, 16% | -0.9%, 6%, 12% | +0.7%, 16%, 21% |
+| New rules | +0.4%, 5%, 19% | -1.4%, 1%, 10% | +3.2%, 38%, 39% |
+| New rules, first workout of each three-week turn by feel | +0.1%, 8%, 17% | -0.7%, 6%, 13% | +0.7%, 14%, 22% |
+| Plan page: by feel every turn, answers only, third day only offered | +0.1%, 10%, 16% | -0.7%, 7%, 13% | +0.8%, 17%, 21% |
 | Reset every three weeks from the last two workouts, with "Ready?" | -2.2%, 11%, 14% | -11.2%, 2%, 3% | +7.7%, 58%, 55% |
 | Reset every three weeks by feel, with "Ready?" | 0.0%, 12%, 18% | -0.5%, 10%, 15% | +0.6%, 17%, 21% |
 | Fixed plan | -2.2%, 10%, 14% | -11.2%, 2%, 3% | +7.9%, 58%, 56% |
@@ -204,11 +235,11 @@ When a trainer holds the power and the rider answers nothing, the new rules put 
 
 ### Changes from week to week
 
-With the new rules, the number of hard days planned on Monday was different from the week before in 52 percent of weeks. Without the extra day it was 28 percent, and that part comes from accepted easier weeks. With the rules on the Plan page it was 33 percent. With the new rules, rested riders averaged 2.4 hard days a week, so "two, and a third when recovered" often becomes three.
+With the new rules, the number of hard days planned on Monday was different from the week before in 56 percent of weeks. Without the extra day it was 28 percent, and that part comes from accepted easier weeks. With the rules on the Plan page it was 33 percent. With the new rules, rested riders averaged 2.3 hard days a week, so "two, and a third when recovered" often becomes three.
 
 | Rider | Hard days a week | Told to hold, per week | Told to ride easy, per week |
 |---|---|---|---|
-| Suggested number, used to two | 2.4 | 0.22 | 0.01 |
+| Suggested number, used to two | 2.3 | 0.21 | 0.00 |
 | Suggested number, used to three | 2.7 | 0.26 | 0.01 |
 | Chose 3 | 2.7 | 0.26 | 0.01 |
 | Chose 3, with a race every Wednesday | 2.7 | 0.17 | 0.01 |
@@ -236,20 +267,20 @@ Five of eight rarely mistakes a rider used to two, and still finds most riders u
 | A rested rider is told to hold at no more than 20 percent of checks | 9% | Pass, but 41% with random answers |
 | At least 80 percent of tired riders are told to hold or ride easy within 7 days | 97% | Pass, with 20% by chance |
 | At least 60 percent are told to ride easy within 14 days | 75% | Pass, but 4% to 47% when heart rate rises less or falls, or answers change less |
-| Target within 2 percent of ability after the fourth workout | -1.3%, -3.4%, +0.8% (flat, up, down) | Fail when fitness rises |
-| Target within 2 percent over the last 13 weeks | 0.0%, -4.6%, +3.1% | Fail when fitness rises or falls |
-| At most 10 percent of workouts over 3 percent too hard | 2%, 1%, 35% | Fail when fitness falls |
-| At most 12 percent of workouts cut short | 15%, 4%, 37% | Fail when flat or falling. The fixed plan also fails, with 14% when flat |
-| Number of hard days changes in at most 34 percent of weeks | 52% | Fail. 28% without the extra day |
+| Target within 2 percent of ability after the fourth workout | -0.1%, -1.8%, +1.8% (flat, up, down) | Pass |
+| Target within 2 percent over the last 13 weeks | +0.4%, -1.4%, +3.2% | Fail when fitness falls |
+| At most 10 percent of workouts over 3 percent too hard | 5%, 1%, 38% | Fail when fitness falls |
+| At most 12 percent of workouts cut short | 19%, 10%, 39% | Fail when flat or falling. The fixed plan also fails, with 14% when flat |
+| Number of hard days changes in at most 34 percent of weeks | 56% | Fail. 28% without the extra day |
 | The full check catches 10 points more tired riders than "Ready?" without more false alarms | 97% against 70%, with 20% against 2% by chance | Fail |
-| Button: at least a quarter fewer hard workouts when tired | 28% and 43% fewer | Pass |
+| Button: at least a quarter fewer hard workouts when tired | 29% and 43% fewer | Pass |
 | Button: at most 0.25 workouts a week lost when rested | 0.02 | Pass |
 | Button: at most one early suggestion in 26 weeks when rested | 0.0 | Pass |
 
 ### Conclusions
 
-- The new target rules are much steadier than the earlier one when fitness is flat. They lag when fitness changes by 0.5 percent a week, in both directions.
-- A first workout by feel in each three-week turn removes most of that lag, at the cost of more workouts that are too hard when fitness is flat. The Plan page uses it.
+- The new target rules are much steadier than the earlier one when fitness is flat. Raising the target by 3 percent after a workout with an effort of 5 or less removed most of the lag when fitness rises by 0.5 percent a week. They still lag when it falls.
+- A first workout by feel in each three-week turn removes most of the lag that is left, at the cost of more workouts that are too hard when fitness is flat. The Plan page uses it.
 - Feel alone passes every mark for the recovery check. Heart rate prevents some needless swaps but also keeps tired riders from an easy day when their heart rate is normal or low. HRV that says nothing mostly adds false alarms.
 - The single question "Ready?" was slower to catch tired riders, with far fewer false alarms. By the pass mark set in advance, the full check was not shown to be better.
 - An extra day that is offered, and not added to the plan by itself, keeps the plan steadier.
@@ -265,6 +296,8 @@ Five of eight rarely mistakes a rider used to two, and still finds most riders u
 - The riders are made up. Real heart rate can vary more than assumed here, which means more false alarms.
 - The link between fatigue, answers, and the button is an assumption. A different link would change the order of the checks.
 - The effects of a race and an interval workout are treated as equal, whatever their length.
+- The simulation assumes that every workout is found in the recording, and that riders do not miss planned rides. The error rates above hold only for that case.
+- Easier days after a break, the general first week, and the question after a workout were checked with made-up riders, but no table above covers them.
 - Workouts cut very short, with one set of 30/15s or fewer than three long blocks, are not recognized in the ride and do not change the target.
 - For three days after a press of "Too tired," a workout is swapped again when no other signal is available, unless the rider gives a newer answer.
 - The rules for hours before a main race, long gaps, and different indoor and outdoor power meters were not simulated.

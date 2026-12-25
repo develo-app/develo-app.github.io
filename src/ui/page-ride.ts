@@ -4,7 +4,7 @@ import { effortsAfterWork, WORK_STEP } from '../calc/fitness-profile.ts'
 import type { RideSummary } from '../calc/evaluate.ts'
 import { beforeRide } from '../calc/ride-review.ts'
 import { median } from '../calc/stats.ts'
-import { day, whyNot } from '../words.ts'
+import { canCount, day, whyNot } from '../words.ts'
 import { climbLink } from './climb-links.ts'
 import { h } from './dom.ts'
 import { gradeKey, profile } from './draw-climb.ts'
@@ -83,7 +83,7 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
     const attempt = road!.times.find(t => t.climb === c), other = fastestOf(timesOf(road!).filter(t => t !== attempt))
     return h('a', { class: 'climb', href: climbLink(road!, attempt, other) }, profile(c, 320, 96), h('span', { class: 'name' }, h('b', {}, road!.name), [distance(c.meters), ...(road!.named ? [height(c.gain)] : []), `${(100 * c.gain / c.meters).toFixed(1)}%`].join(', ')), timed && figures([clock(c.secs), 'time'], [watts(c.watts), 'average']), timed && h('span', { class: `rank${won && times.length > 1 ? ' best' : ''}` }, times.length === 1 ? 'The only time on this climb' : won ? `Fastest of ${times.length}` : `${clock(c.secs - fast)} off your best of ${clock(fast)}`))
   }
-  const row = result?.comparisons[0]!.rides.find(v => v.id === id)
+  const against = result?.comparisons[0]!, row = against?.rides.find(v => v.id === id)
 
   const control: RideControl = {}, side = rideReview(r, rides, stretches, control)
   const rail = side && width >= 930 ? Math.max(320, Math.round(width * .29)) : 0
@@ -100,7 +100,7 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
     if (!button.isConnected) chart.querySelector<HTMLElement>('.ride-parts button, .ride-trace')?.focus({ preventScroll: true })
   })
   const titleRow = h('div', { class: 'review-heading' }, h('h2', {}, 'Ride review'),
-    f && h('span', {}, [r.ftp > 0 && `Normalized power at ${Math.round(100 * f.np / r.ftp)}% of your ${watts(r.ftp)} threshold`,
+    f && h('span', {}, [r.ftp > 0 && `Normalized power at ${Math.round(100 * f.np / r.ftp)}% of your FTP, ${watts(r.ftp)} at the time`,
       `${Math.round(f.kj).toLocaleString('en-US')} kJ of work`].filter(Boolean).join(' · ')))
   const parts: [string, HTMLElement][] = [['Ride review', h('section', {}, titleRow, layout)]]
   const next = rideWeek(r, rides)
@@ -110,15 +110,15 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
   if (known.length || land.length > 1) parts.push([known.length ? `Climbs, ${known.length}` : 'Terrain', part(known.length ? 'Climbs' : 'Terrain', h('div', { class: 'ride-climbs' }, known.length > 0 && h('div', {}, h('div', { class: 'grid' }, ...known.slice(0, 6).sort((a, b) => a.c.start - b.c.start).map(card)), known.length > 6 ? h('details', { class: 'ride-rest' }, h('summary', {}, `${plural(known.length - 6, 'smaller climb')}`), h('div', { class: 'grid' }, ...known.slice(6).sort((a, b) => a.c.start - b.c.start).map(card))) : null),
     land.length > 1 && h('div', { class: 'ride-terrain' }, table(['', 'Time', 'Power', 'Heart rate'], land.map(t => [{ climb: 'Climbs', flat: 'Flat', descent: 'Descents' }[t.kind], clock(t.secs), watts(t.watts), Number.isFinite(t.hr) ? bpm(t.hr) : 'Not known'])))))])
   const pair = !!f && width >= 1000 && r.ftp > 0, half = pair ? (width - 48) / 2 : width
-  if (f && r.ftp > 0) parts.push(['Power zones', part('Power zones', h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'dot easy' }), 'This ride'), usual && h('li', {}, h('i', { class: 'ride-tickmark' }), `Middle of your ${plural(zoned.length, noun)} in the year before`)), zoneChart(zoneShares(f, r.ftp), usual, f.secs, r.ftp, half), note(`The zones are shares of ${Math.round(r.ftp)} W, the threshold before this ride. Every second counts toward one zone, so short surges and rests are included.`))])
+  if (f && r.ftp > 0) parts.push(['Power zones', part('Power zones', h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'dot easy' }), 'This ride'), usual && h('li', {}, h('i', { class: 'ride-tickmark' }), `Middle of your ${plural(zoned.length, noun)} in the year before`)), zoneChart(zoneShares(f, r.ftp), usual, f.secs, r.ftp, half), note(`The zones are shares of ${Math.round(r.ftp)} W, your FTP before this ride. Every second counts toward one zone, so short surges and rests are included.`))])
   if (f) parts.push(['Best power', part('Best power', h('p', {}, !near.length ? 'There are no earlier rides from the 90 days before to compare with.' : beat.length ? `You beat your best from the 90 days before for ${listed(beat.map(p => short(p.secs)))}.` : 'You did not beat your best from the 90 days before.'), h('div', { class: 'ride-best' }, powerCurve(best.points.length ? [best, mine] : [mine], half)))])
   // The same measure as on the rides page, so a ride sits at the same place in both pictures.
   const close = alike.filter(v => shareOf(v) > 0), own = shareOf(r)
-  if (f && own > 0 && close.length >= 3) parts.push(['Similar rides', part(`Earlier ${noun}s`, h('p', {}, `The intensity was ${Math.round(100 * own)}% of threshold, higher than in ${close.filter(v => shareOf(v) < own).length} of your ${plural(close.length, noun)} from the year before. This ride was longer than ${close.filter(v => v.facts!.secs < f.secs).length} of them.`), amongChart(close.map(v => ({ minutes: v.facts!.secs / 60, share: shareOf(v), href: go(`ride/${v.id}`), title: v.name, note: `${day(v.date, true)}, ${hours(v.facts!.secs / 60)}. ${Math.round(100 * shareOf(v))}% of threshold, ${watts(v.facts!.np)}.` })), { minutes: f.secs / 60, share: own }, width), note(`${INTENSITY} Hard stretches count for more in normalized power. Select a dot to open that ride.`))])
+  if (f && own > 0 && close.length >= 3) parts.push(['Similar rides', part(`Earlier ${noun}s`, h('p', {}, `The intensity was ${Math.round(100 * own)}% of your FTP, higher than in ${close.filter(v => shareOf(v) < own).length} of your ${plural(close.length, noun)} from the year before. This ride was longer than ${close.filter(v => v.facts!.secs < f.secs).length} of them.`), amongChart(close.map(v => ({ minutes: v.facts!.secs / 60, share: shareOf(v), href: go(`ride/${v.id}`), title: v.name, note: `${day(v.date, true)}, ${hours(v.facts!.secs / 60)}. ${Math.round(100 * shareOf(v))}% of FTP, ${watts(v.facts!.np)}.` })), { minutes: f.secs / 60, share: own }, width), note(`${INTENSITY} Hard stretches count for more in normalized power. Select a dot to open that ride.`))])
   const intro = (!!won.length || !f) && h('div', { class: 'ride-first' },
     won.length > 0 && h('ul', { class: 'ride-won', 'aria-label': 'What stood out' }, ...won.map(t => h('li', {}, t))),
     !f && h('p', {}, `There is no power data for this ride.${timed ? '' : ' It was not saved every second, so times along the way and on climbs are left out.'}`))
   const body: Kid[] = [intro, parts.length > 1 && jumps(parts), ...(pair ? parts.flatMap(([name, el], i) => name === 'Power zones' ? [h('div', { class: 'ride-pair' }, el, parts[i + 1]![1])] : name === 'Best power' ? [] : [el]) : parts.map(p => p[1])),
-    f && row && h('p', { class: 'note' }, row.counted ? `The steady parts of this ride averaged ${watts(r.watts)} at ${bpm(r.hr)} and are part of the past-year comparison of steady-ride power. ` : `This ride is not in the past-year comparison of steady-ride power. Reason: ${whyNot(row).replace(/^./, c => c.toLowerCase())}. `, h('a', { href: go('better') }, 'See the comparison')), ends]
+    f && row && against && h('p', { class: 'note' }, row.counted ? `The steady parts of this ride averaged ${watts(r.watts)} at ${bpm(r.hr)} and are part of the past-year comparison of steady-ride power. ` : canCount(row, against) ? `This ride can count in the past-year comparison of steady-ride power from the update on ${canCount(row, against)}. ` : `This ride is not in the past-year comparison of steady-ride power. Reason: ${whyNot(row, against).replace(/^./, c => c.toLowerCase())}. `, h('a', { href: go('better') }, 'See the comparison')), ends]
   return { hero: band([timed && Math.abs(ride.secs / 60 - r.minutes) < 1.5 ? clock(ride.secs) : hours(r.minutes), 'time'], [rode(ride.miles), 'distance'], ...(f ? [[watts(f.np), 'normalized power'], [watts(f.watts), 'average power']] as [string, string][] : []), [bpm(ride.hr), 'heart rate']), body }
 }

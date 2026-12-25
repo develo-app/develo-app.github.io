@@ -7,9 +7,9 @@ import { clock, daysBetween, watts } from './format.ts'
 import { go, note, plural } from './shared.ts'
 import type { Road } from './state.ts'
 
-export const dateLabel = ({ from, to }: Dates) => `${day(from, from.slice(0, 4) !== to.slice(0, 4))} – ${day(to, true)}`
+export const dateLabel = ({ from, to }: Dates) => `${day(from, from.slice(0, 4) !== to.slice(0, 4))} to ${day(to, true)}`
 const signed = (v: number) => `${Math.round(v) > 0 ? '+' : ''}${watts(v)}`
-const format = (metric: ClimbMeasure, v: number) => !Number.isFinite(v) ? '—' : metric === 'time' ? clock(v) : metric === 'power' ? watts(v) : signed(v)
+const format = (metric: ClimbMeasure, v: number) => !Number.isFinite(v) ? 'No reading' : metric === 'time' ? clock(v) : metric === 'power' ? watts(v) : signed(v)
 const titles = { time: 'Time', power: 'Power', pacing: 'Pacing' }
 const meaning = {
   time: 'Elapsed time over the shared stretch. Lower times are faster.',
@@ -30,7 +30,7 @@ export function blockClimbs(roads: Road[], indoor: boolean | null, recent: Dates
   const show = (index: number) => {
     const { r, a, b } = options[index]!, first = a.fastest, second = b.fastest
     body.replaceChildren(h('div', { class: 'progress-pair' }, ...[a, b].map((side, i) =>
-      h('div', {}, h('small', {}, i ? 'Earlier' : 'Recent'), h('b', {}, side.fastest ? clock(side.fastest.climb.secs) : '—'), h('span', {}, plural(side.all.length, 'attempt'))))),
+      h('div', {}, h('small', {}, i ? 'Earlier' : 'Recent'), h('b', {}, side.fastest ? clock(side.fastest.climb.secs) : 'No time'), h('span', {}, plural(side.all.length, 'attempt'))))),
       h('a', { href: climbLink(r, first ?? second, first && second) }, first && second ? 'Replay both fastest attempts' : 'Open climb'))
   }
   show(0)
@@ -48,7 +48,7 @@ function historyPlot(points: { t: Time; value: number }[], road: Road, metric: C
   const row = h('div', { class: 'progress-read' }), focus = h('i', { class: 'progress-pin' })
   const plot = h('div', { class: 'progress-plot', tabindex: 0, role: 'slider', 'aria-label': `${titles[metric]} by attempt`, 'aria-valuemin': 1, 'aria-valuemax': points.length },
     ...medians.map((v, i) => Number.isFinite(v) && h('i', { class: 'progress-median', style: `top:${y(v)}%;left:${i ? 0 : 50}%` })),
-    ...points.map(({ value }, i) => h('i', { class: 'progress-dot', style: `top:${y(value)}%;left:${xs[i]}%` })), focus)
+    ...points.map(({ t, value }, i) => h('i', { class: t.ride.date < recent.from ? 'progress-dot earlier' : 'progress-dot', style: `top:${y(value)}%;left:${xs[i]}%` })), focus)
   let chosen = -1
   const step = (direction: number, text: string) => h('button', { type: 'button', 'aria-label': text, click: () => show(chosen + direction) }, direction < 0 ? '←' : '→')
   const previous = step(-1, 'Earlier attempt'), next = step(1, 'Later attempt')

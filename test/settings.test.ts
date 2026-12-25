@@ -28,7 +28,7 @@ test('settings are kept for one rider and do not touch another', () => {
 test('damaged or old stored data counts as none', () => {
   for (const bad of ['', '{', 'null', '7', '[]', '"x"', '{"riders":5}', '{"theme":"pink","riders":{"new":null,"steady":[],"improving":{"threshold":{"watts":"900","from":"x"},"meter":12}}}', '{"riders":{"__proto__":{"meter":"none"},"constructor":{"meter":"none"}}}']) {
     box.set('develo.settings', bad); box.set('develo.climbNames', bad); box.set(`develo.plan.${state.source.id}`, bad); refresh()
-    assert.deepEqual(settings(), { theme: 'system', riders: {} }, bad); assert.deepEqual(climbNames(), [], bad); assert.equal(state.source.ftp, 230); assert.equal(riderSettings('toString').meter, null)
+    assert.deepEqual(settings(), { theme: 'system', riders: {} }, bad); assert.deepEqual(climbNames(), [], bad); assert.equal(state.source.ftp, 252); assert.equal(riderSettings('toString').meter, null)
     assert.ok(loaded().rides.length && comingWeek(readKept()).plan.length === 7)
   }
   box.set('develo.climbNames', '[null,{"name":"A"},{"name":"B","climb":null},{"name":"C","climb":{"meters":1,"gain":"x","shape":[0,0,0]}}]'); refresh(); assert.equal(givenNames().mine.length, 0)
@@ -41,7 +41,7 @@ test('a threshold is used from its date on, for intensity and zones, and can be 
   assert.equal(now.ftp, 300); assert.ok(Math.abs(shareOf(now) / share - before[0]!.ftp / 300) < 1e-9)
   assert.ok(after.every((r, i) => r.ftp === (r.date >= from ? 300 : before[i]!.ftp))); assert.equal(after.at(-1)!.ftp, old.ftp)
   const zone = (r: typeof now) => zoneShares(r.facts!, r.ftp).reduce((a, v, i) => a + v * i, 0); assert.ok(zone(now) < zone(before[0]!))
-  setRider(state.source.id, { threshold: null }); refresh(); assert.deepEqual(loaded().rides.filter(r => r.facts).map(r => r.ftp), before.map(r => r.ftp)); assert.equal(state.source.ftp, 230)
+  setRider(state.source.id, { threshold: null }); refresh(); assert.deepEqual(loaded().rides.filter(r => r.facts).map(r => r.ftp), before.map(r => r.ftp)); assert.equal(state.source.ftp, 252)
 })
 
 test('a threshold changes the plan targets that start from it, and the easy rides', () => {

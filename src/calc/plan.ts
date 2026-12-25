@@ -161,15 +161,15 @@ function swapDay(P: PlanDay[], from: number, start: number, S: UsualWeek, marks:
 
 /** The plan with everything the rider has said: sick days, days they were too tired for a workout, in the order they said so, and
     one hard day they added (`extra`). */
-export function planForRider(start: number, S: UsualWeek, marks: Mark[], done: Done[], o: { well?: number | null; tired?: Tired[]; extra?: { date: number; workout: string } | null } = {}): { plan: PlanDay[]; sickFrom: number | null; swaps: Swap[] } {
-  const { well = null, tired = [], extra = null } = o, days = Array.from({ length: 7 }, (_, i) => start + i), swaps: Swap[] = []
+export function planForRider(start: number, S: UsualWeek, marks: Mark[], done: Done[], o: { well?: number | null; tired?: Tired[]; extra?: { date: number; workout: string } | null; /** Days that stay easy whatever the rules would put there. */ calm?: readonly number[] } = {}): { plan: PlanDay[]; sickFrom: number | null; swaps: Swap[] } {
+  const { well = null, tired = [], extra = null, calm = [] } = o, days = Array.from({ length: 7 }, (_, i) => start + i), swaps: Swap[] = []
   // A workout put off on an earlier day stays on the day it was moved to, as long as the rules still allow that. Nothing else takes the place of a day put off.
   const past = tired.filter(t => t.date < start && !done.some(d => d.date === t.date && d.hard)), weeks = past.map(t => mondayBefore(t.date)), again = new Set(past.map(t => t.date))
   const make = (pins: Tired[]) => planWithCare(start, S, [...marks, ...pins.map((t): Mark => ({ date: t.to!, what: 'hardHere', name: t.workout, hours: t.hours === null ? null : Math.min(t.hours, S.hours[dowOf(t.to!)]!, S.longest) }))], done, well,
-    days.filter(d => !pins.some(t => t.to === d) && (again.has(d - 1) || S.hardDays.length > 0 && weeks.includes(mondayBefore(d)) && !S.hardDays.includes(DAYS[dowOf(d)]!))))
+    days.filter(d => !pins.some(t => t.to === d) && (calm.includes(d) || again.has(d - 1) || S.hardDays.length > 0 && weeks.includes(mondayBefore(d)) && !S.hardDays.includes(DAYS[dowOf(d)]!))))
   let pins: Tired[] = []
   const added: Tired[] = extra ? [{ date: NaN, workout: extra.workout, to: extra.date, hours: null }] : []
-  for (const t of [...past, ...added]) if (t.to !== null && t.to >= start && !again.has(t.to) && isInterval(t.workout)) {
+  for (const t of [...past, ...added]) if (t.to !== null && t.to >= start && !again.has(t.to) && !calm.includes(t.to) && isInterval(t.workout)) {
     const more = [...pins, t], { plan, sickFrom } = make(more), at = plan.find(d => d.date === t.to)
     if (at?.kind === 'hard' && at.hours >= (S.minimumHard ?? MIN_HARD) && (sickFrom === null || t.to < sickFrom) && (well === null || t.to >= well + DAYS_BACK) && !planFaults(plan, start, S, marks, done).length) { pins = more; if (t.date < start) swaps.push({ from: t.date, to: t.to, workout: t.workout }) }
   }
@@ -178,7 +178,7 @@ export function planForRider(start: number, S: UsualWeek, marks: Mark[], done: D
   if (extra && pins.some(t => Number.isNaN(t.date))) { const was = make(pins.filter(t => !Number.isNaN(t.date))).plan; plan = plan.map((d, i) => d.kind === 'hard' && d.date !== extra.date && was[i]!.kind === 'hard' ? { ...d, session: was[i]!.session } : d) }
   for (const t of tired) {
     const now = plan.find(d => d.date === t.date); if (now?.kind !== 'hard') continue
-    const earlier = tired.slice(0, tired.indexOf(t)), r = swapDay(plan, t.date, start, S, marks, done, d => earlier.some(v => v.date === d))
+    const earlier = tired.slice(0, tired.indexOf(t)), r = swapDay(plan, t.date, start, S, marks, done, d => calm.includes(d) || earlier.some(v => v.date === d))
     plan = r.plan; swaps.push({ from: t.date, to: r.to, workout: isInterval(t.workout) ? t.workout : now.session })
   }
   return { plan, sickFrom, swaps }
@@ -225,11 +225,18 @@ export { buildSteps as workoutSteps, workoutTitle as titleOf, type Step } from '
 export const TITLE = perWorkout(id => LIBRARY[id].title)
 export const BLOCKS = perWorkout(id => LIBRARY[id].blocks)
 
-/** One row for each day ridden. A race or a found workout makes it a hard day. */
-/** Commutes are left out. A day is hard with a race, a workout, or enough time above threshold. */
-export const daysRidden = (rides: RideSummary[]): Done[] => [...groupBy(rides.filter(r => !r.commute), r => r.date)].map(([date, x]) => {
+/** Weeks with rides that hold power before a threshold worked out from them can be trusted. Before that, a steady ride is often above it.
+    Rides from intervals.icu bring their own estimate. */
+export const SURE_WEEKS = 4
+export const thresholdSure = (rides: readonly RideSummary[], today: string) => rides.some(r => (r.ftpAfter ?? 0) > 0) || new Set(rides.filter(r => r.facts && r.date <= today && dayOf(r.date) >= dayOf(today) - 365).map(r => mondayBefore(dayOf(r.date)))).size >= SURE_WEEKS
+/** The rider's own tag for intervals makes a day hard, unless the power shows next to no time above threshold. Sprints are too short to show there. Sweet
+    spot work stays below threshold, so its tag alone does not count. */
+const TAG_SECS = 120
+const taggedHard = (r: RideSummary) => !!r.intervalTag && r.intervalTag !== 'Sweet spot' && (!r.facts || r.intervalTag === 'Sprints' || r.facts.above >= TAG_SECS)
+/** Commutes are left out. A day is hard with a race, a workout, a tag, or enough time above threshold when the threshold can be trusted. */
+export const daysRidden = (rides: RideSummary[], sure = true): Done[] => [...groupBy(rides.filter(r => !r.commute), r => r.date)].map(([date, x]) => {
   const types = x.filter(r => !r.race && r.facts?.workout).map(r => workoutId(r.facts!.workout!))
-  return { date: dayOf(date), hours: sum(x.map(r => r.minutes)) / 60, hard: x.some(r => r.race || r.facts?.workout || (r.facts?.above ?? 0) >= HARD_SECS), type: x.some(r => r.race) ? 'race' : types.find(t => t) ?? null }
+  return { date: dayOf(date), hours: sum(x.map(r => r.minutes)) / 60, hard: x.some(r => r.race || r.facts?.workout || taggedHard(r) || sure && (r.facts?.above ?? 0) >= HARD_SECS), type: x.some(r => r.race) ? 'race' : types.find(t => t) ?? null }
 })
 /** The rider's sessions of one type in the past year. */
 export const sessionsOf = (rides: RideSummary[], type: Interval, today: string) => rides.filter(r => !r.race && r.facts?.workout && r.date <= today && workoutId(r.facts.workout) === type && dayOf(r.date) >= dayOf(today) - 365)
@@ -242,20 +249,24 @@ export function usualRaces(rides: RideSummary[], today: string, start: number): 
   return Array.from({ length: 7 }, (_, i) => start + i).flatMap(date => { const x = races.filter(r => dowOf(r.date) === dowOf(date)); return x.length >= 3 ? [{ date, times: x.length, hours: Math.max(0.25, Math.round(median(x.map(r => r.hours)) * 4) / 4) }] : [] })
 }
 
+/** For riders with too few rides to learn a week from. */
 export const STARTER: UsualWeek = { hours: [0, 1, 0, 1, 0, 1.5, 0], total: 3.5, longest: 1.5, most: 2, hardDays: ['Tue', 'Sat'] }
-/** Two hard days a week is the usual suggestion. A rider who had three or more in at least this many of the last eight weeks keeps three. */
+/** Two hard days a week is the usual suggestion, also for a rider with somewhat fewer, since some workouts are not recognized. Below this average it is one. A rider who had three or more in at least this many of the last eight weeks keeps three. */
+export const USUAL_TWO = 0.75
 export const USED_TO_THREE = { threes: 5, weeks: 6 }
-/** A starting point for the usual week, from the last eight full weeks. `weeks` counts those with any riding. */
-export function suggestWeek(rides: RideSummary[], today: string): { week: UsualWeek; weeks: number; /** Hard days a week in those weeks. */ hardDays: number } {
-  const monday = mondayBefore(dayOf(today)), days = daysRidden(rides).filter(d => d.date >= monday - 56 && d.date < monday), weeks = [...groupBy(days, d => mondayBefore(d.date)).values()], near = (v: number, to: number, least: number) => Math.max(least, Math.round(v / to) * to)
-  if (!weeks.length) return { week: STARTER, weeks: 0, hardDays: 0 }
+/** Fewer weeks with riding than this say little about a usual week, so there is at most one hard day. With fewer rides than `rides`, the general week is used. */
+export const ENOUGH = { weeks: 4, rides: 4 }
+/** A starting point for the usual week, from the last eight full weeks. `weeks` counts those with any riding. `all` holds the days ridden, when they are known already. */
+export function suggestWeek(rides: RideSummary[], today: string, all = daysRidden(rides)): { week: UsualWeek; weeks: number; /** Hard days a week in those weeks. */ hardDays: number; /** Too few rides, so this is a general week. */ general: boolean } {
+  const monday = mondayBefore(dayOf(today)), days = all.filter(d => d.date >= monday - 56 && d.date < monday), weeks = [...groupBy(days, d => mondayBefore(d.date)).values()], near = (v: number, to: number, least: number) => Math.max(least, Math.round(v / to) * to)
+  if (weeks.length < 2 || days.length < ENOUGH.rides) return { week: { ...STARTER, most: 1, hardDays: ['Sat'] }, weeks: weeks.length, hardDays: weeks.length ? days.filter(d => d.hard).length / weeks.length : 0, general: true }
   const by = DAYS.map((_, k) => days.filter(d => dowOf(d.date) === k)), hard = by.map(x => x.filter(d => d.hard).length), order = [0, 1, 2, 3, 4, 5, 6]
   const threes = weeks.filter(w => w.filter(d => d.hard).length >= 3).length
   // As many days as in a usual week, the ones ridden most often.
   const often = order.filter(k => by[k]!.length).sort((a, b) => by[b]!.length - by[a]!.length || a - b).slice(0, Math.max(1, Math.round(days.length / weeks.length)))
-  const hours = order.map(k => often.includes(k) ? near(median(by[k]!.map(d => d.hours)), 0.25, 0.5) : 0), most = threes >= USED_TO_THREE.threes && weeks.length >= USED_TO_THREE.weeks ? 3 : Math.min(2, Math.max(1, Math.round(sum(hard) / weeks.length))), chosen: number[] = []
+  const hours = order.map(k => often.includes(k) ? near(median(by[k]!.map(d => d.hours)), 0.25, 0.5) : 0), most = threes >= USED_TO_THREE.threes && weeks.length >= USED_TO_THREE.weeks ? 3 : weeks.length >= ENOUGH.weeks && sum(hard) / weeks.length >= USUAL_TWO ? 2 : 1, chosen: number[] = []
   for (const k of often.filter(k => hours[k]! >= MIN_HARD).sort((a, b) => hard[b]! - hard[a]! || hours[b]! - hours[a]! || a - b)) if (chosen.length < most && !chosen.some(c => [1, 6].includes(Math.abs(c - k)))) chosen.push(k)
-  return { week: { hours, total: Math.min(sum(hours), near(median(weeks.map(w => sum(w.map(d => d.hours)))), 0.5, 0.5)), longest: near(Math.max(...rides.filter(r => !r.commute && dayOf(r.date) >= monday - 56 && dayOf(r.date) < monday).map(r => r.minutes / 60)), 0.25, 0.5), most, hardDays: DAYS.filter((_, k) => chosen.includes(k)) }, weeks: weeks.length, hardDays: sum(hard) / weeks.length }
+  return { week: { hours, total: Math.min(sum(hours), near(median(weeks.map(w => sum(w.map(d => d.hours)))), 0.5, 0.5)), longest: near(Math.max(...rides.filter(r => !r.commute && dayOf(r.date) >= monday - 56 && dayOf(r.date) < monday).map(r => r.minutes / 60)), 0.25, 0.5), most, hardDays: DAYS.filter((_, k) => chosen.includes(k)) }, weeks: weeks.length, hardDays: sum(hard) / weeks.length, general: false }
 }
 /** The most hard days a week that the usual days allow with no two in a row, Sunday and Monday included. */
 export function hardDaysThatFit(S: UsualWeek): number {

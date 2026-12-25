@@ -52,8 +52,11 @@ export interface Store {
   connection(): Promise<Result<Connection | null>>
   /** Fails with 'otherAthlete' while rides from a different account are kept, so two people's rides are never mixed. */
   connect(c: Connection): Promise<Result<void>>
-  /** Forgets the token. The rides and the progress of the download stay, for when the same account connects again. */
-  disconnect(): Promise<Result<void>>
+  /** Forgets the token. The rides and the progress of the download stay, for when the same account connects again. With `ended`
+   *  it was intervals.icu that no longer accepts the token. That is remembered until the rider connects or disconnects. */
+  disconnect(ended?: boolean): Promise<Result<void>>
+  /** When intervals.icu stopped accepting the token, as an ISO date and time. Null when it did not. */
+  ended(): Promise<Result<string | null>>
   usage(): Promise<Result<Usage>>
   /** Calls `f` when another tab, or another open store in this one, changes something. Gives a function that stops it. Never
    *  called in a browser without BroadcastChannel. */
@@ -64,7 +67,7 @@ export interface Store {
 // ---- the parts ----
 const RIDES = 'rides', SMALL = 'small', BY_VERSION = 'version'
 /** Names in the store of small records that only this file uses. `mark` is a new random number after every erase. */
-const MARK = 'mark', CONNECTION = 'connection', ATHLETE = 'athlete'
+const MARK = 'mark', CONNECTION = 'connection', ATHLETE = 'athlete', ENDED = 'ended'
 const PAGE = 500
 
 const keyOf = (f: From) => f.kind === 'intervals' ? `intervals:${f.id}` : `file:${f.fingerprint}`
@@ -173,11 +176,15 @@ export const openStore = (): Promise<Result<Store>> => result(async () => {
           if (await t.ask(t.store(RIDES).count(FROM_INTERVALS()))) throw new Trouble('otherAthlete')
           for (const key of ['sync', 'rollingFtp', 'account'] satisfies (keyof Small)[]) t.send(store.delete(key))
         }
-        t.send(store.put(c, CONNECTION)); t.send(store.put(c.athleteId, ATHLETE))
+        t.send(store.put(c, CONNECTION)); t.send(store.put(c.athleteId, ATHLETE)); t.send(store.delete(ENDED))
       })
       tell('connection')
     }),
-    disconnect: () => result(async () => { await run('readwrite', async t => { t.send(t.store(SMALL).delete(CONNECTION)) }); tell('connection') }),
+    disconnect: (ended = false) => result(async () => {
+      const now = new Date().toISOString()
+      await run('readwrite', async t => { const store = t.store(SMALL); t.send(store.delete(CONNECTION)); t.send(ended ? store.put(now, ENDED) : store.delete(ENDED)) }); tell('connection')
+    }),
+    ended: () => result(() => run('readonly', t => small<string>(t, ENDED))),
     usage: () => result(async () => {
       const rides = await run('readonly', t => t.ask(t.store(RIDES).count())), e = await Promise.resolve(globalThis.navigator?.storage?.estimate?.()).catch(() => undefined)
       return { rides, bytes: e?.usage ?? null, quota: e?.quota ?? null }

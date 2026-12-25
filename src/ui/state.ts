@@ -8,14 +8,17 @@ import { groupBy } from '../calc/stats.ts'
 import { titlesOf } from './climb-names.ts'
 import { height } from './format.ts'
 import type { LocalRides } from './local.ts'
+import { idsOf } from './same-ride.ts'
 import { climbNames, meterOf, raceMarks, riderSettings, saveClimbNames, saveRace } from './settings.ts'
-import { demoClimbName, demoWeeks, localDate, RIDERS, type Rider } from '../demo.ts'
+import { demoClimbName, demoWeeks, ftpNow, localDate, RIDERS, type Rider } from '../demo.ts'
 
 /** One road, with every time it was ridden, newest first. */
 export interface Road { id: string; climb: Climb; indoor: boolean; where: string; name: string; named: boolean; /** Named from the list of timed climbs. */ timed?: boolean; /** The first part of a named climb. */ part?: boolean; times: { readonly id: string; ride: RideSummary; climb: Climb }[] }
 export interface Loaded { rides: RideSummary[]; result: Result | null; roads: Road[] }
 /** `ftp` is the threshold power in use: the rider's own when they entered one, otherwise `estimate`. `meterFound` is the date of a new meter that came with the rides. */
-export interface Source { id: string; label: string; about: string; /** Whether a ride came marked as a race, before the rider's own marks. */ asRecorded: (ride: string) => boolean; readonly ftp: number; estimate: number; today: string; own: boolean; /** Nothing in the rides gives an estimate, so `estimate` is only a number to begin with. */ guess?: boolean; meterFound?: string; archive?: Pick<LocalRides, 'rides' | 'missingDates' | 'meterScope' | 'rollingFtp'>; load: () => { rides: RideSummary[]; result: Result | null }; /** Reads a part of the rides ahead of time. False once all of them are read. */ more?: () => boolean }
+export interface Source { id: string; label: string; about: string; /** Whether a ride came marked as a race, before the rider's own marks. */ asRecorded: (ride: string) => boolean; readonly ftp: number; estimate: number; today: string; own: boolean; /** Nothing in the rides gives an estimate, so `estimate` is only a number to begin with. */ guess?: boolean; meterFound?: string; archive?: Pick<LocalRides, 'rides' | 'missingDates' | 'meterScope' | 'rollingFtp'>; load: () => { rides: RideSummary[]; result: Result | null }; /** For a made-up rider, whose rides are worked out when they are first needed. */ demo?: Demo }
+/** `more` reads one week and is false once all are read. `take` puts in rides that were worked out elsewhere. */
+export interface Demo { ready: () => boolean; more: () => boolean; take: (rides: RideSummary[]) => void }
 /** The rides with the rider's own race marks, which count more than what came with a ride. */
 export function withRaces(rider: string, rides: RideSummary[]): RideSummary[] {
   const marks = raceMarks(rider); return Object.keys(marks).length ? rides.map(r => Object.hasOwn(marks, r.id) && marks[r.id] !== r.race ? { ...r, race: marks[r.id]! } : r) : rides
@@ -37,11 +40,12 @@ export function setOwn(s: Source | null, show = false) {
   else if (was) { sources.shift(); if (state.source === was) choose(pickedRider() ?? sources[0]!) }
   if (s && show && !state.source.own) choose(sources[0]!)
 }
-/** The rides of a made-up rider, which end near the date on this device. They are read a week at a time, so the welcome page can do it without holding up a tap. */
+/** The rides of a made-up rider, which end near the date on this device. ui/demo-read.ts reads them ahead of time. Anything that asks for them earlier gets them at once, but the page then waits. */
 function demoSource(p: Rider): Source {
-  const today = localDate(), weeks = demoWeeks(p, today), read: RideSummary[] = []
-  const more = () => { const week = weeks.next(); if (!week.done) read.push(...week.value.map(summarize)); return !week.done }
-  return makeSource({ id: p.id, label: p.label, about: p.about, estimate: p.ftp, today, own: false, more }, () => { while (more()); return read })
+  const today = localDate(), weeks = demoWeeks(p, today); let read: RideSummary[] = [], ready = false
+  const more = () => { if (ready) return false; const week = weeks.next(); if (week.done) ready = true; else read.push(...week.value.map(summarize)); return !ready }
+  const take = (rides: RideSummary[]) => { if (!ready) { read = rides.sort((a, b) => a.date.localeCompare(b.date)); ready = true } }
+  return makeSource({ id: p.id, label: p.label, about: p.about, estimate: ftpNow(p), today, own: false, demo: { ready: () => ready, more, take } }, () => { while (more()); return read })
 }
 export const sources: Source[] = RIDERS.map(demoSource)
 
@@ -59,7 +63,8 @@ export function pickRider(s: Source) {
 
 /** Marks a ride of the rider on screen as a race, or as none. The mark is dropped when it says the same as the recording. False when it cannot be kept. */
 export function markRace(ride: string, race: boolean) {
-  const ok = saveRace(state.source.id, ride, race === state.source.asRecorded(ride) ? null : race); if (ok) cache.delete(state.source.id); return ok
+  // A ride with a copy always gets a mark, because the copy can say something else.
+  const ok = saveRace(state.source.id, ride, race === state.source.asRecorded(ride) && idsOf(ride).length < 2 ? null : race); if (ok) cache.delete(state.source.id); return ok
 }
 // Names the rider gave, kept in this browser.
 export function nameClimb(road: Road, name: string) {
@@ -121,11 +126,12 @@ export function loaded(s = state.source): Loaded {
 }
 /**
  * The part of a climb link that names one attempt, in its present form. The start of a made-up ride's climb can move by some
- * seconds as the weeks pass, so the nearest climb of the same ride is used.
+ * seconds as the weeks pass, so the nearest climb of the same ride is used. The same helps when another copy of an own ride has
+ * taken the place of the one in the link.
  */
 export function presentTime(id: string): string {
-  const [, ride, start] = /^(.*)-(\d+)$/.exec(id) ?? []; if (state.source.own || !ride) return id
-  const found = loaded().roads.flatMap(r => r.times).filter(t => t.ride.id === ride), off = (t: { climb: Climb; id: string }) => Math.abs(Number(t.id.slice(ride.length + 1)) - Number(start))
+  const [, was, start] = /^(.*)-(\d+)$/.exec(id) ?? []; if (!was) return id
+  const ride = idsOf(was)[0]!, found = loaded().roads.flatMap(r => r.times).filter(t => t.ride.id === ride), off = (t: { climb: Climb; id: string }) => Math.abs(Number(t.id.slice(ride.length + 1)) - Number(start))
   return found.filter(t => off(t) <= 120).sort((a, b) => off(a) - off(b))[0]?.id ?? id
 }
 export const roadOf = (c: Climb) => loaded().roads.find(r => r.times.some(t => t.climb === c))

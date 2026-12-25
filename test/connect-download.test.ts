@@ -7,6 +7,7 @@ import { streamOf, summaryOf, type SavedStream } from '../src/connect/activity.t
 import { notesFor, openAccount, originsOf, sentenceFor, type Account, type Status } from '../src/connect/connect.ts'
 import type { Kept } from '../src/connect/download.ts'
 import { DOWNLOAD, TIMES } from '../src/connect/limits.ts'
+import { localDate } from '../src/demo.ts'
 import { fitCrc } from '../src/files/fit.ts'
 import type { Result } from '../src/store/database.ts'
 import { eraseRides, openStore, type Connection, type Store } from '../src/store/rides.ts'
@@ -92,7 +93,7 @@ async function visit(server: Pick<ReturnType<typeof made>, 'fetch'>, connect = f
 }
 async function tidy() {
   for (const x of open.splice(0)) x.close(); await sleep(20)
-  Object.assign(DOWNLOAD, structuredClone(usual.DOWNLOAD), { batch: 50 }); Object.assign(TIMES, structuredClone(usual.TIMES), { gap: 0, waits: { busy: [5, 5], server: [2, 2, 2, 2, 2], unreachable: [2, 2, 40] } }); is(await eraseRides())
+  Object.assign(DOWNLOAD, structuredClone(usual.DOWNLOAD), { batch: 50, first: 50 }); Object.assign(TIMES, structuredClone(usual.TIMES), { gap: 0, refused: 2, waits: { busy: [5, 5], server: [2, 2, 2, 2, 2], unreachable: [2, 2, 40] } }); is(await eraseRides())
 }
 const console_ = { log: console.log, error: console.error, warn: console.warn }
 beforeEach(async () => { await tidy(); for (const k of ['log', 'error', 'warn'] as const) console[k] = (...x: unknown[]) => { logs.push(x.join(' ')) } })
@@ -123,8 +124,8 @@ test('a later visit asks once or twice, and finds new, edited, reanalyzed and de
 
   s.asked.length = 0; s.activities.push({ ...rider(1)[0]!, id: 'i80000', name: 'New', start_date_local: iso(Date.now() - 36e5), start_date: `${iso(Date.now() - 108e5)}Z` }); s.activities[29]!.analyzed = '2024-02-02T00:00:00Z'; s.activities.splice(27, 1)
   await v.go(); const now = await v.rides(); assert.equal(now.length, 30); assert.equal(now.at(-1)!.name, 'New'); assert.ok(!now.some(r => r.id === 'i70028'))
-  // The ride after the deleted one starts from another estimate, so it is read again as well.
-  assert.deepEqual(s.asked.map(a => [a.what, ...a.ids]), [['list'], ['zip', 'i80000', 'i70030', 'i70029']]); assert.equal(now.find(r => r.id === 'i70029')!.ftp, 226)
+  // The ride after the deleted one starts from another estimate. One watt less is too little to read it again.
+  assert.deepEqual(s.asked.map(a => [a.what, ...a.ids]), [['list'], ['zip', 'i80000', 'i70030']]); assert.equal(now.find(r => r.id === 'i70029')!.ftp, 227)
 
   s.asked.length = 0; await v.go({ all: true }); assert.equal((await v.rides())[2]!.name, 'Too old to be seen'); assert.equal(count(s, 'zip') + count(s, 'streams'), 0)
 })
@@ -154,12 +155,12 @@ test('broken zips and failing zips end in single requests, and never in a loop',
 
 test('one ride that always fails does not hold up the others', async () => {
   for (const wrong of [() => new Response('x', { status: 500 }), () => new TypeError('Failed to fetch'), () => new Response('[{')]) {
-    await tidy(); const s = made(rider(60)); s.instead = a => a.ids.includes('i70055') ? wrong() : undefined
+    await tidy(); const s = made(rider(60)); for (const a of s.activities) a.icu_rolling_ftp = 200 + 3 * (Number(a.id.slice(1)) - 70001); s.instead = a => a.ids.includes('i70055') ? wrong() : undefined
     const v = await visit(s, true), end = await v.go(); assert.equal(end.at, 'done'); assert.equal(end.counts.here, 59); assert.deepEqual((await v.kept()).unreadable.map(u => [u.id, u.why]), [['i70055', 'server']])
     // Its estimate no longer counts, so the next ride is worked out again.
-    assert.equal((await v.rides()).find(r => r.id === 'i70056')!.ftp, 253); assert.equal(is(await v.store.get('account'))!.missingDates!.length, 1); assert.ok(s.asked.length < 40, `${s.asked.length} requests`)
+    assert.equal((await v.rides()).find(r => r.id === 'i70056')!.ftp, 359); assert.equal(is(await v.store.get('account'))!.missingDates!.length, 1); assert.ok(s.asked.length < 40, `${s.asked.length} requests`)
     s.asked.length = 0; await v.go(); assert.ok(!s.asked.some(a => a.ids.includes('i70055')))
-    s.instead = () => undefined; assert.equal((await v.go({ again: true })).counts.here, 60); assert.equal((await v.rides()).find(r => r.id === 'i70056')!.ftp, 254)
+    s.instead = () => undefined; assert.equal((await v.go({ again: true })).counts.here, 60); assert.equal((await v.rides()).find(r => r.id === 'i70056')!.ftp, 362)
   }
 })
 
@@ -176,12 +177,62 @@ test('access that is withdrawn ends the download, forgets the token and keeps th
   for (const status of [401, 403]) {
     await tidy(); DOWNLOAD.batch = 10; const s = made(rider(40)); let n = 0; s.instead = a => { if (a.what === 'zip') n++; return n > 1 ? new Response('no', { status }) : undefined }
     const v = await visit(s, true), end = await v.go(); assert.deepEqual([end.at, why(end)], ['failed', 'withdrawn']); assert.match(sentenceFor(end), /no longer accepts/)
-    assert.equal(is(await v.store.connection()), null); assert.equal((await v.rides()).length, 10); assert.equal((await v.go()).at, 'off')
+    assert.equal(is(await v.store.connection()), null); assert.equal((await v.rides()).length, 10); assert.equal(why(await v.go()), 'withdrawn')
     s.instead = () => undefined; is(await v.store.connect(ann)); assert.equal((await v.go()).counts.here, 40)
   }
   // A refusal of one ride leaves the connection alone.
   await tidy(); const s = made(rider(3)); s.leftOut = ['i70002']; s.instead = a => a.what === 'streams' ? new Response('no', { status: 403 }) : undefined
   const v = await visit(s, true), end = await v.go(); assert.equal(end.at, 'done'); assert.deepEqual((await v.kept()).unreadable.map(u => u.why), ['refused']); assert.ok(is(await v.store.connection()))
+})
+
+test('a connection that ended is remembered until the rider connects or disconnects, and one refusal does not end it', async () => {
+  const s = made(rider(5, 5)), v = await visit(s, true); await v.go(); s.token = 'another'; await v.go()
+  // The next visit, and another tab that was open all along.
+  const w = await visit(s); assert.deepEqual([w.a.status().at, why(w.a.status()), w.a.status().counts.here], ['failed', 'withdrawn', 5]); assert.match(sentenceFor(w.a.status()), /no longer accepts/)
+  s.asked.length = 0; w.a.resume(); await sleep(30); assert.equal(why(w.a.status()), 'withdrawn'); assert.equal(s.asked.length, 0)
+  assert.deepEqual(await w.a.disconnect(), { ended: true }); assert.equal(w.a.status().at, 'off'); assert.equal((await visit(s)).a.status().at, 'off'); await sleep(30); assert.equal(v.a.status().at, 'off')
+  s.token = ann.token; is(await v.store.connect(ann)); s.token = 'another'; assert.equal(why(await v.go()), 'withdrawn')
+  s.token = ann.token; is(await v.store.connect(ann)); assert.equal(is(await v.store.ended()), null); assert.equal((await v.go()).at, 'done')
+
+  let left = 1; s.instead = a => a.what === 'list' && left-- > 0 ? new Response('no', { status: 403 }) : undefined
+  assert.equal((await v.go()).at, 'done'); assert.ok(is(await v.store.connection()))
+  left = 2; assert.equal(why(await v.go()), 'withdrawn'); assert.equal(is(await v.store.connection()), null)
+})
+
+test('failures are counted from the first day until something works again', async () => {
+  const s = made(rider(5, 5)), v = await visit(s, true), today = (await v.go(), localDate()); assert.equal(v.a.status().failing, null)
+  s.instead = () => new Response('x', { status: 500 }); assert.deepEqual((await v.go()).failing, { since: today, last: today })
+  is(await v.store.set('sync', { ...await v.kept(), failing: { since: '2026-01-02', last: '2026-01-03' } } as Kept)); assert.deepEqual((await v.go()).failing, { since: '2026-01-02', last: today })
+  assert.deepEqual((await visit(s)).a.status().failing, { since: '2026-01-02', last: today })
+  s.instead = () => undefined; assert.equal((await v.go()).failing, null); assert.equal((await v.kept()).failing, null)
+})
+
+test('the first zip is small, and later ones are not', async () => {
+  Object.assign(DOWNLOAD, { batch: 200, first: 20 }); const s = made(rider(75)), v = await visit(s, true), zips = () => s.asked.filter(a => a.what === 'zip').map(a => a.ids.length); await v.go(); assert.deepEqual(zips(), [20, 55])
+  s.asked.length = 0; for (const a of s.activities) a.icu_rolling_ftp = (a.icu_rolling_ftp as number) + 5; await v.go({ all: true }); assert.deepEqual(zips(), [74])
+})
+
+test('small changes of the estimate are ignored until they add up', async () => {
+  const s = made(rider(12)), v = await visit(s, true), move = async () => { s.asked.length = 0; for (const a of s.activities) a.icu_rolling_ftp = (a.icu_rolling_ftp as number) + 1; await v.go(); return s.asked.map(a => [a.what, a.ids.length]) }
+  await v.go(); const before = (await v.rides()).map(r => r.ftp); assert.deepEqual(await move(), [['list', 0]]); assert.deepEqual((await v.rides()).map(r => r.ftp), before); assert.equal((await v.rides())[3]!.ftpAfter, 204)
+  assert.deepEqual(await move(), [['list', 0], ['zip', 11]]); assert.equal((await v.rides())[3]!.ftp, before[3]! + 2)
+})
+
+test('only rides from before the newest one count as older rides on their way', async () => {
+  DOWNLOAD.batch = 10; DOWNLOAD.first = 10; const s = made(rider(40)), v = await visit(s, true); await v.go(); assert.ok(v.seen.some(x => x.counts.here > 5 && x.counts.toFetch > 5 && x.counts.older))
+  v.seen.length = 0; const [a, b] = rider(2), [c, d] = [{ ...a!, id: 'i80001', start_date_local: iso(Date.now() - 2 * 36e5) }, { ...b!, id: 'i80002', start_date_local: iso(Date.now() - 36e5) }]; s.activities.push(c, d); await v.go()
+  assert.ok(v.seen.some(x => x.counts.toFetch === 2)); assert.ok(v.seen.every(x => !x.counts.older))
+  // Rides that are read again are here, and are said to be.
+  v.seen.length = 0; for (const x of s.activities) x.icu_rolling_ftp = (x.icu_rolling_ftp as number) + 9; await v.go(); const mid = v.seen.find(x => x.at === 'downloading')!; assert.ok(mid.counts.again > 30); assert.ok(!mid.counts.older); assert.equal(mid.counts.old, 0); assert.match(sentenceFor(mid), /^\d+ rides are being updated\. They stay usable in the meantime\.$/)
+})
+
+test('a deleted ride goes when there are few, and a list without most of many rides needs a second one a day later', async () => {
+  const s = made(rider(5, 70)), v = await visit(s, true); await v.go(); const gone = s.activities.pop()!; await v.go(); assert.ok(!(await v.rides()).some(r => r.id === gone.id))
+  await tidy(); const m = made(rider(20)), w = await visit(m, true); await w.go(); const all = m.activities; m.activities = all.slice(0, 3)
+  assert.equal((await w.go()).counts.here, 20); assert.equal((await w.go()).counts.here, 20); const k = await w.kept(); assert.equal(k.doubt!.ids.length, 17)
+  // A good list in between clears the doubt.
+  m.activities = all; await w.go(); assert.equal((await w.kept()).doubt, null); m.activities = all.slice(0, 3); await w.go()
+  is(await w.store.set('sync', { ...await w.kept(), doubt: { ids: all.slice(4).map(a => a.id), at: iso(Date.now() - 25 * 36e5) + 'Z' } } as Kept)); assert.equal((await w.go()).counts.here, 4, 'only what the first list was missing too'); assert.deepEqual((await w.rides()).map(r => r.id), all.slice(0, 4).map(a => a.id))
 })
 
 test('too many requests and a website in trouble are waited out, and given up in the end', async () => {
@@ -212,11 +263,19 @@ test('only one of two tabs downloads, and the other one shows it and takes over'
   DOWNLOAD.batch = 10; const s = made(rider(60)); s.instead = async a => { if (a.what === 'zip') await sleep(60); return undefined }
   const v = await visit(s, true), w = await visit(s); v.a.start(); await v.until('listing', 'downloading'); w.a.start()
   await w.until('elsewhere'); for (let i = 0; !w.seen.some(x => x.at === 'elsewhere' && x.counts.here >= 10); i++) { assert.ok(i < 1000); await sleep(5) }
-  v.a.close(); assert.equal((await w.over()).at, 'done'); assert.equal((await w.rides()).length, 60)
+  v.a.close(); assert.equal((await w.until('done')).at, 'done'); assert.equal((await w.rides()).length, 60)
   assert.ok(s.asked.filter(a => a.what === 'zip').flatMap(a => a.ids).length <= 70, 'only the batch that was under way is asked for twice')
   // Stopping in one tab stops the other.
   await tidy(); DOWNLOAD.batch = 10; const a = made(rider(60)); a.instead = async q => { if (q.what === 'zip') await sleep(80); return undefined }
   const x = await visit(a, true), y = await visit(a); x.a.start(); await x.until('downloading'); y.a.start(); await y.until('elsewhere'); await y.a.stop(); assert.equal((await x.over()).at, 'stopped'); assert.equal(y.a.status().at, 'stopped'); const n = a.asked.length; await sleep(150); assert.equal(a.asked.length, n)
+})
+
+test('closing a tab is not taken for a stop by the rider, and a real stop is', async () => {
+  DOWNLOAD.batch = 10; const s = made(rider(60)); s.instead = async a => { if (a.what === 'zip') await sleep(60); return undefined }
+  const v = await visit(s, true), waits = await visit(s), idle = await visit(s); v.a.start(); await v.until('downloading'); waits.a.start(); await waits.until('elsewhere'); await idle.until('elsewhere')
+  v.a.close(); await waits.until('done'); await sleep(30); assert.ok(![...waits.seen, ...idle.seen].some(x => x.at === 'stopped')); assert.equal(idle.a.status().at, 'done')
+  await tidy(); DOWNLOAD.batch = 10; const b = made(rider(60)); b.instead = async a => { if (a.what === 'zip') await sleep(60); return undefined }
+  const x = await visit(b, true), y = await visit(b); x.a.start(); await y.until('elsewhere'); await x.until('downloading'); await x.a.stop(); await sleep(60); assert.equal(y.a.status().at, 'stopped')
 })
 
 test('a tab that says nothing for a long time loses its turn', async () => {
@@ -257,8 +316,22 @@ test('erasing in the middle of a download ends it, and the token shows up nowher
   assert.deepEqual(logs, [])
 })
 
+test('an account without a usable ride says so, why, and what to do', async () => {
+  const strava = made(rider(6).map(a => ({ id: a.id, start_date_local: a.start_date_local, source: 'STRAVA' }))), v = await visit(strava, true), s = await v.go(), text = sentenceFor(s)
+  assert.match(text, /^No rides could be downloaded\. 6 activities in this account came from Strava, and intervals\.icu does not pass those on\. Open your ride files/); assert.deepEqual(notesFor(s), [])
+  await tidy(); const none = await visit(made([]), true); assert.match(sentenceFor(await none.go()), /^No rides could be downloaded\. This account has no bike rides/)
+})
+
+test('rides made by an older version are said to stay usable, and are never counted as missing', () => {
+  const counts = { here: 0, toFetch: 400, again: 400, old: 400, older: false, strava: 0, heldBack: 0, unreadable: 0, completeAfter: '' }, say = (at: string, more = {}) => sentenceFor({ at, checked: null, counts: { ...counts, ...more } } as Status)
+  assert.equal(say('downloading'), '400 rides are being updated for a new version of Develo. They stay usable in the meantime.')
+  assert.equal(say('stopped'), 'The download is stopped. 400 rides still have to be updated for a new version of Develo. They stay usable in the meantime.')
+  assert.equal(say('downloading', { toFetch: 402 }), 'Downloading rides, newest first. 400 rides of 402 are here. 400 rides are being updated for a new version of Develo. They stay usable in the meantime.')
+  assert.equal(say('downloading', { here: 30, toFetch: 10, again: 0, old: 0 }), 'Downloading rides, newest first. 30 rides of 40 are here.')
+})
+
 test('every state has a plain sentence', () => {
-  const counts = { here: 1, toFetch: 0, strava: 0, heldBack: 0, unreadable: 0, completeAfter: null }
+  const counts = { here: 1, toFetch: 0, again: 0, old: 0, older: false, strava: 0, heldBack: 0, unreadable: 0, completeAfter: null }
   for (const s of [{ at: 'off' }, { at: 'ready' }, { at: 'stopped' }, { at: 'starting' }, { at: 'listing' }, { at: 'downloading' }, { at: 'elsewhere' }, { at: 'done' }, ...['offline', 'unreachable', 'busy', 'server'].map(why => ({ at: 'waiting', why, until: '' })), ...['offline', 'unreachable', 'busy', 'server', 'withdrawn', 'tomorrow', 'broken', 'store'].map(why => ({ at: 'failed', why }))]) {
     const text = sentenceFor({ ...s, counts, checked: null } as Status); assert.match(text, /^[A-Z1-9].*\.$/); assert.doesNotMatch(text, /[–—]|undefined|\bwe\b/i)
   }

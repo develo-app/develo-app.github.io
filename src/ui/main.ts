@@ -30,9 +30,11 @@ import { ridesPage } from './page-rides.ts'
 import { gear, settingsPage } from './page-settings.ts'
 import { welcomePage } from './page-welcome.ts'
 import { workoutsPage } from './page-workouts.ts'
-import { arriving, garminLine, missing, openOwn, own, ownSource, watchOwn } from './own.ts'
+import { readDemo, unread } from './demo-read.ts'
+import { arriving, connectionLine, demoLine, filesLine, garminLine, missing, openOwn, own, ownSource, watchOwn, type Line } from './own.ts'
 import { whenQuiet } from './quiet.ts'
-import { hero, plural, type Page } from './shared.ts'
+import { idsOf } from './same-ride.ts'
+import { go, hero, plural, type Kid, type Page } from './shared.ts'
 import { applyTheme } from './settings.ts'
 import { resolveRoad } from './climb-links.ts'
 import { choose, loaded, makeSource, pickedRider, pickRider, presentTime, setOwn, sources, state, type Source } from './state.ts'
@@ -106,12 +108,16 @@ const pageNow = () => location.hash.split('/')[1] ?? ''
 /** Set until the kept rides have been read. */
 let opening: { rides: number } | null = { rides: 0 }
 
+function showRider(s: Source) {
+  first = false; unopened = null; pickRider(s)
+  const list = { ride: 'rides', climb: 'climbs' }[pageNow()]; if (list) location.hash = `/${list}`; else render()
+}
 /** The choice of a rider, with the way to the rider's own rides at its end. */
-function riderMenu(page: string, here: string) {
+function riderMenu() {
   const ADD = 'add', p = state.source
   return h('label', { class: 'rider' }, h('span', { class: 'hide' }, 'Rider'), h('select', { id: 'rider', change: (e: Event) => {
     const id = (e.target as HTMLSelectElement).value; if (id === ADD) { (e.target as HTMLSelectElement).value = p.id; location.hash = '/your-rides'; return }
-    pickRider(sources.find(s => s.id === id)!); if (page === 'ride' || page === 'climb') location.hash = `/${here}`; else render()
+    showRider(sources.find(s => s.id === id)!)
   } }, ...sources.map(s => h('option', { value: s.id, selected: s === p }, s.own ? s.label : `Demo: ${s.label.toLowerCase()}`)), h('option', { value: ADD }, sources[0]!.own ? 'Add rides' : 'Your own rides')))
 }
 const settingsWay = (page: string) => h('a', { class: 'settings-way', href: '#/settings', 'aria-current': page === 'settings' && 'page' }, gear(), 'Settings')
@@ -123,32 +129,78 @@ function waitingPage() {
   app.replaceChildren(headerOf(false, settingsWay(''), navigation('')), h('main', {}, hero('ink', h('p', { class: 'own-opening', role: 'status' }, rides ? `Opening ${plural(rides, 'ride')}` : 'Opening Develo'))))
 }
 
+/** The made-up rider whose rides the page on screen waits for. */
+let toRead: Source | null = null
+function readFirst(page: string) {
+  const s = toRead = state.source; shownPage = page; shownPart = ''
+  app.replaceChildren(headerOf(riderMenu(), settingsWay(page), navigation(page)), h('main', {}, hero('ink', h('p', { class: 'own-opening', role: 'status' }, 'Opening the made-up rider'))))
+  void readDemo(s).then(() => { if (toRead === s) render(true) })
+}
+
 function footerFor(page: string) {
   const p = state.source, about = page === 'welcome' ? 'The riders on this page and their rides are made up.' : page === 'your-rides' ? 'Your rides are kept in this browser and are not sent to Develo.'
     : !p.own ? `This rider and their rides are made up. ${p.about}` : own.shown.length ? `Your rides are kept in this browser and are not sent to Develo. ${p.about}` : `These rides were read from files on this computer. ${p.about}`
   return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
 }
 
+const withLink = (l: Line, attrs = {}) => [l.text, ' ', h('a', { href: go(l.to), ...attrs }, l.link)]
+/** Fills an element only when its words are different. */
+function put(el: HTMLElement, kids: Kid[]) { const next = h('div', {}, ...kids); if (el.textContent !== next.textContent) el.replaceChildren(...next.childNodes) }
+
+/** What to know about the rider's own rides, above the page. */
+function ownLines(page: string, part: string): Kid[] {
+  if (['welcome', 'your-rides', 'settings', 'ride'].includes(page) || !state.source.own || !own.shown.length) return []
+  const main = !part && ['now', 'plan', 'better'].includes(page), ended = main ? connectionLine() : null, files = page === 'now' ? filesLine() : null, lacks = !ended && !part && (main || page === 'workouts') ? missing() : ''
+  const now = arriving(), line = (l: Line) => h('p', { class: 'own-missing', role: 'note' }, ...withLink(l))
+  return [now && h('p', { class: 'own-arriving', role: 'note' }, now), ended && line(ended), files && line(files), lacks && line({ text: lacks, link: 'Your rides', to: 'your-rides' })]
+}
+/** One thin line while a made-up rider is on screen. The welcome page and Your rides say it themselves. */
+function demoLines(page: string): Kid[] {
+  if (state.source.own || page === 'welcome' || page === 'your-rides') return []
+  const has = sources[0]!.own; return [h('p', { class: 'wrap' }, ...withLink(demoLine(first), has ? { click: (e: Event) => { e.preventDefault(); install(); showRider(sources[0]!) } } : {}))]
+}
+
+/** The page on screen, and its part, such as the steady rides of Fitness progress. */
+let shownPage = '', shownPart = ''
+/** The rides could not be put on the pages when Develo opened. */
+let unopened: unknown = null
+
 function render(navigating = false) {
   if (opening) return waitingPage()
+  try { draw(navigating) } catch (e) { console.error(e); failedPage() }
+}
+/** Takes the place of a page that could not be drawn. Without it, the page before would stay on screen under the new address. */
+function failedPage() {
+  const page = pageNow() || 'now', back = page === 'now' ? ['your-rides', 'Your rides'] : ['now', 'Go to Now']
+  shownPage = page; shownPart = ''; document.title = 'Page not shown | Develo'
+  app.replaceChildren(headerOf(riderMenu(), settingsWay(page), navigation(page)), h('main', {}, hero('ink', h('h1', {}, 'This page could not be shown')),
+    h('div', { class: 'wrap body' }, h('p', { role: 'alert' }, 'Something went wrong while this page was being drawn. Your rides and settings are still kept in this browser.'),
+      h('div', { class: 'own-buttons' }, h('button', { type: 'button', class: 'button', click: () => location.reload() }, 'Reload'), h('a', { class: 'button quiet', href: go(back[0]!) }, back[1]!)))), unopened ? '' : footerFor(page))
+}
+
+function draw(navigating: boolean) {
   const [, to = '', id = '', a = '', b = ''] = location.hash.split('/')
   // The first own rides are shown from the next page on, as the rider has just added them.
-  if (navigating && fresh) install(!sources[0]!.own)
+  if (navigating && (fresh || first)) { const show = first || !sources[0]!.own; first = false; install(show) }
   // The bare address opens Now for someone who has rides here or has chosen a made-up rider. Rides that cannot be opened are explained.
   const page = to || (state.source.own || pickedRider() ? 'now' : own.trouble && own.trouble !== 'unavailable' ? 'your-rides' : 'welcome')
+  if (unopened && !['welcome', 'your-rides', 'settings'].includes(page)) throw unopened
   // A bookmarked demo comparison can belong to a rider other than the initial one.
   if (navigating && (page === 'climb' || page === 'ride') && !state.source.own) {
     const demo = sources.find(v => !v.own && plain(id).startsWith(v.id + '-'))
     if (demo && demo !== state.source) choose(demo)
   }
+  if (page !== 'welcome' && page !== 'your-rides' && unread(state.source)) return readFirst(page)
+  toRead = null
   const width = Math.max(270, Math.min(app.clientWidth, 1360) - 40), here = page === 'replay' ? 'plan' : page === 'ride' ? 'rides' : page === 'climb' ? 'climbs' : page
-  const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width) : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(plain(id), width, render, a === 'profile' ? b : undefined) : page === 'climb' ? linkedClimb(width, id, a, b) : page === 'settings' ? settingsPage() : found[2](width)
+  const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width) : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(idsOf(plain(id))[0]!, width, render, a === 'profile' ? b : undefined) : page === 'climb' ? linkedClimb(width, id, a, b) : page === 'settings' ? settingsPage() : found[2](width)
   document.title = `${view.hero.querySelector('h1')!.textContent} | Develo`
+  shownPage = page; shownPart = id
   const menu = navigation(here), about = !['welcome', 'your-rides', 'settings', 'ride'].includes(page) && state.source.own && own.shown.length > 0
   const credit = about && garminLine(); if (credit) view.hero.querySelector('.wrap')?.append(h('p', { class: 'own-credit' }, credit))
   // The welcome page has the same choice in full.
-  app.replaceChildren(headerOf(page !== 'welcome' && riderMenu(page, here), settingsWay(page), menu),
-    h('main', {}, view.hero, h('div', { class: 'wrap body' }, about && h('p', { class: 'own-arriving', role: 'note' }, arriving()), about && ['now', 'workouts', 'plan', 'better'].includes(page) && !id && missing() && h('p', { class: 'own-missing', role: 'note' }, missing(), ' ', h('a', { href: '#/your-rides' }, 'Your rides')), ...view.body)), footerFor(page))
+  app.replaceChildren(headerOf(page !== 'welcome' && riderMenu(), settingsWay(page), menu),
+    h('main', {}, h('div', { class: 'demo-line', role: 'note' }, ...demoLines(page)), view.hero, h('div', { class: 'wrap body' }, h('div', { class: 'own-lines' }, ...ownLines(page, id)), ...view.body)), footerFor(page))
   // Small desktop windows may need to scroll the full list of pages.
   const current = menu.querySelector<HTMLElement>('[aria-current]')
   if (!phone.matches && current) menu.scrollLeft = current.offsetLeft - (menu.clientWidth - current.offsetWidth) / 2
@@ -160,30 +212,44 @@ function render(navigating = false) {
 let fromComputer: Source | null = null
 /** New rides are there that the pages do not show yet. */
 let fresh = false
+/** The first own rides have come in while a made-up rider was on screen in their place. */
+let first = false
 function install(show = false) { fresh = false; const s = ownSource(); setOwn(s ?? fromComputer, show) }
 
 /** The choice of a rider follows at once on a page that stays as it is. A menu that has the focus is left alone. */
-function newHeader(page: string) {
-  const old = app.querySelector('header .rider'); if (old && !old.contains(document.activeElement)) old.replaceWith(riderMenu(page, page))
+function newHeader() {
+  const old = app.querySelector('header .rider'); if (old && !old.contains(document.activeElement)) old.replaceWith(riderMenu())
   app.querySelector<HTMLAnchorElement>('header .brand')!.href = state.source.own ? '#/now' : '#/welcome'
 }
 
 watchOwn(news => {
   if (opening) return
-  const page = pageNow(), line = app.querySelector('.own-arriving'), now = arriving(); if (line && line.textContent !== now) line.textContent = now
+  const page = pageNow()
   // Erased, here or in another tab. What is on screen is gone, so this does not wait.
-  if (news === 'store' && !own.shown.length && sources[0]!.own) { const was = state.source.own; install(); if (page === 'settings' || page === 'your-rides') newHeader(page); else if (was) render() }
+  if (news === 'store' && !own.shown.length && sources[0]!.own) { const was = state.source.own; first = false; install(); if (page === 'settings' || page === 'your-rides') newHeader(); else if (was) render() }
+  if (news === 'rides') {
+    fresh = true
+    if (!sources[0]!.own && own.shown.length && page !== 'your-rides') { first = !state.source.own; install(); newHeader() }
+  }
+  const lines = app.querySelector<HTMLElement>('.own-lines'), demo = app.querySelector<HTMLElement>('.demo-line'); if (lines) put(lines, ownLines(shownPage, shownPart)); if (demo) put(demo, demoLines(shownPage))
   if (news !== 'rides') return
-  fresh = true
   if (page === 'your-rides') {
-    install(!sources[0]!.own); newHeader(page)
+    install(!sources[0]!.own); newHeader()
+  } else if (first) {
+    // The made-up rider was only there until now.
+    if (!LEFT_ALONE.includes(shownPage)) whenQuiet(app, () => first && !LEFT_ALONE.includes(shownPage), () => { first = false; install(true); render() })
   } else if (state.source.own && !LEFT_ALONE.includes(page)) whenQuiet(app, () => fresh && state.source.own && !LEFT_ALONE.includes(pageNow()), () => { install(); render() })
 })
 
 applyTheme()
 let timer = 0, seen = innerWidth   // a phone's address bar changes only the height
 addEventListener('resize', () => { if (innerWidth === seen) return; seen = innerWidth; clearTimeout(timer); timer = window.setTimeout(render, 150) })
-addEventListener('hashchange', () => { render(true); scrollTo(0, 0) })
+/** Screen readers and the Tab key start at the heading of a new page, unless the page chose its own place. */
+function toHeading() {
+  const title = app.querySelector<HTMLElement>('main h1'); if (!title || app.querySelector('main')!.contains(document.activeElement)) return
+  title.tabIndex = -1; title.focus({ preventScroll: true })
+}
+addEventListener('hashchange', () => { render(true); scrollTo(0, 0); toHeading() })
 
 render()
 if (import.meta.env.DEV) {
@@ -192,8 +258,7 @@ if (import.meta.env.DEV) {
 }
 // The answer of a sign-in is shown where the rider started it.
 if (answer) history.replaceState(null, '', `${location.pathname}${location.search}#/your-rides`)
-await openOwn(answer, rides => { opening = { rides }; waitingPage() })
+try { await openOwn(answer, rides => { opening = { rides }; waitingPage() }); install(true) } catch (e) { unopened = e }
 opening = null
-install(true)
 if (!state.source.own) choose(pickedRider() ?? state.source)
 render(true)

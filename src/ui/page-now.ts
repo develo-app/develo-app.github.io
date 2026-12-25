@@ -5,7 +5,7 @@ import { EFFORTS } from '../calc/facts.ts'
 import { mondayOf, weekOf } from '../calc/answer.ts'
 import { groupBy, sum } from '../calc/stats.ts'
 import { workoutPower } from '../calc/workouts.ts'
-import { day, explain, month } from '../words.ts'
+import { day, explain, firstAnswer, month } from '../words.ts'
 import { climbLink } from './climb-links.ts'
 import { h } from './dom.ts'
 import { DAYS, firstWeeks, kindCount, strip, time, trend, weekChart, weekSoFar, type WeekSoFar } from './draw-now.ts'
@@ -17,7 +17,7 @@ import { todayPanel } from './now-workout.ts'
 import { titleOf } from './page-climbs.ts'
 import { isMinor } from './page-rides.ts'
 import type { Kid, Page } from './shared.ts'
-import { figures, go, note, pills, place, plural, rideCard } from './shared.ts'
+import { figures, go, note, noWait, pills, place, plural, rideCard } from './shared.ts'
 import type { Road } from './state.ts'
 import { fastest, fastestOf, loaded, state } from './state.ts'
 
@@ -30,28 +30,28 @@ const list = (x: string[]) => x.length < 3 ? x.join(' and ') : `${x.slice(0, -1)
 
 export function nowPage(width: number): Page {
   const { rides, result, roads } = loaded(), today = state.source.today, week = weekSoFar(rides, today), half = width > 820
-  const found = highlights(rides, roads, today), cols = width > 700 ? Math.max(2, found.length) : 1, card = (width - (cols - 1) * 18) / cols - 36, latest = rides.filter(r => r.facts && r.minutes >= 20).slice(0, 4), done = rides.filter(intervalRide).length
+  const found = highlights(rides, roads, today), cols = width > 700 ? Math.max(2, found.length) : 1, card = (width - (cols - 1) * 18) / cols - 36, long = rides.filter(r => r.minutes >= 20), latest = (long.length ? long : rides).slice(0, cols > 1 ? 4 : 2), done = rides.filter(intervalRide).length
   const { top, feedback } = todayPanel(width, rides)
   const panelWidth = half ? (width - 48) / 2 : width
   return { hero: top, body: [feedback,
     h('div', { class: 'now-pair now-review' }, lastWorkout(rides, today, panelWidth), progress(result, panelWidth)),
     result && isNewRider(result) && soFar(rides, result, width),
     h('div', { class: 'now-pair' },
-      section('This week', [['Plan', 'plan']], weekFigures(week), weekChart(week, half ? (width - 48) / 2 : width), h('p', { class: 'note' }, weekNote(week, rides.some(r => r.commute && daysBetween(r.date, today) < 35 && r.week >= weekOf(today) - 4)))),
+      section('This week', [['Plan', 'plan']], weekFigures(week), weekChart(week, half ? (width - 48) / 2 : width), h('p', { class: 'note' }, weekNote(week))),
       section('Last six weeks', [['Training replay', 'replay'], [`Rides (${rides.filter(r => !isMinor(r)).length.toLocaleString('en-US')})`, 'rides']], calendar(rides, today),
         h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'dot easy' }), 'Ride'), h('li', {}, h('i', { class: 'dot workout' }), 'Workout (W)'), h('li', {}, h('i', { class: 'dot race' }), 'Race (R)'), h('li', {}, 'Bigger circles are longer days')))),
     found.length > 0 && section('Recent highlights', [[`Workouts (${done})`, 'workouts'], [`Climbs (${roads.length})`, 'climbs']], h('div', { class: 'now-cards', style: `grid-template-columns: repeat(${cols}, minmax(0, 1fr))` }, ...found.map(f => highlight(f, card)))),
     bestPower(rides, today, width),
-    section('Latest rides', [['Rides and races', 'rides']], latest.length ? h('div', { class: 'rides' }, ...latest.map(rideCard)) : note(rides.length ? 'There are no other rides with power to show yet.' : 'There are no rides with power to show.'))] }
+    section('Latest rides', [['Rides and races', 'rides']], latest.length ? h('div', { class: 'rides' }, ...latest.map(rideCard)) : note('There are no rides to show yet.'))] }
 }
 
 function weekFigures(w: WeekSoFar) {
   const by = w.upTo >= 0 ? DAYS[w.upTo]! : ''
   return figures([w.total ? time(w.total) : '0 min', 'so far'], ...(w.usual.length ? [...(by && w.upTo < 6 ? [[time(w.usual[w.upTo]!), `usual by ${by}`] as [string, string]] : []), [time(w.usual[6]!), 'usual full week'] as [string, string]] : []))
 }
-function weekNote(w: WeekSoFar, commutes: boolean) {
-  const r = w.rides.flat(), race = kindCount(r, 'race'), work = kindCount(r, 'workout'), hard = [race && plural(race, 'race'), work && plural(work, 'workout')].filter(v => typeof v === 'string')
-  return `${r.length ? `${plural(r.length, 'ride')} since Monday${hard.length ? `, including ${hard.join(' and ')}` : ''}.` : 'No rides since Monday.'}${w.earlier.length > 1 ? ` A usual week is the average of your last ${w.earlier.length}.` : ''}${commutes ? ' Commutes are in these hours, but not in the plan.' : ''}`
+function weekNote(w: WeekSoFar) {
+  const r = w.rides.flat(), commutes = sum(r.filter(v => v.commute).map(v => v.minutes)), race = kindCount(r, 'race'), work = kindCount(r, 'workout'), hard = [race && plural(race, 'race'), work && plural(work, 'workout')].filter(v => typeof v === 'string')
+  return `${r.length ? `${plural(r.length, 'ride')} since Monday${hard.length ? `, including ${hard.join(' and ')}` : ''}.` : 'No rides since Monday.'}${w.earlier.length > 1 ? ` A usual week is the average of your last ${w.earlier.length}.` : ''}${commutes ? ` Commutes are ${time(commutes)} of these hours. The plan does not count them.` : ''}`
 }
 
 /** What a new rider has done, week by week. */
@@ -64,14 +64,14 @@ function soFar(rides: RideSummary[], r: Result, width: number) {
 function progress(result: Result | null, width: number) {
   const c = result && clearest(result)
   const other = result?.comparisons.find(v => v !== c)
-  let detail = 'A steady ride with power and heart rate will help start the comparison.'
+  let detail = firstAnswer(state.source.today)
   if (result && c) {
     const { recent, base, gap } = c.rule, first = c.answer.now - recent - gap - base + 1
     detail = c.answer.verdict === 'unknown' ? explain(result, c).detail
       : `The latest ${recent} weeks compared with ${month(mondayOf(first))} through ${month(mondayOf(first + base - 1))}.`
   }
   return section('Steady power', [['Fitness progress', 'better/easy']],
-    h('h3', { class: 'now-value' }, headline(result)), h('p', {}, detail),
+    h('h3', { class: 'now-value' }, headline(result)), h('p', {}, detail), !Number.isFinite(c?.answer.change ?? NaN) && noWait(loaded().rides),
     c && result && trend(result, c, width),
     other && result && h('p', { class: 'note' }, explain(result, other).lead))
 }
@@ -96,7 +96,7 @@ function lastWorkout(rides: RideSummary[], today: string, width: number) {
   return section('Last workout', [['Workouts', 'workouts']],
     h('h3', { class: 'now-value' }, w.label.replace(/(\d) x (\d)/, '$1 × $2'), ' · ', watts(workoutPower(w))),
     h('p', {}, link(latest), ` ${place(latest)}. `, before && (change === 0 ? 'You held the same power as on ' : `You averaged ${Math.abs(change)} W ${change > 0 ? 'more' : 'less'} than on `), before && link(before), before && '.', same && ` Peak heart rate during the intervals was ${hr} bpm both times.`),
-    intervals([...(before ? [{ name: day(before.date), css: 'gold' as const, end: day(before.date), y: powers(before) }] : []),
+    intervals([...(before ? [{ name: day(before.date), css: 'earlier' as const, end: day(before.date), y: powers(before) }] : []),
       { name: day(latest.date), css: 'easy', end: day(latest.date), y: powers(latest) }], width, sets ? 'set' : 'interval'))
 }
 

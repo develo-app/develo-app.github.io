@@ -71,8 +71,8 @@ test('one intervening day can favor a familiar shorter workout or easy riding, w
   assert.equal(shorter.result.reason, 'lighter')
   assert.ok(shorter.result.advice)
   assert.equal(recommend({ avoid: ['two'] }, { shorter: true }).d.kind, 'easy')
-  assert.equal(recommend({}, { recent: 3 }).d.session, 'twelve')
-  assert.equal(recommend({}, { recent: 12 }).d.session, 'twelve')
+  assert.equal(recommend({}, { recent: 3 }).d.session, 'long')
+  assert.equal(recommend({}, { recent: 12 }).d.session, 'long')
 })
 
 test('spacing changes no favorite, manual, moved or taper ride and honors history controls', () => {

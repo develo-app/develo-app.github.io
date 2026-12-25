@@ -37,7 +37,7 @@ const everyFive = (hr: ArrayLike<number>) => pack(Array.from({ length: Math.ceil
 export function toKeep(r: FileRide, hash: string, ftp: number): NewRide {
   const indoor = isIndoor(r), ride = summarize({ id: `file-${hash.slice(0, 16)}`, date: r.start.slice(0, 10), start: r.start, name: r.name?.trim() || usualName(r, indoor), indoor, minutes: r.minutes, ftp, stream: r.stream })
   const from: FromFile = { kind: 'file', fingerprint: keyFor(hash, ftp), ...(r.device ? { device: r.device } : {}), ...(ride.facts ? { power: pack(r.stream!.watts), hr: everyFive(r.stream!.hr) } : {}) }
-  return { from, ride }
+  return { from, ride: r.startUtc ? { ...ride, startUtc: r.startUtc } : ride }
 }
 
 /** The same ride with another threshold: its workout, its time above threshold, and its power after much work. */

@@ -1,16 +1,23 @@
 import type { Measure } from '../calc/endurance-progress.ts'
+import { dayOf, isoOf } from '../calc/plan.ts'
+import { periods, type Period } from '../calc/progress.ts'
+import { day } from '../words.ts'
 import { hours, watts } from './format.ts'
+import { dateLabel } from './progress-climbs.ts'
 
 export type ComparisonMetric = Measure | 'pulse'
 
-// Keep the direction to look for separate from what this particular pair of
-// readings did. Only the two efficiency comparisons have a favorable direction.
+// The direction to look for is a sentence in the note. An arrow beside the numbers
+// reads as a result, even when this pair of readings went the other way.
 export const directionGuide = {
-  efficiency: { arrow: '↑', title: 'Higher power at the same heart rate suggests better efficiency.' },
-  pulse: { arrow: '↓', title: 'Lower heart rate at the same power suggests better efficiency.' },
-  time: { arrow: '', title: 'Longer rides and more frequent rides can both raise this total.' },
-  continuous: { arrow: '', title: 'Only the longest stretch on each ride counts.' },
-} satisfies Record<ComparisonMetric, { arrow: string; title: string }>
+  efficiency: 'Higher power at the same heart rate suggests better efficiency.',
+  pulse: 'Lower heart rate at the same power suggests better efficiency.',
+  time: 'Longer rides and more frequent rides can both raise this total.',
+  continuous: 'Only the longest stretch on each ride counts.',
+} satisfies Record<ComparisonMetric, string>
+
+/** Where a value stands between the lowest and highest of a chart, in percent, with room for the dot at both ends. */
+export const dotPlace = (v: number, low: number, high: number) => high > low ? 4 + 92 * (v - low) / (high - low) : 50
 
 // Report the change at the precision of the displayed values. A missing
 // period is different from a measured zero, especially for time in range.
@@ -29,4 +36,11 @@ export function progressChange(key: ComparisonMetric, recent: number | null, ear
   }
   const amount = key === 'pulse' ? `${size.toFixed(1)} bpm` : watts(size)
   return `${amount} ${delta > 0 ? 'higher' : 'lower'}`
+}
+
+/** Said in place of the comparisons while there are no rides in the earlier period. */
+export function whenCompared(dates: string[], period: Period, today: string, indoor: boolean | null) {
+  const [recent, prior] = periods(today, period), apart = dayOf(recent.to) - dayOf(prior.to), first = dates.reduce((a, d) => d < a ? d : a, today), what = indoor === null ? 'rides' : indoor ? 'indoor rides' : 'outdoor rides'
+  return first < recent.from ? `There are no ${what} from ${dateLabel(prior)} to compare with. Choose other periods to see a comparison.`
+    : `The comparisons start on ${day(isoOf(dayOf(first) + apart), true)}, when the earlier period has its first ${what.slice(0, -1)}.`
 }

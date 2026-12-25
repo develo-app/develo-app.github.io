@@ -104,7 +104,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
       const line = path(power, W, grid)
       svg.append(s('path', { d: line, class: 'ride-case' }), s('path', { d: line, class: `ride-power-line${(sharp ? span / wide < 0.8 : span / grid / wide < 0.35) ? '' : ' thin'}` }))
       svg.append(s('text', { x: 0, y: 13, class: 'ride-name power' }, 'Power, watts'))
-      if (o.ftp) svg.append(s('text', { x: width - m.r, y: 13, class: 'ride-label', 'text-anchor': 'end' }, `Threshold, ${Math.round(o.ftp)} W`), s('line', { x1: width - m.r - 138, x2: width - m.r - 110, y1: 9, y2: 9, class: 'ride-ftp' }))
+      if (o.ftp) svg.append(s('text', { x: width - m.r, y: 13, class: 'ride-label', 'text-anchor': 'end' }, `FTP, ${Math.round(o.ftp)} W`), s('line', { x1: width - m.r - 138, x2: width - m.r - 110, y1: 9, y2: 9, class: 'ride-ftp' }))
     } else if (hasFeet) {
       const foot = fromFeet(low), tall = fromFeet(Math.max(200, high - low)), every = inUnits([50, 100, 200, 250, 500, 1000, 2000], [20, 50, 100, 200, 250, 500]).find(k => tall / k <= 5) ?? inUnits(5000, 1000); for (let v = Math.ceil(foot / every) * every; v <= foot + tall; v += every) svg.append(s('line', { x1: m.l, x2: width - m.r, y1: F(toFeet(v)), y2: F(toFeet(v)), class: 'grid' }), s('text', { x: m.l - 8, y: F(toFeet(v)) + 4, class: 'tick', 'text-anchor': 'end' }, v.toLocaleString('en-US')))
       svg.append(s('path', { d: path(feet, F), class: 'ride-ridge' }), s('text', { x: 0, y: 13, class: 'ride-name' }, `Elevation, ${measure().upLong}`))
@@ -170,7 +170,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
       for (const b of buttons) b.el.setAttribute('aria-pressed', String(b.k ? b.k === held?.stretch : !held))
       if (!held) return say('Whole ride', o.untimed ? '' : clock(secs), o.whole?.watts ?? average(fine), o.whole?.hr ?? average(hr), hasFeet ? [heightOfFeet(recorded), 'highest point'] : null, averages(0, secs))
       const [i, j] = cells(held.start, held.start + held.secs), k = held.stretch, rise = feet[j]! - feet[i]!
-      say(k?.name ?? 'Selected part', o.untimed ? '' : !view && k ? `${clock(held.start)} – ${clock(held.start + held.secs)}` : `${clock(held.start)} to ${clock(held.start + held.secs)}, ${clock(held.secs)} long`, Number.isFinite(k?.watts) ? k!.watts : worked(held.start, held.start + held.secs), Number.isFinite(k?.hr) ? k!.hr : average(between(hr, held.start, held.start + held.secs)), k?.gain ? [height(k.gain), k.grade ? `climbed, at ${k.grade.toFixed(1)}%` : 'climbed'] : Math.round(fromFeet(rise)) === 0 ? [height(0), 'change in height'] : Number.isFinite(rise) ? [heightOfFeet(Math.abs(rise)), rise < 0 ? 'lower at the end' : 'higher at the end'] : null, averages(held.start, held.start + held.secs, k), k?.label)
+      say(k?.name ?? 'Selected part', o.untimed ? '' : !view && k ? `${clock(held.start)} to ${clock(held.start + held.secs)}` : `${clock(held.start)} to ${clock(held.start + held.secs)}, ${clock(held.secs)} long`, Number.isFinite(k?.watts) ? k!.watts : worked(held.start, held.start + held.secs), Number.isFinite(k?.hr) ? k!.hr : average(between(hr, held.start, held.start + held.secs)), k?.gain ? [height(k.gain), k.grade ? `climbed, at ${k.grade.toFixed(1)}%` : 'climbed'] : Math.round(fromFeet(rise)) === 0 ? [height(0), 'change in height'] : Number.isFinite(rise) ? [heightOfFeet(Math.abs(rise)), rise < 0 ? 'lower at the end' : 'higher at the end'] : null, averages(held.start, held.start + held.secs, k), k?.label)
     }
     // The cursor moves over the drawn points of the finest line.
     const size = hasPower ? grid : t.step, last = Math.min((hasPower ? gn : n) - 1, Math.ceil(v1 / size) - 1), begin = Math.floor(v0 / size)
@@ -241,7 +241,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
 
 export const hoursMinutes = (v: number) => v < 3600 ? `${v / 60} min` : `${Math.floor(v / 3600)} h${v % 3600 ? ` ${v % 3600 / 60}` : ''}`
 
-export const ZONES: [up: number, name: string][] = [[0.55, 'Very easy'], [0.75, 'Easy'], [0.9, 'Moderate'], [1.05, 'Near threshold'], [1.2, 'Hard'], [Infinity, 'Very hard']]
+export const ZONES: [up: number, name: string][] = [[0.55, 'Very easy'], [0.75, 'Easy'], [0.9, 'Moderate'], [1.05, 'Near FTP'], [1.2, 'Hard'], [Infinity, 'Very hard']]
 
 /** The share of the ride spent in each zone, counted from every second. Files from before that count have only the averages kept for drawing. */
 export function zoneShares(f: Facts, ftp: number): number[] {
@@ -272,7 +272,8 @@ export const SHAPE: Record<Kind, (x: number, y: number, k: number) => string> = 
 /** Lets the rider move over many dots with a mouse, a finger, or the arrow keys. The nearest one is described and can be opened. */
 export function explore(svg: SVGElement, spots: Spot[], width: number, H: number, size: number, miss: (x: number) => void = () => {}, seen: (i: number) => void = () => {}): HTMLElement {
   const ring = s('circle', { r: size + 5, class: 'ride-ring', visibility: 'hidden' }), tip = h('a', { class: 'tip ride-tip', hidden: true, 'aria-live': 'polite', tabindex: -1 }); svg.append(ring); svg.setAttribute('tabindex', '0')
-  let at = -1
+  // Safari calls the click after a touch a mouse click, so the kind of pointer is kept from the press.
+  let at = -1, pressed = ''
   const show = (i: number, touch = false) => {
     at = i; seen(i); const d = spots[i]; tip.hidden = !d; ring.setAttribute('visibility', d ? 'visible' : 'hidden'); svg.style.cursor = d ? 'pointer' : ''; if (!d) return
     ring.setAttribute('r', String((d.size ?? size) + 5)); ring.setAttribute('cx', String(d.x)); ring.setAttribute('cy', String(d.y)); tip.setAttribute('href', d.href); tip.classList.toggle('touch', touch)
@@ -285,7 +286,8 @@ export function explore(svg: SVGElement, spots: Spot[], width: number, H: number
   const open = (i: number) => { location.hash = spots[i]!.href.slice(1) }
   svg.addEventListener('pointermove', e => { if ((e as PointerEvent).pointerType !== 'touch') show(near(e as PointerEvent, 14)) })
   svg.addEventListener('pointerleave', e => { if ((e as PointerEvent).pointerType !== 'touch') show(-1) })
-  svg.addEventListener('click', e => { const touch = (e as PointerEvent).pointerType === 'touch', i = near(e as MouseEvent, touch ? 24 : 14); if (i < 0) { show(-1); miss(place(e as MouseEvent)[0]) } else if (touch && i !== at) show(i, true); else open(i) })
+  svg.addEventListener('pointerdown', e => { pressed = (e as PointerEvent).pointerType })
+  svg.addEventListener('click', e => { const touch = pressed === 'touch', i = near(e as MouseEvent, touch ? 24 : 14); if (i < 0) { show(-1); miss(place(e as MouseEvent)[0]) } else if (touch && i !== at) show(i, true); else open(i) })
   svg.addEventListener('keydown', e => {
     const k = (e as KeyboardEvent).key, to = k === 'ArrowRight' ? at + 1 : k === 'ArrowLeft' ? at < 0 ? spots.length - 1 : at - 1 : -1
     if (k === 'Enter' && spots[at]) open(at); else if (k === 'Escape') show(-1); else if (spots[to]) { e.preventDefault(); show(to) }
@@ -293,11 +295,16 @@ export function explore(svg: SVGElement, spots: Spot[], width: number, H: number
   svg.addEventListener('blur', () => setTimeout(() => show(-1), 200)); return tip
 }
 
-export const INTENSITY = 'Intensity is normalized power as a share of your estimated threshold at the time, so 100% is about as hard as you could ride for one hour.'
+export const INTENSITY = 'Intensity is normalized power as a share of your estimated FTP at the time, so 100% is about as hard as you could ride for one hour.'
 
-const percent = (v: number) => `${Math.round(100 * v)}%`, MINUTES = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720]
+const percent = (v: number) => `${Math.round(100 * v)}%`, MINUTES = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720], CLOSER = [10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 110, 120, 135, 150, 165, 180, 210, 240, 300, 360, 480, 600, 720]
+/** Lengths to write under a chart. When fewer than three of the usual ones fit, as for workouts of about an hour, closer ones are used. */
+export function lengthMarks(x0: number, x1: number, X: (v: number) => number): number[] {
+  const fit = (all: number[], gap: number) => { let last = -99; return all.filter(v => v >= x0 && v <= x1 && X(v) - last > gap && (last = X(v))) }, usual = fit(MINUTES, 46)
+  return usual.length > 2 ? usual : fit(CLOSER, 72)
+}
 function lengthTicks(svg: SVGElement, X: (v: number) => number, x0: number, x1: number, y: number, right: number) {
-  let last = -99; for (const v of MINUTES) if (v >= x0 && v <= x1 && X(v) - last > 46) { last = X(v); svg.append(s('text', { x: last, y, class: 'tick', 'text-anchor': last > right - 20 ? 'end' : 'middle' }, v < 60 ? `${v} min` : hoursMinutes(v * 60))) }
+  for (const v of lengthMarks(x0, x1, X)) svg.append(s('text', { x: X(v), y, class: 'tick', 'text-anchor': X(v) > right - 20 ? 'end' : 'middle' }, v < 60 ? `${v} min` : hoursMinutes(v * 60)))
 }
 const shareLines = (svg: SVGElement, Y: (v: number) => number, y0: number, y1: number, a: number, b: number, names: boolean) => { const step = [0.05, 0.1, 0.2].find(k => (y1 - y0) / k <= 6) ?? 0.25; for (let k = Math.ceil(y0 / step - 1e-9); k * step <= y1; k++) { const v = k * step; svg.append(s('line', { x1: a, x2: b, y1: Y(v), y2: Y(v), class: Math.abs(v - 1) < 1e-6 ? 'ride-ftp' : 'grid' })); if (names) svg.append(s('text', { x: a - 8, y: Y(v) + 4, class: 'tick', 'text-anchor': 'end' }, percent(v))) } }
 
@@ -312,19 +319,19 @@ export function hardest(rides: Hard[]): Hard[] {
 
 /** Intensity by length, and the same rides by date. Pointing at a ride in one marks it in both. */
 export function intensityPlots(rides: Hard[], from: number, to: number, width: number): { el: HTMLElement; odd: number } {
-  if (!rides.length) return { el: h('p', { class: 'note' }, 'There are no rides with power and a threshold to show.'), odd: 0 }
+  if (!rides.length) return { el: h('p', { class: 'note' }, 'There are no rides with power and an FTP to show.'), odd: 0 }
   const beside = width >= 900, narrow = width < 520, w = beside ? Math.round((width - 24) * 0.62) : width, w2 = beside ? width - 24 - w : width, H = narrow ? 240 : 316, H2 = beside ? H : 146, t = 26, b = AXIS
   const fair = rides.filter(r => !isOdd(r)), shares = (fair.length ? fair : rides).map(r => r.share), y0 = Math.min(...shares, 0.7) - 0.03, y1 = Math.max(...shares, 1.02) + 0.05, x0 = Math.min(...rides.map(r => r.minutes)) * 0.93, x1 = Math.max(...rides.map(r => r.minutes), x0 * 2) * 1.05, k = narrow ? 0.72 : rides.length > 350 ? 0.9 : 1.1
   const size = (above: number) => k * (2.6 + 5 * Math.sqrt(Math.min(above, 40) / 40)), edge = rides.length >= 5 ? hardest(rides) : [], top = new Set(edge), ml = 46, mr = 8
   const X = (v: number) => ml + Math.log(v / x0) / Math.log(x1 / x0) * (w - ml - mr), l2 = beside ? 6 : ml, T = (v: number) => l2 + 6 + (v - from) / (to - from) * (w2 - l2 - mr - 12), level = (height: number, low: number) => (v: number) => height - low - (Math.min(v, y1) - y0) / (y1 - y0) * (height - t - low), Y = level(H, b), Y2 = level(H2, b)
-  const spot = (r: Hard, x: number, y: number) => ({ r, x, y, size: size(r.above), href: r.href, title: r.name, note: `${r.date}, ${hours(r.minutes)}. ${percent(r.share)} of threshold, ${r.above >= 0.5 ? `${Math.round(r.above)} min above it` : 'none of it above'}.${top.has(r) ? ' The hardest at this length or longer.' : ''}` })
+  const spot = (r: Hard, x: number, y: number) => ({ r, x, y, size: size(r.above), href: r.href, title: r.name, note: `${r.date}, ${hours(r.minutes)}. ${percent(r.share)} of FTP, ${r.above >= 0.5 ? `${Math.round(r.above)} min above it` : 'none of it above'}.${top.has(r) ? ' The hardest at this length or longer.' : ''}` })
   const one = rides.map(r => spot(r, X(r.minutes), Y(r.share))).sort((a, c) => a.x - c.x), two = rides.map(r => spot(r, T(r.at), Y2(r.share))).sort((a, c) => a.x - c.x)
   const picture = (W: number, height: number, label: string) => s('svg', { viewBox: `0 0 ${W} ${height}`, width: W, height, role: 'group', class: 'ride-among', 'aria-label': `${rides.length.toLocaleString('en-US')} ${label}. The arrow keys move from ride to ride, and Enter opens one.` }), svg = picture(w, H, 'rides by length and intensity'), svg2 = picture(w2, H2, 'rides by date and intensity')
   const dots = (to: SVGElement, all: typeof one, share = 1) => { for (const kind of ['easy', 'workout', 'race'] as const) for (const indoor of [false, true]) to.append(s('path', { class: `ride-hard ${kind}${indoor ? ' indoor' : ''}`, d: all.filter(d => d.r.kind === kind && d.r.indoor === indoor).map(d => SHAPE[kind](+d.x.toFixed(1), +d.y.toFixed(1), +((kind === 'easy' ? 1 : 0.85) * share * d.size).toFixed(1))).join('') })) }
 
   shareLines(svg, Y, y0, y1, ml, w - mr, true); lengthTicks(svg, X, x0, x1, H - 20, w - mr); dots(svg, one)
   if (edge.length > 1) svg.append(s('polyline', { points: edge.map(r => `${X(r.minutes).toFixed(1)},${Y(r.share).toFixed(1)}`).join(' '), class: 'ride-edge' }))
-  svg.append(s('text', { x: 0, y: 12, class: 'ride-name' }, 'Intensity, share of threshold'), s('text', { x: w - mr, y: H - 3, class: 'tick', 'text-anchor': 'end' }, 'Length of the ride'))
+  svg.append(s('text', { x: 0, y: 12, class: 'ride-name' }, 'Intensity, share of FTP'), s('text', { x: w - mr, y: H - 3, class: 'tick', 'text-anchor': 'end' }, 'Length of the ride'))
   svg2.append(timeAxis(from, to - 1, T, t, H2 - b, to - from > 400 * 864e5)); shareLines(svg2, Y2, y0, y1, l2, w2 - mr, !beside); dots(svg2, two, beside ? 0.85 : 0.75); svg2.append(s('text', { x: beside ? l2 : 0, y: 12, class: 'ride-name' }, 'The same rides by date'))
 
   // Marks the ride pointed at in the other picture.
@@ -332,7 +339,7 @@ export function intensityPlots(rides: Hard[], from: number, to: number, width: n
   const inOne = twin(svg, one), inTwo = twin(svg2, two), none = () => {}
   const a = h('div', { class: 'chart' }, svg), c = h('div', { class: 'chart' }, svg2); a.append(explore(svg, one, w, H, 4, none, i => inTwo(one[i]?.r))); c.append(explore(svg2, two, w2, H2, 4, none, i => inOne(two[i]?.r)))
   const icon = (r: number, css = '') => s('svg', { width: 2 * r + 4, height: 2 * r + 4, 'aria-hidden': 'true' }, s('circle', { cx: r + 2, cy: r + 2, r, class: `ride-size ${css}` }))
-  const key = h('ul', { class: 'key ride-hardkey' }, edge.length > 1 && h('li', {}, h('i', { class: 'line gold' }), 'The hardest at each length'), h('li', {}, h('i', { class: 'ride-dots' }), 'Threshold'), h('li', {}, icon(5, 'full'), 'Outdoors'), h('li', {}, icon(5), 'Indoors'), h('li', {}, icon(size(0)), icon(size(10)), icon(size(30)), '0, 10, and 30 min above threshold'))
+  const key = h('ul', { class: 'key ride-hardkey' }, edge.length > 1 && h('li', {}, h('i', { class: 'line gold' }), 'The hardest at each length'), h('li', {}, h('i', { class: 'ride-dots' }), 'FTP'), h('li', {}, icon(5, 'full'), 'Outdoors'), h('li', {}, icon(5), 'Indoors'), h('li', {}, icon(size(0)), icon(size(10)), icon(size(30)), '0, 10, and 30 min above your FTP'))
   return { el: h('div', { class: 'ride-intensity' }, key, h('div', { class: 'ride-linked', style: beside ? `grid-template-columns:${w}px ${w2}px` : '' }, a, c)), odd: rides.length - fair.length }
 }
 
@@ -342,8 +349,8 @@ export function amongChart(others: { minutes: number; share: number; href: strin
   const X = (v: number) => m.l + Math.log(v / x0) / Math.log(x1 / x0) * (width - m.l - m.r), Y = (v: number) => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b)
   const svg = s('svg', { viewBox: `0 0 ${width} ${H}`, width, height: H, role: 'group', class: 'ride-among', 'aria-label': 'Similar rides by length and intensity. The arrow keys move from ride to ride, and Enter opens one.' })
   shareLines(svg, Y, y0, y1, m.l, width - m.r, true); lengthTicks(svg, X, x0, x1, H - 22, width)
-  if (y0 < 1 && y1 > 1) svg.append(s('text', { x: width - m.r - 4, y: Y(1) - 6, class: 'ride-label', 'text-anchor': 'end' }, 'Threshold'))
-  svg.append(s('text', { x: 0, y: 12, class: 'ride-name' }, 'Intensity, share of threshold'), s('text', { x: width - m.r, y: H - 3, class: 'tick', 'text-anchor': 'end' }, 'Length of the ride'))
+  if (y0 < 1 && y1 > 1) svg.append(s('text', { x: width - m.r - 4, y: Y(1) - 6, class: 'ride-label', 'text-anchor': 'end' }, 'FTP'))
+  svg.append(s('text', { x: 0, y: 12, class: 'ride-name' }, 'Intensity, share of FTP'), s('text', { x: width - m.r, y: H - 3, class: 'tick', 'text-anchor': 'end' }, 'Length of the ride'))
   const spots = others.map(o => ({ x: X(o.minutes), y: Y(o.share), href: o.href, title: o.title, note: o.note })).sort((a, b) => a.x - b.x)
   for (const d of spots) svg.append(s('circle', { cx: d.x, cy: d.y, r: 4.5, class: 'ride-other' }))
   const x = X(mine.minutes), y = Y(mine.share), left = x > width - 100; svg.append(s('circle', { cx: x, cy: y, r: 9, class: 'ride-mine' }), s('text', { x: x + (left ? -14 : 14), y: y + 5, class: 'ride-label big', 'text-anchor': left ? 'end' : 'start' }, 'This ride'))

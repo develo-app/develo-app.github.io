@@ -2,26 +2,24 @@
 .split-heading, .split-details { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 24px }
 .split-heading { justify-content: space-between; margin-bottom: 14px }
 .split-heading p, .split-guide { margin: 0; max-width: none }
-.split-bars { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 10rem }
-.split-bars::after { content: ''; position: absolute; top: 50%; width: 100%; border-top: 1px solid var(--soft); pointer-events: none }
-.split-bars button { position: relative; cursor: pointer; border: 0; padding: 0; border-radius: 8px; background: transparent; color: var(--ink); font-size: .92rem; line-height: 1.2; font-variant-numeric: tabular-nums }
-.split-bars button:hover { background: var(--wash) }
-.split-bars button[aria-current] { background: var(--wash); box-shadow: inset 0 0 0 2px var(--ink) }
-.split-bars button:focus-visible { z-index: 1 }
-.split-bars i, .split-bars b { position: absolute; left: 50%; transform: translateX(-50%); bottom: 50% }
-.split-bars i { height: var(--amount); width: 72%; background: var(--workout); border-radius: 4px 4px 0 0 }
-.split-bars button:not(.level) i { min-height: 2px }
-.split-bars b { bottom: calc(50% + var(--amount) + 3px) }
-.split-bars .loss i { bottom: auto; top: 50%; background: var(--race); border-radius: 0 0 4px 4px }
-.split-bars .loss b { bottom: auto; top: calc(50% + var(--amount) + 3px) }
-.split-axis { display: grid; grid-template-columns: 1fr 2fr 2fr 2fr 1fr; margin: 6px 0 12px; text-align: center; font-size: .82rem; color: var(--soft) }
-.split-axis span:first-child { text-align: left }
-.split-axis span:last-child { text-align: right }
-.split-bars.single { height: 7rem }
-.split-bars.single::after { top: 100% }
-.split-bars.single i, .split-bars.single b { bottom: 0 }
-.split-bars.single b { bottom: calc(var(--amount) + 3px) }
-.split-bars.single i { background: var(--easy) }
+.split-rows { display: grid }
+.split-rows button { display: grid; grid-template-columns: 7.6em minmax(0, 1fr) 2.6em; gap: 10px; align-items: center; min-height: 36px; padding: 0 8px; cursor: pointer; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-size: .92rem; line-height: 1.2; text-align: left; font-variant-numeric: tabular-nums }
+.split-rows button:hover { background: var(--wash) }
+.split-rows button[aria-current] { background: var(--wash); box-shadow: inset 0 0 0 2px var(--ink) }
+.split-rows button:focus-visible { z-index: 1 }
+.split-rows button > :first-child { color: var(--soft) }
+.split-rows b { text-align: right }
+/* A dot for each section, joined by a line to the middle, where both rides took the same time. */
+.split-track { position: relative; align-self: stretch; --mark: var(--soft) }
+.split-track::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--soft) }
+.split-track i { position: absolute; top: 50%; left: 50%; width: var(--amount); border-top: 2.5px solid var(--mark); transform: translateY(-50%) }
+.split-track i::after { content: ''; position: absolute; right: -6px; top: -7.25px; width: 12px; height: 12px; border-radius: 50%; background: var(--mark) }
+.split-rows .gain { --side: var(--workout) } .split-rows .loss { --side: var(--race) }
+.split-rows :is(.gain, .loss) .split-track { --mark: var(--side) }
+.split-rows .loss i { left: auto; right: 50% }
+.split-rows .loss i::after { right: auto; left: -6px }
+.split-rows.single .split-track { --mark: var(--easy) }
+.split-rows.single .split-track i, .split-rows.single .split-track::before { left: 0 }
 .split-details { color: var(--soft); align-items: center; justify-content: space-between; margin: 12px 0 4px; gap: 4px 12px }
 .split-replay { color: var(--ink); background: var(--wash); min-height: 44px; border: 0; border-radius: 10px; padding: 6px 14px; font-size: .9rem; font-weight: 650; cursor: pointer }
 .split-replay:hover { text-decoration: underline }
@@ -34,13 +32,11 @@
 .split-details b { color: var(--ink) }
 .split-guide { margin-top: 6px }
 @container (max-width: 32rem) {
-  .split-bars button { font-size: .78rem }
-  .split-axis { grid-template-columns: 1fr 2fr 1fr }
-  .split-axis span:nth-child(even) { display: none }
+  .split-rows button { min-height: 44px }
   .split-details { font-size: .9rem }
   .split-stats { font-size: .86rem }
 }
 @media (forced-colors: active) {
-  .split-bars i { background: ButtonText; forced-color-adjust: none }
-  .split-bars button[aria-current] { border: 2px solid Highlight }
+  .split-track i::after { background: ButtonText; forced-color-adjust: none }
+  .split-rows button[aria-current] { border: 2px solid Highlight }
 }

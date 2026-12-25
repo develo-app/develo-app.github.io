@@ -18,7 +18,7 @@ export function exportPanel(k: Kept, c: Coming, w: Workout, save: () => void, pr
   function showFtp() {
     const saved = ftpFits(k.zwift)
     input.value = String(saved ? k.zwift : guess)
-    const origin = source.ftp !== source.estimate ? 'your threshold power from Settings' : source.guess ? 'a starting number, because your rides give no estimate yet' : 'the estimate from your rides'
+    const origin = source.ftp !== source.estimate ? 'your FTP from Settings' : source.guess ? 'a starting number, because your rides give no estimate yet' : 'the estimate from your rides'
     hint.textContent = (saved ? '' : `${watts(guess)} is ${origin}. `) +
       'Zwift stores power as a share of your FTP, so the watts are right only if this number matches the one in your Zwift profile.'
   }

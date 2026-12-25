@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { directionGuide, progressChange } from '../src/ui/progress-change.ts'
+import { directionGuide, dotPlace, progressChange } from '../src/ui/progress-change.ts'
 
-test('the direction of better efficiency depends on which reading is held steady', () => {
-  assert.equal(directionGuide.efficiency.arrow, '↑')
-  assert.equal(directionGuide.pulse.arrow, '↓')
-  assert.equal(directionGuide.time.arrow, '')
-  assert.equal(directionGuide.continuous.arrow, '')
+test('the direction of better efficiency is a sentence, never an arrow that reads as a result', () => {
+  assert.match(directionGuide.efficiency, /^Higher power/)
+  assert.match(directionGuide.pulse, /^Lower heart rate/)
+  for (const text of Object.values(directionGuide)) assert.doesNotMatch(text, /[↑↓]/)
+})
+
+test('dots keep the order of the values and stay inside the row', () => {
+  assert.equal(dotPlace(100, 100, 300), 4)
+  assert.equal(dotPlace(200, 100, 300), 50)
+  assert.equal(dotPlace(300, 100, 300), 96)
+  assert.equal(dotPlace(100, 100, 100), 50)
 })
 
 test('changes compare recent with earlier at the precision of the displayed readings', () => {

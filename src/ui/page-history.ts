@@ -5,7 +5,7 @@ import { dayOf, isoOf, type PlanDay } from '../calc/plan.ts'
 import { FOCUS } from '../calc/training.ts'
 import { workoutId, workoutPower } from '../calc/workouts.ts'
 import { day } from '../words.ts'
-import { h } from './dom.ts'
+import { h, unseen } from './dom.ts'
 import { recordedChart } from './history-chart.ts'
 import { planTime, workoutShape } from './draw-plan.ts'
 import { bpm, watts } from './format.ts'
@@ -25,7 +25,7 @@ const command = (name: string, click: () => void, disabled = false) => h('button
 function planCard(m: Morning | null, width: number) {
   const panel = h('div', { class: 'hr-card hr-plan' }, label('Morning plan'))
   if (!m) {
-    panel.append(h('h3', {}, 'Waiting for a baseline'), note('Develo needs an earlier ride with a threshold estimate to build this plan.'))
+    panel.append(h('h3', {}, 'Waiting for a baseline'), note('Develo needs an earlier ride with an FTP estimate to build this plan.'))
     return panel
   }
   const w = m.workout
@@ -54,7 +54,7 @@ function comparison(m: Morning, a: RecordedDay) {
   }
   if (a.intervals.length && !a.intervals.some(r => r.facts?.workout)) {
     return note('You tagged intervals on Intervals.icu. Develo could not verify the repeats for a power comparison. ' +
-      (a.day?.hard ? 'Time above threshold made this a hard day.' : 'The tag alone does not count as a hard day.'))
+      (a.day?.hard ? 'Time above your FTP made this a hard day.' : 'The tag alone does not count as a hard day.'))
   }
   if (a.intervals.length) return note('There is no single matching library format to compare against a power target.')
   const above = a.main?.facts?.above
@@ -105,7 +105,7 @@ function fitness(archive: Archive, date: string, show: boolean) {
   else {
     const values = [result.before, result.after]
     panel.append(h('div', { class: 'hr-values' }, ...values.map(v =>
-      metric(`${day(v.first)} – ${day(v.last)}`, `${v.power === null ? '—' : watts(v.power)} · ${plural(v.count, 'day')}`))),
+      metric(`${day(v.first)} to ${day(v.last)}`, `${v.power === null ? 'No reading' : watts(v.power)} · ${plural(v.count, 'day')}`))),
       note('Median daily power on endurance rides within 3 bpm of the original heart rate. Each period needs three riding days. Weather, terrain and the mix of rides can change the result.'))
   }
   return panel
@@ -169,17 +169,17 @@ export function historyPage(width: number, requested: string): Page {
     const { days, counts, through } = replayWeek(archive, selected, pref.show, morning)
     caption.textContent = 'Monday’s plan uses rides through Sunday. Each morning includes the rides since then.' +
       (through < days[6]!.date ? ` Daily results through ${day(isoOf(through))}.` : '')
-    const count = (name: string, value: number | null) => h('span', {}, name, h('strong', {}, value === null ? '—' : String(value)))
+    const count = (name: string, value: number | null) => h('span', {}, name, h('strong', {}, value === null ? unseen('Not known') : String(value)))
     const labels = h('div', { class: 'hr-rows' }, h('b', {}, 'Hard days'), count('Monday’s plan', counts.opening),
       count('Each morning', counts.daily), pref.show && count('Recorded', counts.recorded))
-    const name = (kind?: PlanDay['kind']) => kind === 'hard' ? 'Intervals' : kind === 'easy' ? 'Easy ride' : kind === 'rest' ? 'Rest' : kind === 'race' ? 'Race' : '—'
+    const name = (kind?: PlanDay['kind']) => kind === 'hard' ? 'Intervals' : kind === 'easy' ? 'Easy ride' : kind === 'rest' ? 'Rest' : kind === 'race' ? 'Race' : ''
     const cell = (kind?: PlanDay['kind']) => h('span', { class: `hr-kind ${kind ?? ''}` }, h('i'), name(kind))
     const buttons = days.map(({ date: d, opening, plan, recorded }) => {
       const current = plan?.workout.day.kind, enabled = d >= first && d <= last
-      const done = enabled ? recorded?.kind ?? '—' : '—'
+      const done = enabled ? recorded?.kind ?? '' : ''
       return h('button', { type: 'button', disabled: !enabled, 'aria-pressed': String(d === selected),
-        'aria-label': `${dowName(d)}, ${day(isoOf(d))}. Monday’s plan ${name(opening)}. Morning plan ${name(current)}.` +
-          (pref.show ? ` Recorded ${done}.` : ''),
+        'aria-label': `${dowName(d)}, ${day(isoOf(d))}. Monday’s plan ${name(opening) || 'not known'}. Morning plan ${name(current) || 'not known'}.` +
+          (pref.show ? ` Recorded ${done || 'nothing yet'}.` : ''),
         click: () => { select(d); strip.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({ preventScroll: true }) } },
         h('b', {}, dowName(d).slice(0, 3), ' ', String(Number(isoOf(d).slice(-2)))),
         cell(opening), cell(current),
@@ -203,11 +203,11 @@ export function historyPage(width: number, requested: string): Page {
       h('h3', {}, `Through ${day(isoOf(selected - 1), true)}`))
     if (m) context.append(h('div', { class: 'hr-values' },
       metric('Time in the past 7 days', planTime(m.hours)), metric('Hard days in the past 7 days', String(m.hard)),
-      metric('Threshold', watts(m.ftp)), metric('Hard day limit, Mon–Sun', String(m.allowance))),
+      metric('FTP', watts(m.ftp)), metric('Hard day limit, Monday to Sunday', String(m.allowance))),
       ...(m.rollingLimit !== m.allowance ? [note(`A separate limit of ${m.rollingLimit} hard days applies to any seven consecutive days.`)] : []),
-      note(`${plural(m.rideCount, 'earlier ride')}. Threshold from ${day(m.ftpDate!, true)}. The schedule uses ${plural(m.weeks, 'week')} with riding in the previous eight complete weeks.`),
+      note(`${plural(m.rideCount, 'earlier ride')}. FTP from ${day(m.ftpDate!, true)}. The schedule uses ${plural(m.weeks, 'week')} with riding in the previous eight complete weeks.`),
       ...(m.missing ? [note(`${plural(m.missing, 'missing stream file')} in the previous 56 days.`)] : []))
-    else context.append(note('No earlier threshold estimate is available.'))
+    else context.append(note('No earlier FTP estimate is available.'))
     panels.replaceChildren(planCard(m, cardWidth), pref.show ? recordedCard(m, recordedDay(archive, date), cardWidth) : context,
       ...(pref.show ? [context] : []), fitness(archive, date, pref.show))
   }
@@ -218,8 +218,8 @@ export function historyPage(width: number, requested: string): Page {
     h('div', { class: 'hr-heading' }, title, back, ahead),
     caption, strip, changes, panels,
     h('details', { class: 'hr-method' }, h('summary', {}, 'How replay works'),
-      h('p', {}, 'The current planner starts each day from the rides available through the previous night. It uses the most recent historical threshold and a schedule inferred from your rides. It assumes regular interval experience and leaves sprint sessions out.'),
-      h('p', {}, `The counts show hard days. A race, an interval workout detected from power or a ride with at least ${HARD_SECS / 60} minutes of 30-second rolling power above threshold counts once per day. Several rides can share a day. Each morning uses the rides you recorded, even when they differed from the plan.`),
-      h('p', {}, 'The goal here applies only to replay. Saved targets, feedback, calendar edits, upcoming races and current threshold overrides stay out. Commutes appear in recordings but do not count toward the training week.'),
+      h('p', {}, 'The current planner starts each day from the rides available through the previous night. It uses the latest FTP from before that day and a schedule inferred from your rides. It assumes regular interval experience and leaves sprint sessions out.'),
+      h('p', {}, `The counts show hard days. A race, an interval workout detected from power or a ride with at least ${HARD_SECS / 60} minutes of 30-second rolling power above your FTP counts once per day. Several rides can share a day. Each morning uses the rides you recorded, even when they differed from the plan.`),
+      h('p', {}, 'The goal here applies only to replay. Saved targets, feedback, calendar edits, upcoming races and the FTP you entered in Settings stay out. Commutes appear in recordings but do not count toward the training week.'),
       h('p', {}, 'Workout history also includes rides you tagged as intervals on Intervals.icu. A tag alone does not count as a hard day. Missing files and interrupted recordings can hide a workout. A different ride does not mean a recommendation failed. Later results describe what happened under the training you actually did.')))] }
 }

@@ -22,7 +22,7 @@ type Where = 'all' | 'in' | 'out'
 type Sort = 'new' | 'old' | 'long' | 'far' | 'power' | 'effort'
 const TYPES: [Type, string][] = [['all', 'All'], ['race', 'Races'], ['workout', 'Workouts'], ['easy', 'Other rides']]
 const PLACES: [Where, string][] = [['all', 'Everywhere'], ['in', 'Indoors'], ['out', 'Outdoors']]
-const SORTS: [Sort, string, string][] = [['new', 'Newest first', ''], ['old', 'Oldest first', ''], ['long', 'Longest time', 'Longest rides by time'], ['far', 'Longest distance', 'Longest rides by distance'], ['power', 'Highest power', 'Rides with the highest normalized power'], ['effort', 'Highest intensity', 'Rides at the highest share of threshold']]
+const SORTS: [Sort, string, string][] = [['new', 'Newest first', ''], ['old', 'Oldest first', ''], ['long', 'Longest time', 'Longest rides by time'], ['far', 'Longest distance', 'Longest rides by distance'], ['power', 'Highest power', 'Rides with the highest normalized power'], ['effort', 'Highest intensity', 'Rides at the highest share of FTP']]
 const PORTION = 40
 
 // Choices stay while the rider looks at a ride and comes back, and start over for a different rider.
@@ -86,7 +86,7 @@ export function rideRow(r: RideSummary, year = false): HTMLElement {
     // Without power, only the hills are drawn.
     land && (f || land.trace.feet.some(v => Number.isFinite(v))) ? thumb(f ? f.trace : { ...land.trace, watts: land.trace.watts.map(() => NaN) }) : h('span', { class: 'rides-none' }),
     h('span', { class: 'rides-nums' }, h('b', {}, hours(r.minutes)), rode(far) !== 'None' ? h('span', {}, rode(far)) : null),
-    h('span', { class: 'rides-nums' }, h('b', {}, f ? watts(f.np) : land && Number.isFinite(land.hr) ? bpm(land.hr) : ''), f ? null : h('span', {}, 'No power data'), Number.isFinite(share) ? h('span', {}, `${Math.round(100 * share)}% of threshold`) : f && Number.isFinite(f.hr) ? h('span', {}, bpm(f.hr)) : null))
+    h('span', { class: 'rides-nums' }, h('b', {}, f ? watts(f.np) : land && Number.isFinite(land.hr) ? bpm(land.hr) : ''), f ? null : h('span', {}, 'No power data'), Number.isFinite(share) ? h('span', {}, `${Math.round(100 * share)}% of FTP`) : f && Number.isFinite(f.hr) ? h('span', {}, bpm(f.hr)) : null))
 }
 
 interface Column { from: number; to: number; name: string; pick: () => void }
@@ -137,7 +137,7 @@ export function ridesPage(_render: () => void): Page {
       const now = shown.filter(inTime), ok = now.filter(r => shareOf(r) > 0), period = mine.month ? columns[mine.month - 1]! : null, from = (period ?? columns[0]!).from, to = (period ?? columns.at(-1)!).to
       const { el, odd } = intensityPlots(ok.map(r => ({ href: go(`ride/${r.id}`), name: r.name, date: day(r.date, true), at: when(r), kind: kindOf(r), indoor: r.indoor, minutes: r.facts!.secs / 60, share: shareOf(r), above: r.facts!.above / 60 })), from, to, inner)
       return swap(picture, views, h('div', { class: 'rides-top' }, pickYear, h('ul', { class: 'key rides-key' }, ...kinds)), ...(one ? halves.map((cols, half) => monthly(cols, half)) : []), el,
-        h('p', { class: 'note rides-about' }, [INTENSITY, odd && `${odd === 1 ? 'One ride of 40 minutes or more is' : `${odd} rides of 40 minutes or more are`} over 110%, so the estimated threshold was too low then. ${odd === 1 ? 'It is' : 'They are'} at the top edge and not part of the line.`, now.length > ok.length && `${plural(now.length - ok.length, 'ride')} without power or a threshold ${now.length - ok.length === 1 ? 'is' : 'are'} left out.`].filter(Boolean).join(' ')))
+        h('p', { class: 'note rides-about' }, [INTENSITY, odd && `${odd === 1 ? 'One ride of 40 minutes or more is' : `${odd} rides of 40 minutes or more are`} over 110%, so the estimated FTP was too low then. ${odd === 1 ? 'It is' : 'They are'} at the top edge and not part of the line.`, now.length > ok.length && `${plural(now.length - ok.length, 'ride')} without power or an FTP ${now.length - ok.length === 1 ? 'is' : 'are'} left out.`].filter(Boolean).join(' ')))
     }
     swap(picture, views, h('div', { class: 'rides-top' }, pickYear, h('ul', { class: 'key rides-key' }, ...kinds, h('li', {}, 'Higher means longer'))),
       ...(one ? halves.map((cols, half) => monthly(cols, half)) : []), strip(shown, columns, longest, one && mine.month ? mine.month - 1 : -1, inner, width < 500 ? 196 : 290))

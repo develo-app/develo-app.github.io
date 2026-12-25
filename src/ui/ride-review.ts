@@ -4,7 +4,7 @@ import { effortsAfterWork, WORK_STEP } from '../calc/fitness-profile.ts'
 import { reviewRide, rideSplits } from '../calc/ride-review.ts'
 import { median } from '../calc/stats.ts'
 import { day } from '../words.ts'
-import { h } from './dom.ts'
+import { h, unseen } from './dom.ts'
 import type { RideControl, Stretch } from './draw-ride.ts'
 import { bpm, clock, hours, watts } from './format.ts'
 import { rideEndurance } from './ride-endurance.ts'
@@ -55,7 +55,7 @@ export function rideReview(r: RideSummary, rides: RideSummary[], stretches: Stre
         click: () => control.select?.(k) },
         h('span', {}, name), bar && h('span', { class: 'review-bar' }, h('i', { style: `width:${100 * k.watts / scale}%` }),
           !!diff && h('i', { class: 'review-tick', style: `left:${100 * base / scale}%` })),
-        h('b', {}, watts(k.watts)), matches.length > 0 && h('span', { class: 'review-delta' }, diff || '—'))
+        h('b', {}, watts(k.watts)), matches.length > 0 && h('span', { class: 'review-delta' }, diff || unseen('No comparison')))
       buttons.set(k, b)
       return b
     }

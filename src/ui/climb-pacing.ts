@@ -83,7 +83,7 @@ function impactChart(jump: Controls['jump'], byTime: boolean) {
     const parts = climbSplits(reference, climb).map(r => {
       const a = sectionStats(reference, r), b = sectionStats(climb, r, true)
       const diff = byTime ? -r.gained : Math.round(b.watts) - Math.round(a.watts)
-      const range = `${distance(r.from * climb.meters, 2)}–${distance(r.to * climb.meters, 2)}`
+      const range = `${distance(r.from * climb.meters, 2)} to ${distance(r.to * climb.meters, 2)}`
       return { ...r, diff, title: `${range} · ${a.grade.toFixed(1)}% gradient · ${watts(a.watts)} → ${watts(b.watts)} · ${changeText(-r.gained)}` }
     })
     const high = Math.max(1, ...parts.map(p => Math.abs(p.diff)))

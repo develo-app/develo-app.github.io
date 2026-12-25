@@ -2,11 +2,11 @@
 .hero.today-board { background: var(--blue); padding: 0 }
 .now-next { display: grid; align-items: center; gap: 46px; grid-template-columns: 44fr 56fr; padding: 30px 0 24px }
 .today-kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: .96rem; font-weight: 640; margin: 0 0 14px; color: #e4e9ff }
-.today-kicker > :first-child { color: #ffda61 }
+.today-kicker > :first-child { color: var(--pale-gold) }
 .today-kicker > :last-child { border-left: 1px solid #ffffff5c; padding-left: 16px }
 .today-board h1 { font-size: clamp(2.1rem,4.1vw,3.75rem); margin: 0 0 10px; line-height: 1.04; overflow-wrap: anywhere }
 .today-board h1:focus { outline: none }
-.today-snapshot { padding: 14px 0 0; color: #ffdf7b }
+.today-snapshot { padding: 14px 0 0; color: var(--pale-gold) }
 .today-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; font-weight: 680; font-size: 1.15rem; font-variant-numeric: tabular-nums }
 .today-stats > span + span::before { content: '·'; margin-right: 10px; opacity: .65 }
 .today-why, .now-next.recorded p { font-size: 1.07rem; max-width: 49ch; margin: 16px 0 24px; line-height: 1.52 }
@@ -17,8 +17,8 @@
 .today-actions .today-text { margin-left: 6px }
 .today-outline { border: 1px solid #ffffff8c; border-radius: 10px; padding: 10px 16px; color: #fff; background: transparent; cursor: pointer; font-weight: 650 }
 .today-outline:hover { background: #ffffff15 }
-.today-status:not(:empty) { padding: 8px 0; font-weight: 650; color: #ffdf7b }
-.now-next .plan-chart.workout-profile { margin: 0; --ink: #fff; --page: #12142b; --wash: #141a434d; --soft: #dbe3ff; --line: #ffffff35; --workout: #91ebd8; --easy: #a3caff }
+.today-status:not(:empty) { padding: 8px 0; font-weight: 650; color: var(--pale-gold) }
+.now-next .plan-chart.workout-profile { margin: 0; --ink: #fff; --page: #12142b; --wash: #141a434d; --soft: #dbe3ff; --line: #ffffff35; --workout: var(--pale-workout); --easy: var(--pale-easy) }
 .now-next .profile-step { background: #141a434d; padding: 9px 14px }
 .now-next .profile-step b { font-size: 1.06rem }
 .now-next .profile-step span, .now-next .profile-controls { font-size: .85rem }
@@ -28,20 +28,20 @@
 .now-next .plan-hard { opacity: .64 }
 .now-next .profile-plot .plan-mark { fill-opacity: .88 }
 .now-next .plan-threshold { stroke: #f3f5ff; opacity: .8 }
-.today-later { display: grid; gap: 6px; width: 100%; background: #161a413d; padding: 22px; border: 0; border-radius: 14px; text-align: left; --workout: #91ebd8; --easy: #a3caff; --race: #ffb8c5; --line: #ffffff52 }
+.today-later { display: grid; gap: 6px; width: 100%; background: #161a413d; padding: 22px; border: 0; border-radius: 14px; text-align: left; --workout: var(--pale-workout); --easy: var(--pale-easy); --race: var(--pale-race); --line: #ffffff52 }
 button.today-later { cursor: pointer }
 .today-later b { font-size: 1.45rem }
 .today-later .plan-shape { height: 86px }
 .today-log { display: grid; gap: 12px }
 .today-log a { background: #151a4145; display: grid; gap: 8px; padding: 16px; border-radius: 12px; text-decoration: none }
 .today-log .thumb { width: 100%; height: 100px }
-.today-log .thumb polyline { stroke: #91ebd8; stroke-width: 2 }
+.today-log .thumb polyline { stroke: var(--pale-workout); stroke-width: 2 }
 .today-log .thumb .hill { fill: #ffffff36 }
 .today-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) auto; align-items: stretch; gap: 6px; padding: 14px 0 18px; border-top: 1px solid #ffffff38 }
-.today-tab { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 6px; padding: 8px 10px; min-height: 68px; text-align: left; border: 1px solid transparent; border-radius: 10px; color: #fff; cursor: pointer; background: #1116312b; font-size: .9rem; --workout: #91ebd8; --easy: #a3caff; --race: #ffb8c5; --line: transparent }
+.today-tab { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 6px; padding: 8px 10px; min-height: 68px; text-align: left; border: 1px solid transparent; border-radius: 10px; color: #fff; cursor: pointer; background: #1116312b; font-size: .9rem; --workout: var(--pale-workout); --easy: var(--pale-easy); --race: var(--pale-race); --line: transparent }
 .today-tab:hover, .today-log a:hover, button.today-later:hover { background: #ffffff12 }
-.today-tab[aria-pressed=true] { border-color: #ffda61; background: #ffffff12; box-shadow: inset 0 0 0 1px #ffda61 }
-.today-tab[aria-pressed=true] b { color: #ffda61 }
+.today-tab[aria-pressed=true] { border-color: var(--pale-gold); background: #ffffff12; box-shadow: inset 0 0 0 1px var(--pale-gold) }
+.today-tab[aria-pressed=true] b { color: var(--pale-gold) }
 .today-tab > :first-child span { margin-left: 5px; opacity: .8 }
 .today-tab .plan-shape, .today-tab .today-off { width: 44px; height: 22px; align-self: center; text-align: center }
 .today-tab .plan-line { stroke-width: 1.5 }
@@ -50,7 +50,7 @@ button.today-later { cursor: pointer }
 .today-minutes { display: none }
 .today-all { display: flex; justify-content: center; align-items: center; font-weight: 650; padding-left: 12px; text-decoration: none; white-space: nowrap }
 .today-all:hover { text-decoration: underline }
-.today-dialog { padding: 22px 26px 26px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 18px; width: min(560px, 100% - 24px); max-width: none; max-height: calc(100dvh - 32px); overscroll-behavior: contain; box-shadow: 0 26px 100px #0c143947 }
+.today-dialog { --focus: var(--easy); padding: 22px 26px 26px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 18px; width: min(560px, 100% - 24px); max-width: none; max-height: calc(100dvh - 32px); overscroll-behavior: contain; box-shadow: 0 26px 100px #0c143947 }
 .today-dialog::backdrop { background: #0a0d29a6 }
 .today-modal-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px }
 .today-modal-head h2 { font-size: 1.45rem; margin: 0 }
@@ -67,15 +67,9 @@ button.today-later { cursor: pointer }
 .today-preview h3 { margin: 0; font-size: 1.12rem }
 .today-preview :last-child { margin-bottom: 0 }
 .now-feedback:not(:empty) { margin-bottom: 22px }
-.now-feedback .plan-notice { margin: 0 }
+.now-feedback .plan-notice { margin: 0 } .now-feedback .plan-notice + .plan-notice { margin-top: 12px }
 .now-review .now-value { margin: 6px 0; font-size: clamp(1.32rem,2vw,1.8rem); font-weight: 760; line-height: 1.2 }
 .now-review .now-value + p { color: var(--soft) }
-.now-review .now-trend .key { color: var(--soft) }
-.now-review .now-week.rest { fill: var(--other); background: var(--other) }
-.now-review .now-week.earlier { fill: var(--card); stroke: var(--easy); box-shadow: inset 0 0 0 2px var(--easy) }
-.now-review .now-week.recent { fill: var(--gold-line); background: var(--gold-line) }
-.now-review .now-average.earlier { stroke: var(--easy) }
-.now-review .now-average.recent { stroke: var(--gold-line) }
 @media (max-width: 1160px) {
   .today-tab { grid-template-columns: 1fr; padding: 8px }
   .today-tab :is(.plan-shape,.today-off) { display: none }

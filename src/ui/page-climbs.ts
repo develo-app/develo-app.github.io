@@ -19,7 +19,7 @@ import { climbPlace, explorer, framed, gradeKey, gradesOf, outline, roadMap, sma
 import { bpm, clock, daysBetween, distance, height, inUnits, measure, speed, watts } from './format.ts'
 import type { Page } from './shared.ts'
 import { figures, go, hero, note, part, pills, plural } from './shared.ts'
-import { fastest, loaded, nameClimb, state } from './state.ts'
+import { fastest, loaded, nameClimb, presentTime, state } from './state.ts'
 import type { Road } from './state.ts'
 
 type Time = Road['times'][number]
@@ -128,7 +128,7 @@ function openView(rider: string, road: string, a: string, b: string): OpenView {
 export function climbPage(id: string, width: number, render: () => void, first = '', second = ''): Page {
   const r = resolveRoad(loaded().roads, id), back = h('a', { class: 'back', href: go('climbs') }, 'All climbs')
   if (!r) return { hero: hero('ink', back, h('h1', {}, 'Climb not found'), h('p', { class: 'lead' }, 'It may belong to a different rider.')), body: [] }
-  const rider = state.source.id, saved = replayFor(rider, r.id, r.times.map(key))
+  const rider = state.source.id, saved = replayFor(rider, r.id, r.times.map(key), presentTime)
   const pair = first || second ? resolvePair(r, first, second) : resolvePair(r, saved.a, saved.b)
   const a = key(pair.a), b = pair.b ? key(pair.b) : ''
   const replay = { ...saved, road: r.id, a, b, at: saved.a === a && saved.b === b ? saved.at : null }
@@ -223,7 +223,7 @@ export function climbPage(id: string, width: number, render: () => void, first =
     focus.replaceChildren()
     if (section && index !== null) {
       const digits = course.meters * (section.to - section.from) < 300 ? 2 : 1
-      const extent = `${(course.meters * section.from / measure().per).toFixed(digits)}–${distance(course.meters * section.to, digits)}`
+      const extent = `${(course.meters * section.from / measure().per).toFixed(digits)} to ${distance(course.meters * section.to, digits)}`
       const previous = playable(index - 1), next = playable(index + 1)
       const step = (forward: boolean) => {
         openSection(index + (forward ? 1 : -1))
@@ -307,8 +307,8 @@ export function climbPage(id: string, width: number, render: () => void, first =
       put(point, [far.v.textContent, grade.v.textContent, play.duo ? off.textContent : up.v.textContent].join(' · '))
       rows.forEach((row, i) => {
         const d = runs[i]!.climb.detail!, w = along(d.watts, v), hr = along(d.hr, v)
-        put(row.power.v, Number.isFinite(w) ? watts(w) : '—')
-        put(row.heart.v, Number.isFinite(hr) ? bpm(hr) : '—')
+        put(row.power.v, Number.isFinite(w) ? watts(w) : 'None')
+        put(row.heart.v, Number.isFinite(hr) ? bpm(hr) : 'None')
         put(row.time.v, clock(play.timeAt(i, v)))
         put(selected[i]!, [row.power.v.textContent, !(virtual && i) && row.heart.v.textContent, row.time.v.textContent].filter(Boolean).join(' · '))
       })

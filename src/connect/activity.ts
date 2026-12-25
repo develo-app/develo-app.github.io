@@ -63,19 +63,23 @@ export function streamOf(all: readonly SavedStream[], positions: Positions = pos
 function said(a: Activity) {
   return {
     name: a.name ?? 'Ride', race: a.race === true, commute: a.commute === true || a.sub_type === 'COMMUTE', minutes: Math.round((a.moving_time ?? 0) / 60),
-    weightKg: Number.isFinite(a.icu_weight) && a.icu_weight! > 0 ? a.icu_weight : undefined, intervalTag: intervalLabel(a.tags),
+    weightKg: Number.isFinite(a.icu_weight) && a.icu_weight! > 0 ? a.icu_weight : undefined, intervalTag: intervalLabel(a.tags), startUtc: a.start_date,
   }
 }
 const isIndoor = (a: Activity) => a.type === 'VirtualRide' || a.trainer === true
 
 export function summaryOf(a: Activity, stream: Stream | null, t: Threshold): RideSummary {
-  const { weightKg, intervalTag, ...rest } = said(a)
-  return { ...summarize({ id: a.id, date: a.start_date_local.slice(0, 10), start: a.start_date_local, indoor: isIndoor(a), ftp: ftpOf(a, t), ...rest, stream }), weightKg, intervalTag, ftpAfter: t.after || undefined }
+  const { weightKg, intervalTag, startUtc, ...rest } = said(a)
+  return { ...summarize({ id: a.id, date: a.start_date_local.slice(0, 10), start: a.start_date_local, indoor: isIndoor(a), ftp: ftpOf(a, t), ...rest, stream }), weightKg, intervalTag, startUtc, ftpAfter: t.after || undefined }
 }
 /** The part of a kept ride that is compared with the list. */
 export type Compared = Pick<RideSummary, 'start' | 'indoor' | 'ftp' | 'ftpAfter' | keyof ReturnType<typeof said>>
-/** Whether a kept ride has to be worked out again from its recording. */
-export const outdated = (r: Compared, a: Activity, t: Threshold) => r.start !== a.start_date_local || r.indoor !== isIndoor(a) || !Object.is(r.ftp, ftpOf(a, t))
+/** A threshold that differs by less than this many watts changes a ride too little to download it again. */
+export const FTP_STEP = 2
+const sameFtp = (a: number, b: number) => Object.is(a, b) || Math.abs(a - b) < FTP_STEP
+/** Whether a kept ride has to be worked out again from its recording. `r.ftp` stays the number the ride was worked out with, so a
+ *  slow change adds up until it counts. */
+export const outdated = (r: Compared, a: Activity, t: Threshold) => r.start !== a.start_date_local || r.indoor !== isIndoor(a) || !sameFtp(r.ftp, ftpOf(a, t))
 /** The ride with a new name, race mark, tag or weight. Null when nothing has changed. */
 export function edited(r: RideSummary, a: Activity, t: Threshold): RideSummary | null {
   const now = { ...said(a), ftpAfter: t.after || undefined }

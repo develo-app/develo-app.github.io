@@ -40,7 +40,7 @@ export function powerText(type: Interval, p: Physiology) {
   if (basis === 'sprint') return 'Sprint by feel. Where available, the chart shows your best power for that sprint length in the past year. Zwift leaves the sprint power up to you.'
   if (basis === 'cp') return `These steps use your critical power of ${watts(p.cp!)} and the ${p.reserve} kJ of work you can do above it.`
   if (basis === 'map') return `These steps use your maximal aerobic power of ${watts(p.map!)}.`
-  if (!LIBRARY[type].increment) return `These steps use an estimate based on your threshold power of ${watts(state.source.ftp)}. You can enter test results under Training preferences.`
+  if (!LIBRARY[type].increment) return `These steps use an estimate based on your FTP of ${watts(state.source.ftp)}. You can enter test results under Training preferences.`
   return ''
 }
 export function study(id: Interval) {
@@ -88,6 +88,7 @@ export function recentWorkouts(id: Interval, c: Coming) {
 
 function restrictions(t: Training, c: Coming) {
   if (t.focus === 'distance') return 'You chose longer easy rides. The plan uses the riding time you set and keeps your races.'
+  if (c.askFirst) return 'Your rides stay easy until you say whether you already do interval workouts.'
   if (t.experience === 'new') return 'Your rides stay easy while you get started. Change your experience when you are ready for intervals.'
   if (t.noSprints && (t.focus === 'sprint' || t.focus === 'sit')) return 'You turned off sprinting. Choose another goal or allow sprints in Training preferences.'
   const ids = allowed(t, c.history)
@@ -132,7 +133,7 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
   }
   const prefs = h('details', { id: 'plan-preferences' }, h('summary', {}, 'Training preferences'), choices, personal,
     h('label', { class: 'training-check' }, canSprint, 'Leave out sprint workouts'), avoid,
-    h('h3', {}, 'Power tests'), h('p', { class: 'note' }, 'Use results from your own tests. The 3-minute and decreasing intervals use critical power and work above it. Both 6 × 5-minute workouts use maximal aerobic power. Without those results the plan uses your threshold power.'), inputs)
+    h('h3', {}, 'Power tests'), h('p', { class: 'note' }, 'Use results from your own tests. The 3-minute and decreasing intervals use critical power and work above it. Both 6 × 5-minute workouts use maximal aerobic power. Without those results the plan uses your FTP.'), inputs)
   const preview = h('div', { class: 'hard training-preview' })
   let sample: Interval = FORMATS[t.focus][0] ?? '4 x 8', other: Interval | '' = ''
   const compare = h('div', { class: 'training-choices' })
@@ -227,6 +228,7 @@ export function selectionText(id: Interval, d: PlanDay, c: Coming) {
       return completed + ` Power in your first and last ${unit} differed by at most ${GOAL.fell}%${consecutive > 1 ? ' each time' : ''}.`
     }
     case 'lighter': return 'The last workout was difficult or incomplete. This one has less time at hard effort.'
+    case 'longer': return 'You held 3 × 12 min to the end twice in a row, so this adds a fourth interval.'
     case 'different': return 'This second workout has less time at hard effort than the first.'
     case 'moved': return 'You moved this workout from an earlier day.'
     case 'taper': return 'Two efforts or sets keep the ride shorter before your race.'
