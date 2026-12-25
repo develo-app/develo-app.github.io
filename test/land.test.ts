@@ -3,7 +3,7 @@ import { deflateSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Climb } from '../src/calc/climbs.ts'
-import { areaAround, footOf, beyond, gridOf, heightAt, nameIn, namesIn, onGrid, readable, suggestedName, whereIs, type Heights, type Shapes } from '../src/calc/land.ts'
+import { areaAround, footOf, beyond, gridOf, heightAt, localName, nameIn, namesIn, onGrid, readable, suggestedName, whereIs, type Heights, type Shapes } from '../src/calc/land.ts'
 import { latAt, lngAt, metersOf, readPng, readTile, tileX, tileY, tilesIn, zoomFor } from '../src/calc/tiles.ts'
 import { liftOver, realRelief } from '../src/ui/climb-terrain.ts'
 import { buildRoad } from '../src/ui/climb3d-road.ts'
@@ -55,6 +55,13 @@ test('names are ones the reader can read, with the larger towns around', () => {
   assert.equal(whereIs([local], [], climb, [], 'zh').town, '阮营')
   // A village at the very end of the climb says more than a hamlet beside its middle.
   const ends: Shapes = { z, x: tx, y: ty, layers: layer([place('Hamlet', 'hamlet', 19, 2048), place('Village', 'village', 18, 2990)]) }; assert.equal(whereIs([ends], [], climb).town, 'Village')
+})
+test('the original name stays next to the one the reader can read', () => {
+  assert.equal(localName({ name: '祥云县' }, 'Xiangyun'), '祥云县'); assert.equal(localName({ name: 'München' }, 'Munich'), 'München'); assert.equal(localName({ name: 'Zürich' }, 'Zurich'), undefined); assert.equal(localName({ name: 'Hudson' }, 'Hudson'), undefined); assert.equal(localName({}, 'x'), undefined)
+  const w = { road: '清水线', pass: '', local: { town: '云南驿镇' }, town: 'Yunnanyi', away: 3200, larger: [{ text: 'Xiangyun', local: '祥云县', at: [25, 100] as [number, number], away: 15000 }, { text: 'Dali', at: [25, 100] as [number, number], away: 46000 }] }
+  assert.match(whereText(w), /^On 清水线, about \d+ \w+ from Yunnanyi \(云南驿镇\), \d+ \w+ from Xiangyun \(祥云县\) and \d+ \w+ from Dali\.$/); assert.match(placeText(w), /^清水线, \d+ \w+ from Xiangyun \(祥云县\)$/)
+  assert.equal(suggestedName(w), 'Climb near Yunnanyi'); assert.equal(suggestedName(w, 'zh'), '清水线 near Yunnanyi')
+  const t: Shapes = { z, x: tx, y: ty, layers: { place: { extent: 4096, features: [{ type: 1, tags: { class: 'town', name: '祥云县', name_en: 'Xiangyun' }, rings: [[[2048, 2300]]] }] } } }, n = namesIn([t], areaAround(road, .4, 300), road)[0]!; assert.deepEqual([n.text, n.local], ['Xiangyun', '祥云县'])
 })
 test('the real land lies under the road without covering it, and the camera stays above it', () => {
   // The land rises to the east as the road does, and there is a ridge north of it.

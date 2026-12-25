@@ -95,7 +95,7 @@ export function paintRelief(land: Land, top: number, dark: boolean): HTMLCanvasE
 }
 
 /** A name on the map. */
-export const nameTag = (n: Name) => h('div', { class: `land-name ${n.kind}` }, h('span', {}, n.text, n.up !== undefined && h('small', {}, ` ${height(n.up)}`)))
+export const nameTag = (n: Name) => h('div', { class: `land-name ${n.kind}` }, h('span', {}, n.text, n.local && h('small', { class: 'local' }, ` ${n.local}`), n.up !== undefined && h('small', {}, ` ${height(n.up)}`)))
 
 /** A larger town outside the map, with how far it is. */
-export const awayTag = (t: { text: string; away: number }) => h('div', { class: 'land-name away' }, h('span', {}, t.text, h('small', {}, ` ${distance(t.away, 0)}`)))
+export const awayTag = (t: { text: string; local?: string; away: number }) => h('div', { class: 'land-name away' }, h('span', {}, t.text, t.local && h('small', { class: 'local' }, ` ${t.local}`), h('small', {}, ` ${distance(t.away, 0)}`)))

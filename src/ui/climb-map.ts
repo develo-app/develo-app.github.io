@@ -27,7 +27,13 @@ export function climbMap(climbs: Attempt[], play: Player, width: number, height:
       options.foot = k.foot; land.replaceChildren(paintRelief(k, 0, dark.matches), paintMap(k, Math.min(2048, Math.round(Math.max(width, height) * Math.min(2, devicePixelRatio))))); stage.classList.add('real'); note.textContent = 'Real terrain · North is up'; ui.update()
       const road = Array.from({ length: 80 }, (_, i) => map!.xy(i / 79)), taken: [number, number, number, number][] = [[0, 0, corner[0] + 14, corner[1] + 14], [0, height - 40, 190, height]], count: Record<string, number> = {}
       const far = beyond(await whereFor(options.road), k.grid.area); if (left) return
-      for (const t of far) { const [x0, y0] = map!.place(...t.edge), tag = awayTag(t); names.append(tag); const w = tag.offsetWidth / 2 + 4, t2 = tag.offsetHeight / 2 + 3, x = Math.min(width - w, Math.max(w, x0)), y = Math.min(height - t2, Math.max(t2, y0)); if (taken.some(b => x - w < b[2] && x + w > b[0] && y - t2 < b[3] && y + t2 > b[1])) { tag.remove(); continue } taken.push([x - w, y - t2, x + w, y + t2]); tag.style.transform = `translate(${(x - w + 4).toFixed(1)}px, ${(y - t2 + 3).toFixed(1)}px)` }
+      for (const t of far) {
+        const [x0, y0] = map!.place(...t.edge), tag = awayTag(t); names.append(tag); const w = tag.offsetWidth / 2 + 4, half = tag.offsetHeight / 2 + 3, cx = width / 2, cy = height / 2
+        // From its place near the edge the label moves outward and then to the sides, until it covers nothing.
+        const spots = [1, 1.14, 1.27].flatMap(k => [0, 70, -70, 150, -150].map(side => { const dx = (x0 - cx) * k, dy = (y0 - cy) * k, q = Math.hypot(dx, dy) || 1; return [Math.min(width - w - 6, Math.max(w + 6, cx + dx - dy / q * side)), Math.min(height - half - 6, Math.max(half + 6, cy + dy + dx / q * side))] as const }))
+        const free = spots.find(([x, y]) => !taken.some(b => x - w < b[2] && x + w > b[0] && y - half < b[3] && y + half > b[1]) && !road.some(p => p[0] > x - w - wide && p[0] < x + w + wide && p[1] > y - half - wide && p[1] < y + half + wide)); if (!free) { tag.remove(); continue }
+        const [x, y] = free; taken.push([x - w, y - half, x + w, y + half]); tag.style.transform = `translate(${(x - w + 4).toFixed(1)}px, ${(y - half + 3).toFixed(1)}px)`
+      }
       for (const n of k.names) {
         if ((count[n.kind] ?? 0) >= 6 || n.kind === 'town' && n.rank > 3) continue
         const [cx, cy] = map!.place(...n.at), tag = nameTag(n); names.append(tag); const w = tag.offsetWidth / 2 + 4, t = tag.offsetHeight / 2 + 3
