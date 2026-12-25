@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mondayOf, RULE, weekOf } from '../src/calc/answer.ts'
 import type { Comparison, Result, RideRow } from '../src/calc/evaluate.ts'
-import { headline } from '../src/ui/now-summary.ts'
+import { answerText, answerTitle, headline } from '../src/ui/now-summary.ts'
 import { canCount, day, explain, firstAnswer, firstPossibleLook, likelyRange, lookDate, noLongAnswer, suggest, summary, titleOf, whyNot } from '../src/words.ts'
 
 const result = (a: Partial<Comparison['answer']>, weeks: Partial<Result['weeks'][0]>[] = []): Result => ({ hrRef: 130, corrections: { slope: 3, temp: 0, tempRef: 15, indoor: 0, nTempWeeks: 0, nMixedWeeks: 0 }, weeks: weeks as Result['weeks'], nextLook: 2972,
@@ -20,6 +20,15 @@ test('without an answer the rider hears whether rides are missing or the change 
   assert.match(explain(close).lead, /too close to call/); assert.match(explain(close).detail, /^Your steady power is likely between 2 W lower and 12 W higher\. This range has a confidence level of 95%\. .*about 13 W/)
   assert.equal(likelyRange(result({ change: 4, likely: 4.2 }).comparisons[0]!.answer), 'between no change and 8 W higher')
   assert.equal(headline(few), '0 weeks of steady riding'); assert.equal(headline(close), 'Too close to call')
+})
+test('the heading of Fitness progress says how much and compared with when, and the text adds the rest', () => {
+  assert.equal(answerTitle(result({ change: 12.4, verdict: 'better' })), '12 W higher than in the past year'); assert.equal(answerTitle(result({ change: -12, verdict: 'slipping' })), '12 W lower than in the past year')
+  assert.equal(answerTitle(result({ change: 1, verdict: 'same' })), 'About the same as in the past year'); assert.equal(answerTitle(result({ change: 5, likely: 7 })), 'Too close to call')
+  assert.equal(answerTitle(null), 'Waiting for steady riding'); assert.ok(answerText(null, '2026-12-01').length > 20)
+  // The clear answer is against two years ago, so the text has to mention the unclear one.
+  const both = result({ change: 5, likely: 7 }); both.comparisons.push({ ...both.comparisons[0]!, id: 'twoYears', answer: { ...both.comparisons[0]!.answer, change: 28, verdict: 'better' } })
+  assert.equal(answerTitle(both), '28 W higher than two years ago'); assert.equal(answerText(both, '2026-12-01'), `Power at 130 bpm on steady rides. Too close to call against your earlier ${RULE.base}-week average.`)
+  assert.match(answerText(result({ change: 5, likely: 7 }), '2026-12-01'), /^Power at 130 bpm on steady rides\. .*too close to call/)
 })
 test('a range that leaves out zero without reaching the size for an answer is never shown as an answer', () => {
   for (const [change, way] of [[7, 'higher'], [-7, 'lower']] as const) {

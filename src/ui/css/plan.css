@@ -1,16 +1,18 @@
 /* Only for the plan page. Shared rules are in ../style.css. */
 .plan-strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px 48px } .plan-strip .lead { margin: 0 } .plan-strip .figures { gap: 10px 34px }
-.plan-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; min-height: 44px } .plan-ask p { margin: 0; color: var(--soft) }
 .plan-days { display: grid; gap: 8px; margin-top: 16px } .plan-days.wide { gap: 12px; grid-template-columns: repeat(7, minmax(0, 1fr)) }
-.plan-day { font: inherit; color: inherit; text-align: left; border: 2px solid transparent; border-radius: 12px; background: var(--wash); padding: 12px; cursor: pointer; display: grid; gap: 10px; align-content: start; line-height: 1.35 }
-.plan-day:hover { border-color: var(--line) } .plan-day[aria-expanded=true] { border-color: var(--ink); background: var(--page) }
-.plan-when, .plan-why, .plan-nums { color: var(--soft); font-size: .85rem } .plan-when b { display: block; color: var(--ink); font-size: 1rem } .plan-what b { display: block; font-weight: 750 } .plan-nums { display: block; color: var(--ink); font-variant-numeric: tabular-nums }
+.plan-cell { display: grid; grid-template-rows: 1fr; background: var(--wash); border-radius: 14px } .plan-cell.on { background: var(--page); box-shadow: inset 0 0 0 2px var(--ink) }
+.plan-question { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 11px 10px; margin: 0 2px; border-top: 1px solid var(--line); font-size: .9rem } .plan-question button { border: 1.5px solid var(--soft); border-radius: 99px; background: var(--card); min-height: 36px; padding: 2px 14px; font-weight: 650; cursor: pointer } .plan-question button:hover { border-color: var(--ink) } @media (pointer: coarse) { .plan-question button { min-height: 44px; padding-inline: 18px } }
+.plan-asks { grid-column: 1 / -1 }
+.plan-day { font: inherit; color: inherit; text-align: left; border: 2px solid transparent; border-radius: 12px; background: none; padding: 12px; cursor: pointer; display: grid; gap: 10px; align-content: start; line-height: 1.35 }
+.plan-day:hover { border-color: var(--line) } 
+.plan-when, .plan-nums { color: var(--soft); font-size: .9rem } .plan-when b { display: block; color: var(--ink); font-size: 1rem } .plan-what b { display: block; font-weight: 750 } .plan-nums { display: block; color: var(--ink); font-variant-numeric: tabular-nums }
 .plan-shape { width: 100%; height: 110px } .plan-floor, .plan-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke }
 .plan-area { fill: var(--easy); opacity: .22 } .plan-line { fill: none; stroke: var(--easy); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke } .hard .plan-area, .plan-hard { fill: var(--workout) } .hard .plan-line { stroke: var(--workout) } .plan-hard { opacity: .45 }
 .plan-unknown { fill: var(--race); fill-opacity: .16; stroke: var(--race); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke }
-.plan-days:not(.wide) .plan-day { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.25fr); gap: 2px 12px; align-items: center; padding: 10px 12px } .plan-days:not(.wide) .plan-shape { height: 44px } .plan-days:not(.wide) .plan-why { grid-column: 2 / -1 }
+.plan-days:not(.wide) .plan-day { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.25fr); gap: 2px 12px; align-items: center; padding: 10px 12px } .plan-days:not(.wide) .plan-shape { height: 44px }
 .plan-detail { grid-column: 1 / -1; margin: 6px 0 0; padding: 18px 0 0; border-top: 4px solid var(--line) } .plan-detail.easy { border-color: var(--easy) } .plan-detail.hard { border-color: var(--workout) } .plan-detail.race { border-color: var(--race) } .plan-days:not(.wide) .plan-detail { margin-bottom: 16px }
-.plan-date { margin: 0; color: var(--soft) } .plan-title { font-size: 1.45rem; font-weight: 780; line-height: 1.2; margin: 0 0 8px; font-stretch: 112% }
+.plan-title { font-size: 1.45rem; font-weight: 780; line-height: 1.2; margin: 0 0 8px; font-stretch: 112% }
 .plan-chart { position: relative; margin: 6px 0 16px } .plan-big { touch-action: pan-y; cursor: crosshair; overflow: visible } .plan-threshold { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 5 5 } .plan-over { paint-order: stroke; stroke: var(--page); stroke-width: 5px; stroke-linejoin: round } .plan-mark { fill: var(--ink); opacity: .28; pointer-events: none }
 .plan-row { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end } .plan-zwift { margin-bottom: 18px } .plan-zwift .note { margin: 8px 0 0 }
 .plan-field { display: flex; flex-direction: column; gap: 4px; font-size: .9rem } .plan-field label { color: var(--soft) } .plan-field input { width: 130px; min-height: 44px; border: 2px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--card); color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums } .plan-field input[aria-invalid=true] { border-color: var(--race) } .plan-field select { width: 130px; min-height: 44px } .plan-wrong { color: var(--ink); font-weight: 650 } .plan-wrong:empty { display: none }
@@ -22,8 +24,11 @@
 .plan-sums { margin: 18px 0 0 }
 .plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 18px } .plan-card { background: var(--wash); border-radius: 14px; padding: 8px 18px 8px } .plan-target { width: 100%; max-width: 400px } .plan-next { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 5 } .plan-goal { fill: var(--ink); font-size: 19px; font-weight: 800 }
 .plan-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 12px; padding: 12px 16px; border-left: 6px solid var(--gold); border-radius: 10px; background: var(--wash) } .plan-notice p { margin: 0 }
-.plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; min-height: 60px; padding: 8px 16px; border-radius: 10px; background: var(--wash) } .plan-head h2 { margin: 0; font-size: 1.2rem } .plan-head h2 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; text-align: left; cursor: pointer } .plan-head h2 button::before { content: '+'; display: inline-block; width: 1.1em } .plan-head h2 button[aria-expanded=true]::before { content: '−' } .plan-head span { color: var(--soft) } .plan-change { min-height: 44px; padding: 0 4px; font-weight: 650 }
-section.plan-fold { margin-bottom: 16px } .plan-inside { padding: 16px 0 24px }
+/* Each setting is one line with its present value, and opens below itself. */
+.set-rows { border-top: 1px solid var(--line) } .set-row, a.set-line { border-bottom: 1px solid var(--line) }
+.set-line { display: grid; grid-template-columns: 210px minmax(0, 1fr) auto; align-items: center; gap: 0 18px; width: 100%; min-height: 58px; padding: 8px 6px; border: 0; background: none; text-align: left; text-decoration: none; cursor: pointer } .set-line:hover { background: var(--wash) } .set-line > b { font-weight: 650 } .set-line > span { color: var(--soft) } .set-line > i { font-style: normal; font-weight: 650; text-decoration: underline; text-decoration-color: var(--easy); text-decoration-thickness: 2px; text-underline-offset: 3px }
+.set-inside { padding: 10px 6px 26px }
+@media (max-width: 700px) { .set-line { grid-template-columns: minmax(0, 1fr) auto } .set-line > span { grid-row: 2; font-size: .9rem } .set-line > i { grid-row: 1 / 3; grid-column: 2 } }
 .plan-step { margin-top: 8px; padding: 16px; border: 2px solid var(--ink); border-radius: 12px } .plan-step fieldset { border: 0; margin: 0; padding: 0 } .plan-step legend { font-weight: 750; font-size: 1.1rem; padding: 0 0 4px } .plan-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px }
 .plan-options label { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; align-content: start; align-items: center; min-height: 48px; padding: 12px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer } .plan-options label:has(:checked) { border-color: var(--ink); background: var(--wash) } .plan-options input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink) } .plan-options b { font-size: 1.25rem; line-height: 1.2 } .plan-options span { grid-column: 2; font-size: .9rem; color: var(--soft) } .plan-preview ul { margin: 0 0 12px; padding-left: 20px } .plan-preview p { margin-bottom: 8px } .plan-step .more { margin: 0 }
 .plan-moved { justify-self: start; border: 2px solid var(--gold-line); border-radius: 6px; padding: 1px 7px; font-size: .8rem; font-weight: 650 } .plan-moved::before { content: '⇄ ' } .plan-days:not(.wide) .plan-moved { grid-column: 2 / -1 } .plan-stays { margin-top: 10px } .plan-detail .plan-notice { margin-top: 14px }
@@ -45,9 +50,9 @@ section.plan-fold { margin-bottom: 16px } .plan-inside { padding: 16px 0 24px }
 @media not all and (any-pointer: fine) { .plan-drag { display: none } }
 
 /* Weekly calendar */
-.calendar-bar, .calendar-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 18px }
-.calendar-bar h2, .calendar-bar .more, .calendar-options .more, .calendar-dialog .more, .calendar-event .more { margin: 0 }
-.calendar-bar .plan-row { gap: 8px }
+.calendar-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px }
+.calendar-bar .more, .calendar-options .more, .calendar-dialog .more, .calendar-event .more { margin: 0 }
+.calendar-bar { gap: 8px }
 .calendar-bar .more { padding-inline: 14px }
 .calendar-options { align-items: end; justify-content: start; margin: 14px 0 18px }
 .calendar-options .training-day { margin: 0 }
@@ -61,7 +66,6 @@ section.plan-fold { margin-bottom: 16px } .plan-inside { padding: 16px 0 24px }
 .plan-days.wide .plan-when { display: flex; flex-direction: column; gap: 3px }
 .plan-days.wide .plan-when b { line-height: 1.2 }
 .plan-nums { margin-top: 3px }
-.plan-days.wide .plan-why { margin-top: 2px }
 .plan-day.race .plan-when b::before { content: ''; width: 8px; height: 8px; background: var(--race); display: inline-block; border-radius: 50%; margin-right: 6px }
 .calendar-events { margin-block: 26px 0 }
 .calendar-event { display: grid; grid-template-columns: minmax(9rem, .35fr) 1fr auto; gap: 10px 20px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }

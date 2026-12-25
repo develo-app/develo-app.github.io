@@ -4,6 +4,7 @@ import { day } from '../words.ts'
 import { climbLink, type Time } from './climb-links.ts'
 import { h } from './dom.ts'
 import { clock, daysBetween, watts } from './format.ts'
+import type { Measured } from './progress-dashboard.ts'
 import { go, note, plural } from './shared.ts'
 import type { Road } from './state.ts'
 
@@ -18,26 +19,29 @@ const meaning = {
 }
 const label = (t: Time) => `${day(t.ride.date, true)} · ${clock(t.climb.secs)}`
 
-/** A road ridden in both training blocks comes first. Compare its fastest laps directly. */
-export function blockClimbs(roads: Road[], indoor: boolean | null, recent: Dates, prior: Dates) {
+/** The fastest times on one road. A road ridden in both training blocks comes first. */
+export function climbMeasure(roads: Road[], indoor: boolean | null, recent: Dates, prior: Dates, choice: { road?: string }, changed: () => void): Measured {
   const options = roads.filter(r => indoor === null || r.indoor === indoor).map(r => {
     const a = climbPeriod(r.times, recent, 'time'), b = climbPeriod(r.times, prior, 'time')
     return { r, a, b, both: Math.min(a.all.length, b.all.length) }
   }).filter(v => v.a.all.length || v.b.all.length)
     .sort((a, b) => b.both - a.both || b.a.all.length - a.a.all.length || b.b.all.length - a.b.all.length)
-  if (!options.length) return h('div', { class: 'progress-stat' }, h('h4', {}, 'Climbing'), note('No timed climbs in these weeks.'), h('a', { href: go('climbs') }, 'All climbs'))
-  const body = h('div', { 'aria-live': 'polite' })
-  const show = (index: number) => {
-    const { r, a, b } = options[index]!, first = a.fastest, second = b.fastest
-    body.replaceChildren(h('div', { class: 'progress-pair' }, ...[a, b].map((side, i) =>
-      h('div', {}, h('small', {}, i ? 'Earlier' : 'Recent'), h('b', {}, side.fastest ? clock(side.fastest.climb.secs) : 'No time'), h('span', {}, plural(side.all.length, 'attempt'))))),
-      h('a', { href: climbLink(r, first ?? second, first && second) }, first && second ? 'Replay both fastest attempts' : 'Open climb'))
-  }
-  show(0)
-  return h('div', { class: 'progress-stat' },
-    h('div', { class: 'progress-heading' }, h('h4', {}, 'Climbing'), h('select', { 'aria-label': 'Climb to compare', change: (e: Event) => show((e.target as HTMLSelectElement).selectedIndex) },
-      ...options.map(({ r }) => h('option', {}, indoor === null ? r.name + (r.indoor ? ' · Indoors' : ' · Outdoors') : r.name)))),
-    note('Fastest time on the same road in each block. Lower is faster.'), body)
+  const now = () => options.find(v => v.r.id === choice.road) ?? options[0], named = (r: Road) => indoor === null ? r.name + (r.indoor ? ' · Indoors' : ' · Outdoors') : r.name
+  return { id: 'climb', name: 'Climb time', about: () => now()?.r.name ?? 'fastest on the same road', some: options.length > 0,
+    read: () => {
+      const v = now(), [x, y] = [v?.a.fastest, v?.b.fastest].map(t => t ? Math.round(t.climb.secs) : null) as [number | null, number | null], gap = x !== null && y !== null ? x - y : null
+      return [x === null ? 'no time' : clock(x), y === null ? 'no time' : clock(y), gap === null ? '' : `${gap > 0 ? '+' : gap < 0 ? '−' : ''}${clock(Math.abs(gap))}`]
+    },
+    open: () => {
+      if (!options.length) return h('div', {}, h('h4', {}, 'Climb time'), note('No timed climbs in these weeks.'), h('a', { href: go('climbs') }, 'All climbs'))
+      const body = h('div', { 'aria-live': 'polite' }), show = () => {
+        const { r, a, b } = now()!, first = a.fastest, second = b.fastest
+        body.replaceChildren(note(`The fastest time on the same road in each block. ${plural(a.all.length, 'recent attempt')} and ${b.all.length} earlier.`), h('a', { href: climbLink(r, first ?? second, first && second) }, first && second ? 'Replay both fastest attempts' : 'Open climb'))
+      }
+      show()
+      return h('div', {}, h('div', { class: 'progress-heading' }, h('h4', {}, 'Climb time'), h('select', { 'aria-label': 'Climb to compare', change: (e: Event) => { choice.road = options[(e.target as HTMLSelectElement).selectedIndex]!.r.id; show(); changed() } },
+        ...options.map(v => h('option', { selected: v === now() }, named(v.r))))), body)
+    } }
 }
 
 function historyPlot(points: { t: Time; value: number }[], road: Road, metric: ClimbMeasure, dates: [Dates, Dates], medians: number[]) {

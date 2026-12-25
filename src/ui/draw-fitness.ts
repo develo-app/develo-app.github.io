@@ -27,6 +27,13 @@ export function emblem(key: Key): SVGElement {
   return s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'better-emblem', 'aria-hidden': 'true' }, ...blocks[key].map(([x, w, t], i) => s('rect', { x, y: H - 3 - t, width: w, height: t, rx: 2, class: key === 'late' && i === 0 ? 'before' : '' })), s('line', { x1: 0, x2: W, y1: H - 1.5, y2: H - 1.5 }))
 }
 
+/** About two years of one measure as a small line for a tile, ending in the latest value. */
+export function spark(d: Side, width: number): SVGElement {
+  const H = 40, tests = d.spans.filter(v => v.v), late = d.spans.slice(-17).filter(v => v.v), p = late.length ? late : tests.slice(-1), v = p.map(x => x.v!.value), svg = s('svg', { viewBox: `0 0 ${width} ${H}`, width, height: H, class: 'better-spark', 'aria-hidden': 'true' }); if (!p.length) return svg
+  const lo = Math.min(...v), hi = Math.max(...v, lo + 1), t0 = middle(p[0]!), t1 = Math.max(middle(p.at(-1)!), t0 + 1), X = (t: number) => 5 + (t - t0) / (t1 - t0) * (width - 10), Y = (w: number) => H - 6 - (w - lo) / (hi - lo) * (H - 12), end = p.at(-1)!
+  svg.append(s('polyline', { points: p.map(x => `${X(middle(x)).toFixed(1)},${Y(x.v!.value).toFixed(1)}`).join(' ') }), s('circle', { cx: X(middle(end)), cy: Y(end.v!.value), r: 4 })); return svg
+}
+
 /** `extra` is added height, for a block with room to spare. Both settings over the years in one picture, on the same years in every block. Breaks are six weeks without a real test. */
 export function strip(sides: Side[], width: number, t0: number, t1: number, extra = 0): SVGElement {
   const top = 24, floor = 102 + extra, H = floor + AXIS, right = 70, v = sides.flatMap(d => d.spans.flatMap(p => p.v ? [p.v.value] : [])), lo = Math.min(...v), hi = Math.max(...v, lo + 10), X = (t: number) => 8 + (t - t0) / (t1 - t0 || 1) * (width - 16 - right), Y = (w: number) => floor - 6 - (w - lo) / (hi - lo) * (floor - 6 - top)

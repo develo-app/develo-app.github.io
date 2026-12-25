@@ -123,7 +123,7 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
       training.hidden = !chosen; route.hidden = !chosen
       if (chosen) route.replaceChildren(h('b', {}, chosen.name),
         ` · ${distance(chosen.climb.meters)} · ${height(chosen.climb.gain)} of climbing · Best ${clock(fastest(chosen).climb.secs)}`,
-        ...(focus.value ? [h('p', { class: 'note' }, 'This updates your training goal and clears your preferred workout until you change them in Training preferences.')] : []))
+        ...(focus.value ? [h('p', { class: 'note' }, 'This updates your training goal and clears your preferred workout until you change them under Plan settings.')] : []))
       if (!input.value) return p.update({ ok: false, reason: 'Choose an event date to preview your week.' })
       const when = dayOf(input.value)
       const choice = changeEvent(k, current, { date: input.value, name: name.value.trim() || chosen?.name,
@@ -195,13 +195,12 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
     h('a', { href: url, download: `develo-${isoOf(start)}.ics` }).click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  const toolbar = h('div', { class: 'calendar-bar' }, h('h2', {}, 'Next seven days'),
-    h('div', { class: 'plan-row' }, rides.length > 0 && more('calendar-move', 'Move a ride', () => move((rides.find(d => d.kind === 'hard') ?? rides[0]!).date)),
+  const actions = h('div', { class: 'plan-row calendar-bar' }, rides.length > 0 && more('calendar-move', 'Move a ride', () => move((rides.find(d => d.kind === 'hard') ?? rides[0]!).date)),
       current.moved.length > 0 && more('calendar-reset', 'Clear moves', () => {
         const p = panel('Return to the suggested dates?', 'Clear moves')
         p.update(resetMoves(k)); p.open()
       }), more('calendar-add', 'Add event', () => event()),
-      (rides.length > 0 || dates.length > 0) && more('calendar-download', 'Download calendar', download)))
+      (rides.length > 0 || dates.length > 0) && more('calendar-download', 'Download calendar', download))
   const events = dates.length ? h('section', { class: 'calendar-events' }, h('h2', {}, 'Upcoming events'), ...dates.map(date => {
     const m = k.marks[date]!, d = dayOf(date), left = d - current.today
     const road = m.climb && resolveRoad(loaded().roads, m.climb)
@@ -211,5 +210,5 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
         road && h('a', { href: climbLink(road) }, `${road.name} · Best ${clock(fastest(road).climb.secs)}`)),
       more(`calendar-edit-${date}`, 'Edit', () => event(date)))
   })) : null
-  return { toolbar, events, event, move, bind, review }
+  return { actions, events, event, move, bind, review }
 }

@@ -32,13 +32,13 @@ export interface Kept {
   /** A choice or shorter time for this date only. */
   picks: Record<string, Interval>; minutes: Record<string, number>
   /** Kept so that missed rides do not lower the plan. The rider's own `week` comes first. */ base: Base | null
-  /** Returns after a break the rider chose to skip. */ /** The Plan page was opened before. */ seen: boolean; skipReturn: string[]; /** The rider said they are used to intervals. */ knows: boolean
+  /** Returns after a break the rider chose to skip. */ skipReturn: string[]; /** The rider said they are used to intervals. */ knows: boolean
   week: UsualWeek | null; /** Hard days a week the rider chose, or null to follow the suggestion. */ most: number | null
   moves?: Placements
   marks: Record<string, EventInfo & { what: Marked; hours: number | null; /** A main race, with shorter days before it. */ main: boolean }>
   /** The day the rider said they had recovered. */ well: string; zwift: number; tired: Press[]; answers: Answer[]; /** The last morning the questions were skipped. */ skipped: string
   said: Record<string, Said>; asked: Record<string, Asked>; /** By date. */ did: Record<string, Did>; easier: EasierAnswer[]; /** One hard day added by the rider. */ extra: { date: string; workout: Interval } | null
-  /** The first workout of each three-week turn is ridden by feel. */ byFeel: boolean; /** Days on which the rider chose a set target instead. */ set: string[]
+  /** The first workout of each three-week turn is ridden by feel. */ byFeel: boolean; /** Days on which the rider chose a set target instead. */ set: string[]; /** Usual race days on which the rider said there is no race. */ noRace: string[]
 }
 export const LIMITS = { day: [0.5, 24], total: [0.5, 100], longest: [0.5, 24], race: [0.25, 24], zwift: [50, 600] } as const
 /** Marks and answers are kept this many days. */
@@ -58,7 +58,7 @@ export function readKept(): Kept {
 }
 /** The choices as they are stored. Empty parts are left out by JSON, so a settings file compares well with what is stored. */
 function written(k: Kept, perWeek: number | undefined) {
-  const { most, zwift, training, picks, minutes, did, base, skipReturn, knows, seen, ...rest } = k
+  const { most, zwift, training, picks, minutes, did, base, skipReturn, knows, noRace, ...rest } = k
   // Omit empty optional fields so an existing settings file still round-trips exactly.
   const t = readTraining(training)
   return JSON.parse(JSON.stringify({
@@ -66,7 +66,7 @@ function written(k: Kept, perWeek: number | undefined) {
     zwift: Number.isFinite(zwift) ? zwift : null,
     training: JSON.stringify(t) === JSON.stringify(trainingDefaults()) ? undefined : t,
     picks: Object.keys(picks).length ? picks : undefined, minutes: Object.keys(minutes).length ? minutes : undefined,
-    did: Object.keys(did).length ? did : undefined, base: base ?? undefined, skipReturn: skipReturn.length ? skipReturn : undefined, knows: knows || undefined, seen: seen || undefined
+    did: Object.keys(did).length ? did : undefined, base: base ?? undefined, skipReturn: skipReturn.length ? skipReturn : undefined, knows: knows || undefined, noRace: noRace.length ? noRace : undefined
   }))
 }
 /** The plan choices in a settings file, with only the parts that make sense. */
@@ -88,7 +88,7 @@ function readChoices(v: any): Kept {
   const easier = many(v?.easier).flatMap((a): EasierAnswer[] => dated(a?.week) && (a.answer === 'accepted' || a.answer === 'ignored') ? [{ week: a.week, answer: a.answer }] : [])
   const picks = Object.fromEntries(entries(v?.picks).filter(([date, type]) => dated(date) && isInterval(type)))
   const minutes = Object.fromEntries(entries(v?.minutes).filter(([date, n]) => dated(date) && whole(n, 25, 1440)))
-  return { ...readPlacements(v?.moves), training: readTraining(v?.training), did, base: first && dated(v.base.on) ? { week: first, on: v.base.on } : null, skipReturn: many(v?.skipReturn).filter((x): x is string => typeof x === 'string' && /^(break|sick|race):\d{4}-\d\d-\d\d$/.test(x)), knows: v?.knows === true, seen: v?.seen === true, picks, minutes, week, most, marks, well: dated(v?.well) ? v.well : '', zwift: within(v?.zwift, ...LIMITS.zwift) ? v.zwift : NaN, tired, answers, skipped: dated(v?.skipped) ? v.skipped : '', said, asked, easier, extra: dated(v?.extra?.date) && isInterval(v.extra.workout) ? { date: v.extra.date, workout: v.extra.workout } : null, byFeel: v?.byFeel !== false, set: many(v?.set).filter(dated) }
+  return { ...readPlacements(v?.moves), training: readTraining(v?.training), did, base: first && dated(v.base.on) ? { week: first, on: v.base.on } : null, skipReturn: many(v?.skipReturn).filter((x): x is string => typeof x === 'string' && /^(break|sick|race):\d{4}-\d\d-\d\d$/.test(x)), knows: v?.knows === true, picks, minutes, week, most, marks, well: dated(v?.well) ? v.well : '', zwift: within(v?.zwift, ...LIMITS.zwift) ? v.zwift : NaN, tired, answers, skipped: dated(v?.skipped) ? v.skipped : '', said, asked, easier, extra: dated(v?.extra?.date) && isInterval(v.extra.workout) ? { date: v.extra.date, workout: v.extra.workout } : null, byFeel: v?.byFeel !== false, set: many(v?.set).filter(dated), noRace: many(v?.noRace).filter(dated) }
 }
 /** False when this browser does not allow anything to be kept. */
 export function saveKept(k: Kept): boolean {
@@ -106,7 +106,7 @@ export function saveKept(k: Kept): boolean {
   for (const part of [k.asked, k.did]) for (const date of Object.keys(part)) if (dayOf(date) < dayOf(state.source.today) - 365) delete part[date]
   k.skipReturn = k.skipReturn.slice(-6)
   for (const part of [k.picks, k.minutes]) for (const date of Object.keys(part)) if (dayOf(date) < start) delete part[date]
-  k.answers = k.answers.filter(a => recent(a.date)); k.easier = k.easier.filter(a => recent(a.week)); k.set = k.set.filter(recent); if (k.extra && !recent(k.extra.date)) k.extra = null
+  k.answers = k.answers.filter(a => recent(a.date)); k.easier = k.easier.filter(a => recent(a.week)); k.set = k.set.filter(recent); k.noRace = k.noRace.filter(recent); if (k.extra && !recent(k.extra.date)) k.extra = null
   k.tired = k.tired.filter(t => recent(t.date)).map(t => { const s = dayOf(t.date) >= start ? swaps.find(v => v.from === dayOf(t.date)) : null; return dayOf(t.date) < start ? t : !s ? { ...t, to: null, hours: null } : { ...t, workout: s.workout, to: s.to === null ? null : isoOf(s.to), hours: plan.find(d => d.date === s.to)?.usualHours ?? null } })
   try { localStorage.setItem(key(), JSON.stringify(written(k, suggestion().week.most))); return true } catch { return false }
 }

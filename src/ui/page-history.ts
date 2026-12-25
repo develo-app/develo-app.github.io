@@ -116,7 +116,7 @@ export function historyPage(width: number, requested: string): Page {
   const archive: Archive = { rides: source.archive ? withRaces(source.id, source.archive.rides) : source.load().rides, today: source.today,
     missingDates: source.archive?.missingDates, meterChanged: source.meterFound }
   const first = Math.min(...archive.rides.map(r => dayOf(r.date))), last = dayOf(archive.today) - 1
-  const top = hero('blue', h('a', { class: 'back', href: go('plan') }, 'Plan'), h('h1', {}, 'Training replay'),
+  const top = hero('ink', h('a', { class: 'back', href: go('plan') }, 'Plan'), h('h1', {}, 'Training replay'),
     h('p', { class: 'hr-intro' }, 'See what Develo would have suggested each morning using only earlier rides. Your saved plan stays unchanged.'))
   if (!(first <= last)) return { hero: top, body: [note('Replay starts once a completed day is available.')] }
   const pref = preferences.get(source) ?? { focus: 'usual', show: true }

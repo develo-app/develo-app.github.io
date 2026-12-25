@@ -44,13 +44,13 @@ const keep = (kind: string, id = '') => history.replaceState(null, '', go(['work
 export function workoutsPage(width: number): Page {
   const all = loaded().rides.filter(intervalRide), done = all.filter(r => r.facts?.workout)
   const log = all.some(r => r.intervalTag) ? intervalHistory(all) : null
-  if (!all.length) return { hero: hero('green', h('h1', {}, 'Workouts'), h('p', { class: 'lead' }, 'No interval workouts have been found yet.')), body: [
+  if (!all.length) return { hero: hero('ink', h('h1', {}, 'Workouts'), h('p', { class: 'lead' }, 'No interval workouts have been found yet.')), body: [
     part('Workouts that can be found', h('p', {}, `Develo looks for repeated efforts in your power data${fromAccount() ? ' and includes rides you tag as intervals on intervals.icu' : ''}.`), h('div', { class: 'workouts-examples' }, ...EXAMPLES.map(([name, b]) => h('div', {}, shape(b), name))))] }
   const latest = all[0]!
   const lead = latest.facts?.workout
     ? `Your latest workout was ${set(latest).label} at ${watts(power(latest))} on ${day(latest.date, true)}.`
     : `You tagged your latest workout on ${day(latest.date, true)} as ${latest.intervalTag}.`
-  const heading = hero('green', h('h1', {}, 'Workouts'), h('p', { class: 'lead workouts-lead' }, lead),
+  const heading = hero('ink', h('h1', {}, 'Workouts'), h('p', { class: 'lead workouts-lead' }, lead),
     figures([String(all.length), all.length === 1 ? 'workout' : 'workouts'],
       [String(all.filter(r => daysBetween(r.date, state.source.today) < 91).length), 'in the last 3 months'],
       [String(done.length), 'with measured repeats']))

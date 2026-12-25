@@ -72,9 +72,12 @@ test('without any power, workouts have no watts', () => {
   const k = rider(habit().map(r => ({ ...r, facts: null, intervalTag: 'Intervals' })), today, true), c = comingWeek(k); assert.ok(c.noPower)
   const d = c.plan.find(v => v.kind === 'hard')!, w = workoutOn(d, c); assert.ok(w.feel); assert.ok(Number.isNaN(w.watts))
 })
+test('a "no race" answer is forgotten once its day is long past', () => {
+  const k = rider(habit()), next = isoOf(dayOf(today) + 1); k.noRace = [isoOf(dayOf(today) - 400), next]; saveKept(k); assert.deepEqual(readKept().noRace, [next])
+})
 test('the new choices survive a settings file, and spoiled ones are dropped', () => {
-  const k = rider(habit()); noteVisit(k, comingWeek(k)); k.did = { [today]: 'part' }; k.skipReturn = ['break:2026-11-01']; k.knows = k.seen = true
-  saveKept(k); const again = readKept(); assert.deepEqual([again.did, again.skipReturn, again.knows, again.seen, again.base], [k.did, k.skipReturn, true, true, k.base])
-  const bad = cleanPlan({ did: { [today]: 'maybe', x: 'all' }, skipReturn: ['<b>', 4], base: { week: { hours: [1] }, on: 'x' }, knows: 'yes' }) as Record<string, unknown>
-  for (const key of ['did', 'skipReturn', 'base', 'knows', 'seen']) assert.equal(bad[key], undefined)
+  const k = rider(habit()); noteVisit(k, comingWeek(k)); k.did = { [today]: 'part' }; k.skipReturn = ['break:2026-11-01']; k.knows = true; k.noRace = [isoOf(dayOf(today) + 2)]
+  saveKept(k); const again = readKept(); assert.deepEqual([again.did, again.skipReturn, again.knows, again.noRace, again.base], [k.did, k.skipReturn, true, k.noRace, k.base])
+  const bad = cleanPlan({ did: { [today]: 'maybe', x: 'all' }, skipReturn: ['<b>', 4], base: { week: { hours: [1] }, on: 'x' }, knows: 'yes', noRace: ['soon', 3] }) as Record<string, unknown>
+  for (const key of ['did', 'skipReturn', 'base', 'knows', 'noRace']) assert.equal(bad[key], undefined)
 })

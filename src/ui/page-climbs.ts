@@ -71,7 +71,7 @@ addEventListener('hashchange', e => { came = new URL(e.oldURL).hash })
 
 export function climbsPage(width: number, render: () => void): Page {
   const u = measure(), STOPS = inUnits(IN_FEET, IN_METERS), least = `${inUnits(200, 60)} ${u.upLong}`, { roads } = loaded(); if (pick.source !== state.source) { pick = { ...START, source: state.source, sort: 'gain', all: false }; spot = -1 }
-  if (!roads.length) return { hero: hero('red', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, `No climbs of 5 minutes or ${least} have been found yet.`)), body: [] }
+  if (!roads.length) return { hero: hero('ink', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, `No climbs of 5 minutes or ${least} have been found yet.`)), body: [] }
   if (spot >= 0 && came.startsWith('#/climb/')) { const y = spot; queueMicrotask(() => scrollTo(0, y)) }
   spot = -1
   const inside = roads.filter(r => r.indoor).length, big = [...roads].sort(SORTS.gain[1])[0]!, cards = new Map<Road, HTMLElement>(), text = new Map(roads.map(r => [r, [titleOf(r), r.where, ...r.times.map(t => t.ride.name)].join(' ').toLowerCase()]))
@@ -98,7 +98,7 @@ export function climbsPage(width: number, render: () => void): Page {
     more.replaceChildren(...found.length > shown.length ? [h('button', { type: 'button', class: 'button quiet', click: () => { const next = found[SOME]!; pick.all = true; update(); card(next).querySelector('a')!.focus({ preventScroll: true }) } }, `Show all ${found.length}`)] : [])
   }
   const field = (label: string, id: string, ...kids: Node[]) => h('div', { class: 'climbs-field' }, id ? h('label', { for: id }, label) : h('span', {}, label), ...kids)
-  track.append(lo, hi); const page: Page = { hero: hero('red climbs-band', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, 'Your biggest climb is ', h('a', { href: climbLink(big) }, titleOf(big)), `, ${Math.round(gain(big) * u.high).toLocaleString('en-US')} ${u.upLong} of climbing.`)), body: [places,
+  track.append(lo, hi); const page: Page = { hero: hero('ink climbs-band', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, 'Your biggest climb is ', h('a', { href: climbLink(big) }, titleOf(big)), `, ${Math.round(gain(big) * u.high).toLocaleString('en-US')} ${u.upLong} of climbing.`)), body: [places,
     h('div', { class: 'climbs-filters', role: 'group', 'aria-label': 'Filters' }, field('Search', 'climbs-search', search), h('div', { class: 'climbs-field climbs-gain' }, h('span', {}, 'Elevation gain: ', amount), track), field('Times ridden', '', often), field('Sort by', 'climbs-sort', sort)),
     top, h('div', { class: 'climbs-count' }, count, reset, gradeKey()), grid, more, note(`Climbs that took 5 minutes or longer, or that rise ${least} or more, are listed here. The lines behind each profile mark the height in ${u.upLong}. A longer climb fills more of the width, and climbs under ${smallestFrame()} all share one scale.`)] }
   update(); return page
@@ -382,7 +382,7 @@ export function climbPage(id: string, width: number, render: () => void, first =
   }
   show()
   const dw = Math.round(best.climb.watts - last.climb.watts)
-  return { hero: hero('red climbs-band climbs-one', h('p', { class: 'climbs-where' }, back, h('span', {}, whereOf(r)), h('a', { href: go(`plan/climb/${encodeURIComponent(r.id)}`) }, 'Plan for this climb'), whole && h('a', { href: climbLink(whole) }, `Whole climb: ${whole.name}`)), h('div', { class: 'climbs-head' }, title, figures([long(r), 'long'], [height(c.gain - rise(r) > 15 ? c.gain : rise(r)), c.gain - rise(r) > 15 ? 'climbing' : 'start to top'], ...(c.gain - rise(r) > 15 ? [[height(rise(r)), 'start to top'] as [string, string]] : []), [`${average(r).toFixed(1)}%`, 'average'], [percent(steepest(c)), 'steepest'], [clock(best.climb.secs), again ? 'your best' : 'your time'], ...(again ? [[String(r.times.length), 'times'] as [string, string]] : [])))), body: [focus, panel, analysis,
+  return { hero: hero('ink climbs-band climbs-one', h('p', { class: 'climbs-where' }, back, h('span', {}, whereOf(r)), h('a', { href: go(`plan/climb/${encodeURIComponent(r.id)}`) }, 'Plan for this climb'), whole && h('a', { href: climbLink(whole) }, `Whole climb: ${whole.name}`)), h('div', { class: 'climbs-head' }, title, figures([long(r), 'long'], [height(c.gain - rise(r) > 15 ? c.gain : rise(r)), c.gain - rise(r) > 15 ? 'climbing' : 'start to top'], ...(c.gain - rise(r) > 15 ? [[height(rise(r)), 'start to top'] as [string, string]] : []), [`${average(r).toFixed(1)}%`, 'average'], [percent(steepest(c)), 'steepest'], [clock(best.climb.secs), again ? 'your best' : 'your time'], ...(again ? [[String(r.times.length), 'times'] as [string, string]] : [])))), body: [focus, panel, analysis,
     again ? h('div', { class: 'climbs-two' }, climbHistory(r), split) : split,
     again && part('Every attempt', h('p', {}, last === best ? 'Your latest time is your best.' : `Your latest was ${clock(last.climb.secs - best.climb.secs)} slower than your best. ${!Number.isFinite(dw) ? '' : !dw ? 'Average power was the same.' : `It averaged ${Math.abs(dw)} W ${dw > 0 ? 'less' : 'more'}.`}`),
       c.detail!.road.length > 0 && note('Every attempt is timed between the same two points, and stops count.'), list)] }

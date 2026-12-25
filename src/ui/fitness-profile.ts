@@ -147,6 +147,6 @@ export function profilePage(width: number): Page {
       h('p', {}, 'These comparisons leave your plan and power targets unchanged.')))
   }
   draw()
-  return { hero: hero('blue fp-hero', h('a', { class: 'back', href: go('better') }, 'Fitness progress'),
+  return { hero: hero('ink fp-hero', h('a', { class: 'back', href: go('better') }, 'Fitness progress'),
     h('div', { class: 'fp-heading' }, h('h1', {}, 'Fitness profile'), h('div', { class: 'fp-controls' }, period, where)), summary), body: [body] }
 }

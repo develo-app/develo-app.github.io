@@ -35,7 +35,7 @@ export function explore(svg: Element, spots: Spot[], width: number): HTMLElement
 const weekAxis = (from: number, to: number, X: (week: number) => number, top: number, floor: number) => { const at = (week: number) => Date.parse(mondayOf(0)) + week * 6048e5; return timeAxis(at(from), at(to), t => X((t - at(0)) / 6048e5), top, floor) }
 
 /** Steady-ride power by week, with the average of the two periods that are compared. */
-export function trend(r: Result, c: Comparison, width: number): HTMLElement | null {
+export function trend(r: Result, c: Comparison, width: number, named = true): HTMLElement | null {
   const weeks = r.weeks.filter(w => w.status === 'ok').sort((a, b) => a.week - b.week); if (weeks.length < 3) return null
   const now = c.answer.now, recent = weeks.filter(w => isRecent(w.week, now, c.rule)), base = weeks.filter(w => isBase(w.week, now, c.rule)), compared = Number.isFinite(c.answer.change)
   const H = width > 420 ? 188 : 226, m = { l: 48, r: 14, t: 10, b: AXIS }, v = weeks.map(w => w.power), extra = Math.max(0, 30 - (Math.max(...v) - Math.min(...v))) / 2, lo = Math.min(...v) - extra, hi = Math.max(...v) + extra, step = [10, 20, 50, 100].find(k => (hi - lo) / k <= 4.5) ?? 200, y0 = Math.floor(lo / step) * step, y1 = Math.ceil(hi / step) * step
@@ -48,10 +48,10 @@ export function trend(r: Result, c: Comparison, width: number): HTMLElement | nu
   for (const w of [...weeks].sort((p, q) => Number(part(p.week) === 'recent') - Number(part(q.week) === 'recent'))) svg.append(s('circle', { cx: X(w.week), cy: Y(w.power), r: small ? 3.4 : 5, class: `now-week ${part(w.week)}` }))
   const average = (x: typeof weeks, css: string) => s('line', { x1: X(x[0]!.week) - 5, x2: X(x.at(-1)!.week) + 5, y1: Y(mean(x.map(w => w.power))), y2: Y(mean(x.map(w => w.power))), class: `now-average ${css}` })
   if (compared) svg.append(average(base, 'earlier'), average(recent, 'recent'))
-  const tip = explore(svg, weeks.map(w => ({ x: X(w.week), y: Y(w.power), title: `${Math.round(w.power)} W at ${r.hrRef} bpm`, note: `Week of ${day(mondayOf(w.week), true)}`, href: go('better') })), width)
+  const tip = explore(svg, weeks.map(w => ({ x: X(w.week), y: Y(w.power), title: `${Math.round(w.power)} W at ${r.hrRef} bpm`, note: `Week of ${day(mondayOf(w.week), true)}`, href: go('better/easy') })), width)
   const key = (css: string, name: string, x: typeof weeks) => h('li', {}, h('i', { class: `dot now-week ${css}` }), h('span', {}, name, h('b', {}, ` ${Math.round(mean(x.map(w => w.power)))} W`)))
   const span = `${c.rule.recent} weeks to ${day(dated(Date.parse(mondayOf(now)) + 6 * 864e5))}`, long = (w: number) => new Date(mondayOf(w) + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
-  return h('div', { class: 'now-trend' }, h('p', { class: 'now-label' }, `Steady-ride power at ${r.hrRef} bpm, by week`), h('div', { class: 'chart' }, svg, tip),
+  return h('div', { class: 'now-trend' }, named && h('p', { class: 'now-label' }, `Steady-ride power at ${r.hrRef} bpm, by week`), h('div', { class: 'chart' }, svg, tip),
     h('ul', { class: 'key' }, ...(compared ? [key('earlier', `${long(base[0]!.week)} to ${long(base.at(-1)!.week)}:`, base), key('recent', `${span}:`, recent), h('li', {}, h('i', { class: 'dot now-week rest' }), 'Other weeks')] : [h('li', {}, h('i', { class: 'dot now-week recent' }), 'Each dot is one week')])))
 }
 

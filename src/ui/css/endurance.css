@@ -1,26 +1,12 @@
-.end-progress > .progress-heading { margin-bottom: 8px }
-.end-progress > .note { max-width: none; margin: 0 0 16px }
-.end-progress a, .end-progress summary { font-size: .92rem; font-weight: 620 }
-.end-progress summary { cursor: pointer; padding: 8px 0 }
-.end-progress .end-panel h4 { margin: 0 }
-.end-panels { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 24px }
-.end-panel { padding: 18px 20px; background: var(--card); border-radius: 14px; border: 1px solid var(--line); min-width: 0 }
-.end-panel .progress-heading { gap: 6px; margin: 0 0 9px; min-height: 40px }
-.end-panel .progress-heading select { font-size: .9rem; min-height: 40px }
-.end-panel .note { line-height: 1.4 }
-.end-panel .end-meter, .end-gap { margin: 0 0 10px; padding: 10px 14px; border-radius: 8px; background: var(--wash); line-height: 1.45; font-size: .94rem }
+:is(.end-meter, .end-gap) { margin: 0 0 10px; padding: 10px 14px; border-radius: 8px; background: var(--card); line-height: 1.45 }
 .end-gap p { margin: 8px 0 0 }
-.end-values, .end-days { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
-.end-values { padding: 12px 16px; border-radius: 10px; background: var(--wash); gap: 12px }
-.end-values:has(.end-delta), .end-days:has(.end-delta) { grid-template-columns: repeat(2,minmax(0,1fr)) minmax(120px,.85fr) }
-.end-values .end-delta, .end-days .end-delta { display: flex; flex-flow: column nowrap; justify-content: center; gap: 3px; padding-left: 16px; border-left: 1px solid var(--line) }
-.end-values .end-delta b { font-size: 1rem; font-weight: 700 }
-.end-days .end-delta span, .end-values .end-delta span { color: var(--soft) }
-.end-values > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px }
-.end-values span { font-weight: 630; font-size: .9rem }
-.end-values > div:not(.end-delta) span { flex-basis: 100% }
-.end-values b, .end-adjust b { font-size: 1.45rem; line-height: 1.28; font-weight: 760 }
-.end-values small, .end-adjust span, .end-days small { color: var(--soft); font-size: .86rem }
+.end-days { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.end-days:has(.end-delta) { grid-template-columns: repeat(2,minmax(0,1fr)) minmax(120px,.85fr) }
+.end-days .end-delta { display: flex; flex-flow: column nowrap; justify-content: center; gap: 3px; padding-left: 16px; border-left: 1px solid var(--line) }
+.end-days .end-delta span { color: var(--soft) }
+.end-values { display: grid; gap: 4px; margin-top: 8px } .end-values > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px } .end-values span { min-width: 74px } .end-values small { font-size: .9rem; color: var(--soft) }
+.end-adjust b { font-size: 1.45rem; line-height: 1.28; font-weight: 760 }
+.end-adjust span, .end-days small { color: var(--soft); font-size: .9rem }
 .end-caption { font-size: .85rem; font-weight: 620; margin: 14px 0 4px }
 .end-plot { position: relative; padding-left: 36px; --height: 142px; font-size: .8rem; color: var(--soft) }
 .end-plot svg, .end-scale, .end-curve { height: var(--height) }
@@ -36,7 +22,7 @@
 .end-plot i.earlier { transform: translate(-50%,-50%) rotate(45deg); border: 2px solid var(--earlier); border-radius: 1px; width: 9px; height: 9px }
 .end-grid button { display: block; position: relative; flex: 1; padding: 0; font-size: .83rem; min-width: 0; color: var(--soft); border: 0; background: none; cursor: pointer }
 .end-grid button b { display: block; padding: 5px 0; border-radius: 7px }
-.end-grid button:is(:hover, [aria-pressed=true]) b { background: var(--wash); color: var(--ink) }
+.end-grid button:is(:hover, [aria-pressed=true]) b { background: var(--page); color: var(--ink) }
 .end-grid button[aria-pressed=true] b { background: var(--ink); color: var(--page) }
 .end-column { display: block; position: relative; height: var(--height) }
 .end-grid button[aria-pressed=true] .end-column:before { position: absolute; left: 50%; content: ''; height: 100%; border-left: 1px dashed var(--soft) }
@@ -52,7 +38,7 @@
 .end-legend { font-size: .87rem; font-weight: 600; display: flex; gap: 16px }
 .end-adjust { display: flex; align-items: center; justify-content: space-between; gap: 4px 14px; flex-wrap: wrap; margin: 3px 0 8px }
 .end-adjust output { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
-.end-reset { background: var(--wash); color: var(--ink); border: none; padding: 7px 12px; border-radius: 9px; min-height: 38px; font-size: .9rem; font-weight: 610; cursor: pointer }
+.end-reset { background: var(--card); color: var(--ink); border: none; padding: 7px 12px; border-radius: 9px; min-height: 38px; font-size: .9rem; font-weight: 610; cursor: pointer }
 .end-reset:disabled { cursor: default; color: var(--soft) }
 .end-curve { cursor: crosshair; touch-action: pan-y }
 .end-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); pointer-events: none }
@@ -64,19 +50,10 @@
 .end-result p { margin: 10px 0 0; font-size: .95rem }
 .end-match { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: .91rem; min-height: 36px }
 .end-match input { width: 18px; height: 18px; margin: 0; accent-color: var(--easy) }
-.end-method { font-size: .9rem }
-.progress-metrics > :last-child { grid-column: 1/-1 }
-@media (max-width: 1040px) { .end-panels { grid-template-columns: minmax(0,1fr) } }
 @media (max-width: 640px) {
-  .end-panel { padding: 14px 12px }
-  .end-panels { gap: 16px }
-  .end-values { padding: 10px; gap: 8px }
-  .end-values:has(.end-delta), .end-days:has(.end-delta) { grid-template-columns: repeat(2,minmax(0,1fr)) }
-  .end-panel .end-values .end-delta, .end-days .end-delta { grid-column: 1 / -1; display: flex; flex-flow: row wrap; justify-content: start; gap: 4px 8px; padding: 7px 0 0; border: 0; border-top: 1px solid var(--line); align-items: baseline }
-  .end-panel .end-delta b { font-size: .95rem }
-  .end-values > div { display: block }
-  .end-values b { display: block; font-size: 1.18rem }
-  .end-progress .end-grid button { font-size: .75rem }
+  .end-days:has(.end-delta) { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .end-days .end-delta { grid-column: 1 / -1; display: flex; flex-flow: row wrap; justify-content: start; gap: 4px 8px; padding: 7px 0 0; border: 0; border-top: 1px solid var(--line); align-items: baseline }
+  .progress-source .end-grid button { font-size: .8rem }
   .end-plot { padding-left: 30px }
   .end-scale { width: 25px }
   .end-inspect details a, .end-result details .end-days a { font-size: .84rem; min-width: 0; overflow-wrap: anywhere }

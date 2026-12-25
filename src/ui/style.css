@@ -1,6 +1,6 @@
 /* Colors come from race jerseys: yellow marks your best, red is climbs and races, green is workouts, blue is everyday riding. */
 :root { color-scheme: light dark; --page: #fff; --card: #fff; --wash: #f2f4fb; --ink: #12142b; --soft: #5a5e78; --line: #dfe2ee;
-  --blue: #364574; --green: #2e5a54; --red: #713c46; --night: #12142b; --easy: #2850dd; --workout: #1f9982; --race: #c82d45; --gold: #fac849; --gold-line: #c0880f; --other: #a3a8bf; --base: #7965ee;
+  --blue: #364574; --green: #2e5a54; --night: #12142b; --easy: #2850dd; --workout: #1f9982; --race: #c82d45; --gold: #fac849; --gold-line: #c0880f; --other: #a3a8bf; --base: #7965ee;
   --g1: #2e9e52; --g2: #fade59; --g3: #f99b3f; --g4: #c22826; --g5: #76110c;
   /* The same in light and dark: pale text and lines on the colored title strips, and the blue marks on the road of a climb. */
   --pale-gold: #fbe08c; --pale-easy: #a8caf7; --pale-workout: #9de8d8; --pale-race: #f9bbc6; --road-mark: #2850dd; --road-line: #5581ef;
@@ -11,9 +11,9 @@
 header, .hero { --focus: var(--gold) }
 /* The dark colors, for a dark device and for the dark choice in Settings. The two lists must stay the same. */
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --page: #0f1120; --card: #171a2b; --wash: #1b1f35; --ink: #f3f4fb; --soft: #a8adc8; --line: #2c3150;
-  --blue: #273357; --green: #25443e; --red: #552e38; --night: #1b1f35; --easy: #7390f3; --workout: #49bda2; --race: #dd4c5c; --gold-line: #f7c74a; --other: #6c7190; --base: #a899f3; --g4: #c73332; --g5: #901f1a } }
+  --blue: #273357; --green: #25443e; --night: #1b1f35; --easy: #7390f3; --workout: #49bda2; --race: #dd4c5c; --gold-line: #f7c74a; --other: #6c7190; --base: #a899f3; --g4: #c73332; --g5: #901f1a } }
 :root[data-theme=dark] { --page: #0f1120; --card: #171a2b; --wash: #1b1f35; --ink: #f3f4fb; --soft: #a8adc8; --line: #2c3150;
-  --blue: #273357; --green: #25443e; --red: #552e38; --night: #1b1f35; --easy: #7390f3; --workout: #49bda2; --race: #dd4c5c; --gold-line: #f7c74a; --other: #6c7190; --base: #a899f3; --g4: #c73332; --g5: #901f1a }
+  --blue: #273357; --green: #25443e; --night: #1b1f35; --easy: #7390f3; --workout: #49bda2; --race: #dd4c5c; --gold-line: #f7c74a; --other: #6c7190; --base: #a899f3; --g4: #c73332; --g5: #901f1a }
 :root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
 * { box-sizing: border-box; min-width: 0 }
 html { scroll-padding-top: 12px }
@@ -39,7 +39,8 @@ select { appearance: none; -webkit-appearance: none; text-overflow: ellipsis; pa
   background-image: conic-gradient(from -45deg at 50% 100%, currentcolor 90deg, transparent 0) !important; background-repeat: no-repeat !important; background-size: 10px 5px !important; background-position: right 11px top calc(50% + 1px) !important }
 @media (max-width: 760px) { header .wrap { gap: 0 12px } .brand { flex: 1 } nav { order: 3; flex: 0 0 100%; margin: 0 -8px } nav a { padding: 8px 10px 10px } }
 
-.hero { color: #fff; padding: 22px 0 24px; background: var(--night) } .hero.blue { background: var(--blue) } .hero.green { background: var(--green) } .hero.red { background: var(--red) }
+.hero { color: #fff; padding: 22px 0 24px; background: var(--night); border-bottom: 1px solid var(--line) }
+.hero-kicker { font-size: .9rem; font-weight: 600; margin: 0 0 4px; color: #ffffffc7 }
 .hero a:not(.button) { text-decoration-color: currentcolor } .hero .lead { margin-bottom: 18px } .back { display: inline-block; margin-bottom: 10px; font-weight: 600 } .back::before { content: '← ' }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 32px; align-items: center } @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr) } }
 .button { display: inline-block; background: var(--gold); color: #12142b; font-weight: 700; border: 0; border-radius: 10px; padding: 11px 18px; min-height: 44px; text-decoration: none; cursor: pointer } .button:hover { filter: brightness(1.06) } .button.quiet { background: var(--wash); color: var(--ink) }
@@ -54,7 +55,7 @@ i.g1 { background: var(--g1) } i.g2 { background: var(--g2) } i.g3 { background:
 i.easy { background: var(--easy) } i.workout { background: var(--workout) } i.race { background: var(--race) } i.gold { background: var(--gold-line) } i.faint { background: var(--other) }
 
 .chart { position: relative } svg { display: block; max-width: 100% } .chart svg { overflow: visible }
-.grid-line, line.grid { stroke: var(--line); stroke-width: 1 } .tick { fill: var(--soft); font-size: 12.5px } .value { fill: var(--ink); font-size: 13px; font-weight: 700 }
+.grid-line, line.grid { stroke: var(--line); stroke-width: 1 } .tick { fill: var(--soft); font-size: 13px } .value { fill: var(--ink); font-size: 13px; font-weight: 700 }
 .hero .chart line.grid { stroke: #ffffff3d } .hero .chart .tick { fill: #ffffffd9 } .hero .joined { stroke: #ffffff80 } .hero .chart .dot .mark { stroke: none } .hero .dot.other .mark { fill: #ffffffa6 } .hero .dot.recent .mark { fill: var(--pale-easy) }
 .curve { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round } .curve.easy { stroke: var(--easy) } .curve.workout { stroke: var(--workout) } .curve.race { stroke: var(--race) } .curve.gold { stroke: var(--gold-line) } .curve.earlier { stroke: var(--earlier) } .curve.faint { stroke: var(--other); stroke-width: 1.2; opacity: .6 }
 .pt, .dot { cursor: pointer } .hit { fill: transparent } .pt.easy circle:last-child, .spot.easy { fill: var(--easy) } .pt.workout circle:last-child, .spot.workout { fill: var(--workout) } .pt.race circle:last-child, .spot.race { fill: var(--race) } .pt.gold circle:last-child, .spot.gold { fill: var(--gold-line) } .spot.faint { fill: var(--other) }
@@ -89,6 +90,15 @@ svg.thumb { width: 100%; height: 46px } .hill { fill: var(--line) } .thumb polyl
 summary { cursor: pointer; font-weight: 650 } details p { margin-top: 10px }
 footer { background: var(--wash); color: var(--soft); font-size: .88rem; padding: 22px 0 } footer p { margin: 0 0 6px }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+
+/* A heading with an explanation behind "?" and links or controls at the other end. */
+.sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 20px; margin-bottom: 10px; min-height: 44px } .sec-title { display: flex; align-items: center; gap: 0 4px } .sec-title:has(.sec-remark) { flex-wrap: wrap } .sec-title h2 { margin: 0 } .sec-remark { font-size: .9rem; color: var(--soft); margin-left: 8px }
+.help { width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer } .help span { width: 24px; height: 24px; display: grid; place-items: center; border: 1.5px solid var(--soft); border-radius: 50%; color: var(--soft); font-weight: 700; font-size: .9rem; line-height: 1 } .help:hover span, .help[aria-expanded=true] span { background: var(--ink); border-color: var(--ink); color: var(--page) }
+.help-box { flex: 1 1 100%; background: var(--wash); border-radius: 12px; padding: 14px 18px; margin: 4px 0 8px } .help-box p { margin: 0 0 8px; max-width: 80ch } .help-box p:last-child { margin: 0 }
+/* Rides in one thin line each. */
+.line-ride { display: grid; grid-template-columns: 62px minmax(0, 1fr) 76px 72px 68px; gap: 0 12px; align-items: center; min-height: 45px; padding: 6px 4px; border-top: 1px solid var(--line); text-decoration: none; font-variant-numeric: tabular-nums } .line-ride:hover { background: var(--wash) } .line-ride > :nth-child(n + 3) { text-align: right; white-space: nowrap; font-weight: 600 } .line-ride > :first-child, .line-ride > .line-far { color: var(--soft); font-weight: 400 }
+.line-what b { display: block; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere } .line-ride:not(.easy) .line-what b { font-weight: 680 } .line-what .thumb { height: 34px; margin-top: 4px }
+@media (max-width: 480px) { .sec-remark { margin-left: 0 } .line-ride { grid-template-columns: 50px minmax(0, 1fr) 76px 52px; gap: 0 8px } .line-ride > :not(.line-what) { font-size: .9rem } .line-ride > .line-far { display: none } }
 /* On a narrow screen the menu scrolls sideways, so its edges fade to show that there is more. */
 @media (max-width: 760px) { nav { mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 34px), transparent); padding: 0 14px } }
 .year { fill: var(--ink); font-size: 13px; font-weight: 700 } .year-line { stroke: var(--other); stroke-width: 1; opacity: .7 } .year-band { fill: var(--ink); opacity: .035 } .month-tick { stroke: var(--other); stroke-width: 1 }

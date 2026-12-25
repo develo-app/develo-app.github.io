@@ -3,7 +3,8 @@ import type { Reading, TrainingBlock } from '../calc/progress.ts'
 import { day } from '../words.ts'
 import { h, s } from './dom.ts'
 import { bpm, hours, inUnits, temperature, watts } from './format.ts'
-import { directionGuide, progressChange } from './progress-change.ts'
+import { cellChange, cellValue, directionGuide, progressChange } from './progress-change.ts'
+import type { Measured } from './progress-dashboard.ts'
 import { go, note, plural } from './shared.ts'
 import { meterOf, meterScopeOf } from './settings.ts'
 import { state } from './state.ts'
@@ -74,64 +75,52 @@ function plot(name: string, points: Point[], unit: string, preferred: number, ch
 }
 
 const metrics = { efficiency: 'Power at a steady heart rate', time: 'Time in endurance range', continuous: 'Longest steady stretch' }
-export interface EnduranceChoice { metric?: Measure; band?: number; matchTemperature?: boolean }
+export interface EnduranceChoice { band?: number; matchTemperature?: boolean }
 
 interface Meter { date?: string; scope: MeterScope }
 const meterName = (scope: MeterScope) => scope === 'all' ? 'power meter' : `${scope} power meter`
 
-function weekly(blocks: Pair<TrainingBlock>, hr: number, choice: EnduranceChoice, meter: Meter) {
-  const data = blocks.map(enduranceRows)
-  const initial = choice.metric ?? (data.some(v => v.efficiency.length) ? 'efficiency' : 'time')
-  const control = h('select', { 'aria-label': 'Endurance measure', change: () => { choice.metric = control.value as Measure; draw() } },
-    ...Object.entries(metrics).map(([key, label]) => h('option', { value: key, selected: initial === key }, label)))
-  const body = h('div')
-  function draw() {
-    const metric = control.value as Measure, power = metric === 'efficiency'
-    const rows = data.map(d => d[metric]), values = rows.map(v => aggregate(v, metric))
-    const weeks = blocks.map((b, i) => byWeek(rows[i]!, b.dates, metric))
-    const mixed = power && spansMeter(rows.flat(), meter.date, meter.scope)
-    const brief = power ? Number.isFinite(hr) ? `Each ride counts once. The value is its median power over steady three-minute stretches within 3 bpm of ${bpm(hr)}.` :
-      'More steady riding with heart rate is needed to choose a reference.' : metric === 'time' ?
-      'Time at 55% to under 75% of your FTP at the time of each ride, measured in 30-second averages.' :
-      'Median duration at 55% to under 75% of your FTP. A gap breaks the stretch.'
-    const change = mixed ? null : progressChange(metric, values[0]!, values[1]!)
-    const summary = h('div', { class: 'end-values' }, ...values.map((n, i) => h('div', {},
-      h('span', {}, mark(i), when(i)), h('b', {}, print(metric, n)), h('small', {}, plural(rows[i]!.length, 'ride')))), changeLabel(change))
-    const details = h('div', { class: 'end-inspect', 'aria-live': 'polite' })
-    const points = weeks[0]!.map((_, i): Point => ({
-      name: `Week ${i + 1}`, label: String(i + 1), values: weeks.map(v => {
-        const x = v[i]!.value
-        return x === null || power ? x : x / 60
-      }) as Point['values'],
-    }))
-    function show(i: number) {
-      const sides = weeks.map(w => w[i]!), count = sides.reduce((n, side) => n + side.entries.length, 0)
-      const weekChange = mixed && spansMeter(sides.flatMap(v => v.entries), meter.date, meter.scope) ? null : progressChange(metric, sides[0]!.value, sides[1]!.value)
-      details.replaceChildren(h('div', { class: 'end-days' }, ...sides.map((v, j) => h('div', {},
-        h('span', {}, mark(j), day(v.from), ' to ', day(v.to)), h('b', {}, print(metric, v.value)))), changeLabel(weekChange)),
-        ...(count ? [h('details', {}, h('summary', {}, `View ${plural(count, 'ride')} from week ${i + 1}`),
-          ...sides.flatMap((v, j) => v.entries.map(r => h('a', { href: link(r.ride) },
-            h('span', {}, mark(j), day(r.ride.date, true), ' · ', r.ride.name), h('b', {}, print(metric, r.value))))))] : [note('No eligible rides this week.')]))
-    }
-    const last = points.findLastIndex(p => p.values.every(v => v !== null))
-    const selected = last < 0 ? Math.max(0, points.findLastIndex(p => p.values.some(v => v !== null))) : last
-    const chart = plot(metrics[metric], points, power ? 'W' : 'min', selected, show)
-    const split = h('details', { class: 'end-split' }, h('summary', {}, 'Indoors and outdoors'),
-      ...[true, false].map(indoor => h('div', {}, h('b', {}, indoor ? 'Indoors' : 'Outdoors'), ...rows.map((v, j) => {
-        const subset = v.filter(x => x.ride.indoor === indoor)
-        return h('span', {}, mark(j), print(metric, aggregate(subset, metric)), ' · ', plural(subset.length, 'ride'))
-      }))))
-    const message = mixed ? h('p', { class: 'end-meter' },
-      h('strong', {}, `Your ${meterName(meter.scope)} changed on ${day(meter.date!, true)}.`),
-      ' The difference in recorded watts may partly reflect the change in equipment.') : null
-    body.replaceChildren(...(message ? [message] : []), note(mixed ? brief : `${brief} ${directionGuide[metric]}`), summary,
-      ...(rows.some(v => v.length) ? [h('div', { class: 'end-caption' }, `${power ? 'Watts' : 'Minutes'} by week in each block`), chart, details] : [note('No matching readings for these dates. Try another measure or a longer period.')]),
-      ...(blocks.some(b => b.rides.some(r => r.indoor)) && blocks.some(b => b.rides.some(r => !r.indoor)) ? [split] : []))
+/** The weeks behind one endurance measure. Its totals are in the table above. */
+function weekly(blocks: Pair<TrainingBlock>, hr: number, metric: Measure, meter: Meter) {
+  const power = metric === 'efficiency'
+  const rows = blocks.map(b => enduranceRows(b)[metric])
+  const weeks = blocks.map((b, i) => byWeek(rows[i]!, b.dates, metric))
+  const mixed = power && spansMeter(rows.flat(), meter.date, meter.scope)
+  const brief = power ? Number.isFinite(hr) ? `Each ride counts once. The value is its median power over steady three-minute stretches within 3 bpm of ${bpm(hr)}.` :
+    'More steady riding with heart rate is needed to choose a reference.' : metric === 'time' ?
+    'Time at 55% to under 75% of your FTP at the time of each ride, measured in 30-second averages.' :
+    'Median duration at 55% to under 75% of your FTP. A gap breaks the stretch.'
+  const details = h('div', { class: 'end-inspect', 'aria-live': 'polite' })
+  const points = weeks[0]!.map((_, i): Point => ({
+    name: `Week ${i + 1}`, label: String(i + 1), values: weeks.map(v => {
+      const x = v[i]!.value
+      return x === null || power ? x : x / 60
+    }) as Point['values'],
+  }))
+  function show(i: number) {
+    const sides = weeks.map(w => w[i]!), count = sides.reduce((n, side) => n + side.entries.length, 0)
+    const weekChange = mixed && spansMeter(sides.flatMap(v => v.entries), meter.date, meter.scope) ? null : progressChange(metric, sides[0]!.value, sides[1]!.value)
+    details.replaceChildren(h('div', { class: 'end-days' }, ...sides.map((v, j) => h('div', {},
+      h('span', {}, mark(j), day(v.from), ' to ', day(v.to)), h('b', {}, print(metric, v.value)))), changeLabel(weekChange)),
+      ...(count ? [h('details', {}, h('summary', {}, `View ${plural(count, 'ride')} from week ${i + 1}`),
+        ...sides.flatMap((v, j) => v.entries.map(r => h('a', { href: link(r.ride) },
+          h('span', {}, mark(j), day(r.ride.date, true), ' · ', r.ride.name), h('b', {}, print(metric, r.value))))))] : [note('No eligible rides this week.')]))
   }
-  draw()
-  return h('div', { class: 'end-panel' }, h('div', { class: 'progress-heading' }, h('h4', {}, 'Weekly progress'), control), body)
+  const last = points.findLastIndex(p => p.values.every(v => v !== null))
+  const selected = last < 0 ? Math.max(0, points.findLastIndex(p => p.values.some(v => v !== null))) : last
+  const chart = plot(metrics[metric], points, power ? 'W' : 'min', selected, show)
+  const split = h('details', { class: 'end-split' }, h('summary', {}, 'Indoors and outdoors'),
+    ...[true, false].map(indoor => h('div', {}, h('b', {}, indoor ? 'Indoors' : 'Outdoors'), ...rows.map((v, j) => {
+      const subset = v.filter(x => x.ride.indoor === indoor)
+      return h('span', {}, mark(j), print(metric, aggregate(subset, metric)), ' · ', plural(subset.length, 'ride'))
+    }))))
+  const message = mixed ? h('p', { class: 'end-meter' },
+    h('strong', {}, `Your ${meterName(meter.scope)} changed on ${day(meter.date!, true)}.`),
+    ' The difference in recorded watts may partly reflect the change in equipment.') : null
+  return h('div', {}, h('h4', {}, power && Number.isFinite(hr) ? `Power at ${bpm(hr)} by week` : `${metrics[metric]} by week`), message, note(`${mixed ? brief : `${brief} ${directionGuide[metric]}`} ${plural(rows[0]!.length, 'recent ride')} and ${rows[1]!.length} earlier.`),
+    ...(rows.some(v => v.length) ? [h('div', { class: 'end-caption' }, power ? 'Watts' : 'Minutes'), chart, details] : [note('No matching readings for these dates. Try a longer period.')]),
+    blocks.some(b => b.rides.some(r => r.indoor)) && blocks.some(b => b.rides.some(r => !r.indoor)) && split)
 }
-
 
 function pulseChart(bands: PowerBand[]) {
   const values = bands.flatMap(b => b.recent && b.prior ? [b.recent.hr, b.prior.hr] : [])
@@ -173,13 +162,13 @@ function pairCount(pairs: PowerBand['pairs']) {
   return plural(pairs.length, `${setting} pair`)
 }
 
-function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter: Meter) {
+function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter: Meter, changed: () => void) {
   const { source } = state
   const wrap = h('div')
   const date = meter.date && day(meter.date, true)
   const distance = temperature(inUnits(9, 5))
   const strict = h('input', { type: 'checkbox', checked: choice.matchTemperature === true, change: () => {
-    choice.matchTemperature = strict.checked; draw()
+    choice.matchTemperature = strict.checked; draw(); changed()
   } })
   function draw() {
     const bands = pulseByPower(blocks[0], blocks[1], source.ftp, meter.date, strict.checked, meter.scope)
@@ -197,9 +186,9 @@ function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter:
         h('strong', {}, `No power range has ${MIN_PAIRS} matched pairs.`), h('p', {}, reason), h('p', {}, next)))
     }
     const range = h('input', { type: 'range', min: start, max: end, step: 1, 'aria-label': 'Center of endurance power range',
-      input: () => { choice.band = range.valueAsNumber; update() } })
+      input: () => { choice.band = range.valueAsNumber; update(); changed() } })
     const target = h('output'), value = h('div', { class: 'end-result', 'aria-live': 'polite' })
-    const reset = h('button', { type: 'button', class: 'end-reset', click: () => { choice.band = undefined; update(); range.focus({ preventScroll: true }) } })
+    const reset = h('button', { type: 'button', class: 'end-reset', click: () => { choice.band = undefined; update(); changed(); range.focus({ preventScroll: true }) } })
     const { el, chart, focus } = pulseChart(bands)
     function update() {
       const w = Math.max(start, Math.min(end, choice.band ?? home))
@@ -241,7 +230,7 @@ function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter:
     const slide = (e: PointerEvent) => {
       const rect = chart.getBoundingClientRect()
       choice.band = Math.min(end, Math.max(start, Math.round(start + (end - start) * (e.clientX - rect.left) / rect.width)))
-      update()
+      update(); changed()
     }
     chart.addEventListener('pointerdown', e => { chart.setPointerCapture(e.pointerId); slide(e) })
     chart.addEventListener('pointermove', e => { if (chart.hasPointerCapture(e.pointerId)) slide(e) })
@@ -251,7 +240,7 @@ function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter:
       h('div', { class: 'end-slider' }, range, h('span', {}, watts(start)), h('span', {}, watts(end))), value)
   }
   draw()
-  return h('div', { class: 'end-panel pulse-panel' }, h('div', { class: 'progress-heading' }, h('h4', {}, 'Heart rate by power'), legend()),
+  return h('div', { class: 'pulse-panel' }, h('div', { class: 'progress-heading' }, h('h4', {}, 'Heart rate by power'), legend()),
     wrap, h('label', { class: 'end-match' }, strict, `Match temperatures within ${distance}`),
     h('details', { class: 'end-method' }, h('summary', {}, 'How the rides match'),
       h('p', {}, `Both blocks use the same 10 W window. The slider stays within 55% to under 75% of your current FTP of ${watts(source.ftp)}. The suggested wattage favors windows with six or more pairs. Ties go to the window closest to the center of the range. If no window has six pairs, it uses the largest number available. You need at least three pairs.`),
@@ -261,12 +250,21 @@ function pulsePanel(blocks: Pair<TrainingBlock>, choice: EnduranceChoice, meter:
       h('a', { href: 'https://pubmed.ncbi.nlm.nih.gov/18461000/', target: '_blank', rel: 'noopener noreferrer' }, 'Effect of ambient temperature on cardiovascular drift and maximal oxygen uptake')))
 }
 
-export function enduranceProgress(recent: TrainingBlock, prior: TrainingBlock, hr: number, choice: EnduranceChoice) {
+/** The endurance rows of the comparison. Each one opens the weeks or the matched days behind it. */
+export function enduranceMeasures(recent: TrainingBlock, prior: TrainingBlock, hr: number, choice: EnduranceChoice, changed: () => void): Measured[] {
   const blocks: Pair<TrainingBlock> = [recent, prior]
-  const { id, meterFound, archive } = state.source
+  const { id, meterFound, archive, ftp } = state.source
   const meter = { date: meterOf(id, meterFound), scope: meterScopeOf(id, meterFound, archive?.meterScope) }
-  return h('section', { class: 'progress-section end-progress', 'aria-labelledby': 'endurance-title' }, h('div', { class: 'progress-heading' }, h('h3', { class: 'progress-title', id: 'endurance-title' }, 'Endurance and efficiency'),
-    h('a', { href: go('better/easy') }, 'Adjusted trend and uncertainty')),
-    h('p', { class: 'note' }, 'Includes rides of at least 30 minutes. Excludes races, commutes and interval workouts identified by a tag or by power.'),
-    h('div', { class: 'end-panels' }, weekly(blocks, hr, choice, meter), pulsePanel(blocks, choice, meter)))
+  const data = blocks.map(enduranceRows)
+  const row = (metric: Measure, name: string, about: string): Measured => {
+    const [a, b] = data.map(d => aggregate(d[metric], metric)) as Pair<number | null>, mixed = metric === 'efficiency' && spansMeter(data.flatMap(d => d[metric]), meter.date, meter.scope)
+    return { id: metric, name, about, some: a !== null || b !== null, read: () => [cellValue(metric, a), cellValue(metric, b), mixed ? 'new meter' : cellChange(metric, a, b)], open: () => weekly(blocks, hr, metric, meter) }
+  }
+  const band = () => {
+    const bands = pulseByPower(blocks[0], blocks[1], ftp, meter.date, choice.matchTemperature === true, meter.scope); if (!bands.length) return null
+    const start = bands[0]!.w, w = Math.max(start, Math.min(bands.at(-1)!.w, choice.band ?? bands[suggestedBand(bands)]!.w)); return bands[w - start]!
+  }
+  const pulse: Measured = { id: 'pulse', name: () => { const b = band(); return b?.recent || choice.band ? `Heart rate at ${watts(b!.w)}` : 'Heart rate at the same power' }, about: 'bpm on matched days', some: !!band()?.recent,
+    read: () => { const b = band(), x = b?.recent?.hr ?? null, y = b?.prior?.hr ?? null; return [cellValue('pulse', x), cellValue('pulse', y), cellChange('pulse', x, y)] }, open: () => pulsePanel(blocks, choice, meter, changed) }
+  return [row('efficiency', Number.isFinite(hr) ? `Power at ${bpm(hr)}` : 'Power at a steady heart rate', 'on steady rides'), pulse, row('time', 'Time in endurance range', '55% to 75% of FTP'), row('continuous', 'Longest steady stretch', 'in that range, on a typical ride')]
 }

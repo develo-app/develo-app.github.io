@@ -1,6 +1,6 @@
 /* Shared entry point and the profile header. */
 .fp-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; margin-bottom: 14px }
-.fp-heading :is(h1,h2) { margin: 0 }
+.fp-heading :is(h1,h2) { margin: 0 } .fp-heading h1 + .lead { margin: 10px 0 0 }
 .fp-link { display: inline-block; font-weight: 680; background: #ffffff16; text-decoration: none; padding: 9px 16px; border-radius: 9px }
 .fp-link:hover { background: #ffffff2c }
 .fp-controls { display: flex; flex-wrap: wrap; gap: 8px }

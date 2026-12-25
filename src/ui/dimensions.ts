@@ -65,20 +65,12 @@ export function yearChange(d: Side): string {
 }
 
 /** One short status for a whole kind of fitness. `mark` picks the symbol and color, so color is never the only cue. */
-export interface Status { mark: 'best' | 'tested' | 'old' | 'none'; text: string; short: string }
+export interface Status { mark: 'best' | 'tested' | 'old' | 'none'; text: string; short: string; /** The setting the status is about. */ side?: Side }
 export function statusOf(k: Kind, today: string): Status {
   const fresh = k.sides.filter(d => d.current).sort((a, b) => b.now.value / b.best.value - a.now.value / a.best.value)[0], last = k.sides[0]
   if (!last) return { mark: 'none', text: 'Not tested yet', short: 'Not tested yet' }
-  if (!fresh) return { mark: 'old', text: `Not tested since ${since(last.now.date, today)}`, short: `Old, ${monthOf(last.now.date)}` }
+  if (!fresh) return { mark: 'old', text: `Not tested since ${since(last.now.date, today)}`, short: `Old, ${monthOf(last.now.date)}`, side: last }
   const gap = below(fresh), where = setting(fresh.now)
-  if (gap > 0) return { mark: 'tested', text: `${gap} W below your best ${where}`, short: `${gap} W below best` }
-  return settled(fresh, today) ? { mark: 'best', text: `At your best ${where}`, short: 'At your best' } : { mark: 'tested', text: 'Highest so far', short: 'Highest so far' }
-}
-
-/** What a rider wants to know first: what is at its best, and what has not been tested lately. */
-export function headlines(all: Kind[], today: string): [string, string][] {
-  const efforts = all.filter(k => k.key !== 'easy'), fresh = efforts.flatMap(k => k.sides.filter(d => d.current && settled(d, today))), top = fresh.filter(d => below(d) <= 0), near = [...fresh].sort((a, b) => a.now.value / a.best.value - b.now.value / b.best.value).at(-1)
-  const old = efforts.filter(k => !k.sides.some(d => d.current)), name = (d: Side) => `${NAME[d.key]} ${setting(d.now)}`, tried = efforts.length - efforts.filter(k => !k.sides.length).length
-  return [top.length ? ['At your best now', top.map(name).join(', ')] : near ? ['Closest to your best', `${name(near)}, ${below(near)} W below`] : ['Tested so far', `${tried} of ${efforts.length} kinds of hard efforts`],
-    ['Not tested lately', old.length ? old.map(k => k.sides.length ? `${NAME[k.key]}, since ${since(k.sides[0]!.now.date, today)}` : `${NAME[k.key]}, no test yet`).join('. ') : 'Nothing. Every kind has a recent test']]
+  if (gap > 0) return { mark: 'tested', text: `${gap} W below your best ${where}`, short: `${gap} W below best`, side: fresh }
+  return settled(fresh, today) ? { mark: 'best', text: `At your best ${where}`, short: 'At your best', side: fresh } : { mark: 'tested', text: 'Highest so far', short: 'Highest so far', side: fresh }
 }

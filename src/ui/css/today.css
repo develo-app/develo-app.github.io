@@ -1,5 +1,5 @@
-/* Today on Now. Keep the power scale and step controls visible on the jersey background. */
-.hero.today-board { background: var(--blue); padding: 0 }
+/* Today on Now. The power scale and step controls stay visible on the dark background. */
+.hero.today-board { padding: 0 }
 .now-next { display: grid; align-items: center; gap: 46px; grid-template-columns: 44fr 56fr; padding: 30px 0 24px }
 .today-kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: .96rem; font-weight: 640; margin: 0 0 14px; color: #e4e9ff }
 .today-kicker > :first-child { color: var(--pale-gold) }
@@ -18,8 +18,8 @@
 .today-outline { border: 1px solid #ffffff8c; border-radius: 10px; padding: 10px 16px; color: #fff; background: transparent; cursor: pointer; font-weight: 650 }
 .today-outline:hover { background: #ffffff15 }
 .today-status:not(:empty) { padding: 8px 0; font-weight: 650; color: var(--pale-gold) }
-.now-next .plan-chart.workout-profile { margin: 0; --ink: #fff; --page: #12142b; --wash: #141a434d; --soft: #dbe3ff; --line: #ffffff35; --workout: var(--pale-workout); --easy: var(--pale-easy) }
-.now-next .profile-step { background: #141a434d; padding: 9px 14px }
+.now-next .plan-chart.workout-profile { margin: 0; --ink: #fff; --page: #12142b; --wash: #ffffff12; --soft: #dbe3ff; --line: #ffffff35; --workout: var(--pale-workout); --easy: var(--pale-easy) }
+.now-next .profile-step { background: #ffffff12; padding: 9px 14px }
 .now-next .profile-step b { font-size: 1.06rem }
 .now-next .profile-step span, .now-next .profile-controls { font-size: .85rem }
 .now-next .profile-controls button { color: #fff }
@@ -28,19 +28,19 @@
 .now-next .plan-hard { opacity: .64 }
 .now-next .profile-plot .plan-mark { fill-opacity: .88 }
 .now-next .plan-threshold { stroke: #f3f5ff; opacity: .8 }
-.today-later { display: grid; gap: 6px; width: 100%; background: #161a413d; padding: 22px; border: 0; border-radius: 14px; text-align: left; --workout: var(--pale-workout); --easy: var(--pale-easy); --race: var(--pale-race); --line: #ffffff52 }
+.today-later { display: grid; gap: 6px; width: 100%; background: #ffffff12; padding: 22px; border: 0; border-radius: 14px; text-align: left; --workout: var(--pale-workout); --easy: var(--pale-easy); --race: var(--pale-race); --line: #ffffff52 }
 button.today-later { cursor: pointer }
 .today-later b { font-size: 1.45rem }
 .today-later .plan-shape { height: 86px }
 .today-log { display: grid; gap: 12px }
-.today-log a { background: #151a4145; display: grid; gap: 8px; padding: 16px; border-radius: 12px; text-decoration: none }
+.today-log a { background: #ffffff12; display: grid; gap: 8px; padding: 16px; border-radius: 12px; text-decoration: none }
 .today-log .thumb { width: 100%; height: 100px }
 .today-log .thumb polyline { stroke: var(--pale-workout); stroke-width: 2 }
 .today-log .thumb .hill { fill: #ffffff36 }
 .today-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) auto; align-items: stretch; gap: 6px; padding: 14px 0 18px; border-top: 1px solid #ffffff38 }
-.today-tab { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 6px; padding: 8px 10px; min-height: 68px; text-align: left; border: 1px solid transparent; border-radius: 10px; color: #fff; cursor: pointer; background: #1116312b; font-size: .9rem; --workout: var(--pale-workout); --easy: var(--pale-easy); --race: var(--pale-race); --line: transparent }
-.today-tab:hover, .today-log a:hover, button.today-later:hover { background: #ffffff12 }
-.today-tab[aria-pressed=true] { border-color: var(--pale-gold); background: #ffffff12; box-shadow: inset 0 0 0 1px var(--pale-gold) }
+.today-tab { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 6px; padding: 8px 10px; min-height: 68px; text-align: left; border: 1px solid transparent; border-radius: 10px; color: #fff; cursor: pointer; background: #ffffff12; font-size: .9rem; --workout: var(--pale-workout); --easy: var(--pale-easy); --race: var(--pale-race); --line: transparent }
+.today-tab:hover, .today-log a:hover, button.today-later:hover { background: #ffffff1f }
+.today-tab[aria-pressed=true] { border-color: var(--pale-gold); background: #ffffff1f; box-shadow: inset 0 0 0 1px var(--pale-gold) }
 .today-tab[aria-pressed=true] b { color: var(--pale-gold) }
 .today-tab > :first-child span { margin-left: 5px; opacity: .8 }
 .today-tab .plan-shape, .today-tab .today-off { width: 44px; height: 22px; align-self: center; text-align: center }

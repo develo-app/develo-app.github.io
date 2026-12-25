@@ -34,7 +34,7 @@ import { readDemo, unread } from './demo-read.ts'
 import { arriving, connectionLine, demoLine, filesLine, garminLine, missing, openOwn, own, ownSource, watchOwn, type Line } from './own.ts'
 import { whenQuiet } from './quiet.ts'
 import { idsOf } from './same-ride.ts'
-import { go, hero, plural, type Kid, type Page } from './shared.ts'
+import { closeHelp, go, hero, plural, type Kid, type Page } from './shared.ts'
 import { applyTheme } from './settings.ts'
 import { resolveRoad } from './climb-links.ts'
 import { choose, loaded, makeSource, pickedRider, pickRider, presentTime, setOwn, sources, state, type Source } from './state.ts'
@@ -191,10 +191,10 @@ function draw(navigating: boolean) {
     if (demo && demo !== state.source) choose(demo)
   }
   if (page !== 'welcome' && page !== 'your-rides' && unread(state.source)) return readFirst(page)
-  toRead = null
+  toRead = null; if (navigating) closeHelp()
   const width = Math.max(270, Math.min(app.clientWidth, 1360) - 40), here = page === 'replay' ? 'plan' : page === 'ride' ? 'rides' : page === 'climb' ? 'climbs' : page
   const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width) : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(idsOf(plain(id))[0]!, width, render, a === 'profile' ? b : undefined) : page === 'climb' ? linkedClimb(width, id, a, b) : page === 'settings' ? settingsPage() : found[2](width)
-  document.title = `${view.hero.querySelector('h1')!.textContent} | Develo`
+  document.title = `${view.title ?? view.hero.querySelector('h1')!.textContent} | Develo`
   shownPage = page; shownPart = id
   const menu = navigation(here), about = !['welcome', 'your-rides', 'settings', 'ride'].includes(page) && state.source.own && own.shown.length > 0
   const credit = about && garminLine(); if (credit) view.hero.querySelector('.wrap')?.append(h('p', { class: 'own-credit' }, credit))

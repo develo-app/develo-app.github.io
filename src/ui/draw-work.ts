@@ -28,7 +28,7 @@ const marker = (x: number, y: number, css: Line['css']) => css === 'earlier' ? s
 /** Power of each interval, and heart rate below it when known. The last line is the one with numbers. */
 export function intervals(lines: Line[], width: number, unit: string): HTMLElement {
   const n = Math.max(...lines.map(l => l.y.length)), w = Math.min(width, 260 + n * 150), tall = w > 640 ? 70 : 0, m = { l: 46, r: lines.some(l => l.end) ? 74 : 14 }, main = lines.filter(l => l.css !== 'faint'), others = lines.filter(l => l.css === 'faint'), top = main.at(-1)!
-  const beats = main.filter(l => l.hr?.some(Number.isFinite)), X = (i: number) => m.l + (i + 0.5) / n * (w - m.l - m.r), upper = { a: 40, b: 200 + tall }, lower = { a: 244 + tall, b: 314 + tall * 1.4 }, H = (beats.length ? lower.b : upper.b) + 28
+  const beats = main.filter(l => l.hr?.some(Number.isFinite)), X = (i: number) => m.l + (i + 0.5) / n * (w - m.l - m.r), upper = { a: 40, b: 200 + tall }, lower = { a: 244 + tall, b: 314 + tall * 1.4 }, H = beats.length ? lower.b + 28 : upper.b + 42   // room for a value under the lowest dot
   const svg = s('svg', { viewBox: `0 0 ${w} ${H}`, width: w, height: H, role: 'group', 'aria-label': `Power${beats.length ? ' and heart rate' : ''} of each ${unit}. Use the arrow keys to move along.` })
   const scale = (all: number[], least: number, p: { a: number; b: number }, ticks: number) => {
     const lo0 = Math.min(...all), hi0 = Math.max(...all), half = Math.max(least, (hi0 - lo0) / 2 * 1.12), lo = (lo0 + hi0) / 2 - half, hi = (lo0 + hi0) / 2 + half, step = axisStep(lo, hi, ticks), Y = (v: number) => p.b - (v - lo) / (hi - lo) * (p.b - p.a)

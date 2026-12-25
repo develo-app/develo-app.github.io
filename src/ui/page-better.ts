@@ -2,28 +2,21 @@
 import { isBase, mondayOf, weekOf } from '../calc/answer.ts'
 import type { Comparison, Result, RideRow } from '../calc/evaluate.ts'
 import { lateKj } from '../calc/facts.ts'
-import { AGAINST, day, explain, firstAnswer, firstPossibleLook, likelyRange, lookDate, noLongAnswer, showsRange, suggest, titleOf, tooClose, WEEK_REASON, whyNot } from '../words.ts'
+import { AGAINST, day, explain, firstAnswer, firstPossibleLook, likelyRange, lookDate, noLongAnswer, showsRange, suggest, titleOf, WEEK_REASON, whyNot } from '../words.ts'
 import { chart, dates, PERIOD } from './chart.ts'
 import { h } from './dom.ts'
-import { daysBetween } from './format.ts'
-import { below, headlines, kinds, low, NAME, ORDER, round, setting, settled, SHORT_NAME, standing, statusOf, tested, WHAT, yearChange, type Key, type Kind, type Side } from './dimensions.ts'
-import { emblem, history, range, strip } from './draw-fitness.ts'
+import { daysBetween, watts } from './format.ts'
+import { below, kinds, low, NAME, ORDER, round, setting, settled, SHORT_NAME, standing, statusOf, tested, WHAT, yearChange, type Key, type Kind, type Side } from './dimensions.ts'
+import { emblem, history, range, spark, strip } from './draw-fitness.ts'
+import { trend } from './draw-now.ts'
 import { gauge, waiting } from './draw-work.ts'
+import { against, answerText, answerTitle, clearest } from './now-summary.ts'
 import { profilePage } from './fitness-profile.ts'
 import { progressDashboard } from './progress-dashboard.ts'
-import { go, hero, note, noWait, type Kid, type Page, pills, place, plural } from './shared.ts'
+import { go, headed, hero, note, noWait, type Kid, type Page, pills, place, plural } from './shared.ts'
 import { loaded, state } from './state.ts'
 
 export const ICON = { better: '▲', same: '=', slipping: '▼', unknown: '?' }
-function steadySummary(r: Result) {
-  return r.comparisons.map(({ answer: a, id, rule }) => {
-    const earlier = id === 'year' ? `your earlier ${rule.base}-week average` : 'your average two years ago'
-    if (a.verdict === 'unknown') return `${tooClose(a) ? 'Too close to call against' : 'Not enough rides yet to compare with'} ${earlier}.`
-    if (a.verdict === 'same') return `About the same as ${earlier}.`
-    return `${Math.round(Math.abs(a.change))} W ${a.verdict === 'better' ? 'above' : 'below'} ${earlier}.`
-  }).join(' ')
-}
-
 const comparison = (r: Result) => r.comparisons.find(c => c.id === state.against) ?? r.comparisons[0]!
 const SHORT = { year: 'Past year', twoYears: 'Two years ago' }, FEW = 6
 let reason: string | null = null, more = 0
@@ -152,7 +145,7 @@ function effortPart(k: Kind, width: number): Kid[] {
 
 function oneKind(k: Kind, r: Result | null, width: number, render: () => void): Page {
   const about = k.key === 'late' ? `Best 5 minutes after ${LATE()} of work. It matters at the end of long races.` : WHAT[k.key]
-  return { hero: hero('blue', h('a', { class: 'back', href: go('better') }, 'Fitness progress'), h('h1', {}, NAME[k.key]), h('p', { class: 'lead better-summary' }, k.key === 'easy' && r ? steadySummary(r) : about)), body: [
+  return { hero: hero('ink', h('a', { class: 'back', href: go('better') }, 'Fitness progress'), h('h1', {}, NAME[k.key]), h('p', { class: 'lead better-summary' }, k.key === 'easy' && r ? against(r.comparisons) : about)), body: [
     h('nav', { class: 'better-jump', 'aria-label': 'Kinds of fitness' }, ...ORDER.map(x => h('a', { href: go(`better/${x}`), 'aria-current': x === k.key && 'true', 'aria-label': NAME[x] }, width > 760 ? NAME[x] : SHORT_NAME[x]))),
     ...(k.key !== 'easy' ? effortPart(k, width) : !r ? [h('p', {}, 'None of these rides have enough steady riding with power and heart rate to compare yet. ', firstAnswer(state.source.today)), noWait(loaded().rides)] : [
       h('p', { class: 'better-measure' }, `This is your power at ${r.hrRef} bpm. It comes from the steady 3-minute stretches of any ride, races included. More watts at the same heart rate usually mean better fitness.`), ...easyPart(r, width, render)])] }
@@ -162,23 +155,23 @@ export function betterPage(width: number, render: () => void): Page {
   if (location.hash.split('/')[2] === 'profile') return profilePage(width)
   const r = loaded().result, all = kinds(), open = opened(), today = state.source.today; if (open) return oneKind(all.find(k => k.key === open)!, r, width, render)
   const t1 = Date.parse(today), t0 = Math.min(t1 - 84 * 864e5, ...all.flatMap(k => k.sides.flatMap(d => d.spans.filter(p => p.v).slice(0, 1).map(p => Date.parse(p.from)))))
-  const lines: [string, string][] = [...headlines(all, today), [r ? `Steady power at ${r.hrRef} bpm` : 'Steady-ride power', r ? steadySummary(r).replace(/\.$/, '') : 'Not enough steady riding yet']], inner = Math.floor(width > 980 ? (width - 28) / 2 - 50 : width > 700 ? width - 50 : width - 34)
+  const inner = Math.floor(width > 980 ? (width - 28) / 2 - 50 : width > 700 ? width - 50 : width - 34), cols = width > 980 ? 6 : width > 700 ? 3 : 2, small = (width - (cols - 1) * 12) / cols - 28
   const group = (title: string, keys: Key[]) => h('section', { class: 'better-group' }, h('h3', {}, title), h('div', {}, ...all.filter(k => keys.includes(k.key)).map(k => block(k, r, inner, t0, t1))))
-  return { hero: hero('blue', h('div', { class: 'fp-heading' }, h('h1', {}, 'Fitness progress'),
-      h('a', { href: go('better/profile'), class: 'fp-link' }, 'Fitness profile →')), h('dl', { class: 'better-lines' }, ...lines.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))))), body: [
-    progressDashboard(),
-    h('section', { class: 'progress-section progress-history-tests', 'aria-labelledby': 'tests-title' },
-      h('h2', { class: 'progress-title', id: 'tests-title' }, 'Test history'),
-      h('p', { class: 'note' }, 'Open a measure to see the rides behind it. Only steady power has a statistical test for change.'),
-      h('div', { class: 'better-index' }, ...all.map(k => {
-        const s = status(k, r)
-        return h('a', { href: go(`better/${k.key}`) }, h('b', {}, NAME[k.key]),
-          h('span', { class: `better-sign ${s.css}` }, h('i', { 'aria-hidden': 'true' }, s.symbol), s.short))
+  return { title: 'Fitness progress', hero: hero('ink', h('div', { class: 'fp-heading' }, h('div', {}, h('p', { class: 'hero-kicker' }, 'Fitness progress'), h('h1', {}, answerTitle(r)), h('p', { class: 'lead' }, answerText(r, today))),
+      h('a', { href: go('better/profile'), class: 'fp-link' }, 'Fitness profile →'))), body: [
+    r ? h('section', {}, headed('Steady power by week', { links: [['Every week and ride', 'better/easy']], help: [
+      h('p', {}, `This is your power at ${r.hrRef} bpm, from the steady 3-minute stretches of your rides. More watts at the same heart rate usually mean better fitness.`),
+      h('p', {}, `The comparison is updated every four weeks, because checking more often would make false alarms more likely. The next update is on ${day(lookDate(r.nextLook), true)}.`)] }),
+      trend(r, clearest(r), width, false) ?? note('The chart starts once three weeks have enough steady riding.'), !r.comparisons.some(c => Number.isFinite(c.answer.change)) && noWait(loaded().rides)) : noWait(loaded().rides),
+    h('section', {}, headed('Six measures', { help: [h('p', {}, 'Open a measure to see the rides behind it. Each line covers about the last two years, with the best of every six weeks. For steady-ride power it is the middle value.'), h('p', {}, RULES), h('p', {}, NO_RULE)] }),
+      h('div', { class: 'better-tiles' }, ...all.map(k => {
+        const s = status(k, r), d = statusOf(k, today).side
+        return h('a', { href: go(`better/${k.key}`) }, h('span', {}, NAME[k.key]), h('b', {}, d ? watts(d.now.value) : 'No test'), d && spark(d, small),
+          h('span', { class: `better-sign ${s.css}` }, h('i', { 'aria-hidden': 'true' }, s.symbol), s.short, d && k.key !== 'easy' ? ` ${setting(d.now)}` : ''))
       })),
       // Six-week trends need rides from before the last six weeks.
       loaded().rides.some(v => daysBetween(v.date, today) >= 42) && h('details', { class: 'progress-all' }, h('summary', {}, 'Compare six-week trends across all measures'),
         group('Hard efforts', ['sprint', 'oneMinute', 'fiveMinutes', 'threshold']), group('Endurance', ['easy', 'late']),
-        h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'better-ring' }), 'Best in each setting'), h('li', {}, h('i', { class: 'better-in old' }), h('i', { class: 'better-out old' }), 'No test in the last six weeks')),
-        h('details', { class: 'better-method' }, h('summary', {}, 'Method'), h('p', {}, RULES), h('p', {}, NO_RULE)))
-    )] }
+        h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'better-ring' }), 'Best in each setting'), h('li', {}, h('i', { class: 'better-in old' }), h('i', { class: 'better-out old' }), 'No test in the last six weeks')))),
+    progressDashboard()] }
 }

@@ -2,56 +2,62 @@
 import { intervalRide } from '../calc/interval-tags.ts'
 import type { Result, RideSummary } from '../calc/evaluate.ts'
 import { EFFORTS } from '../calc/facts.ts'
-import { mondayOf, weekOf } from '../calc/answer.ts'
+import { weekOf } from '../calc/answer.ts'
 import { groupBy, sum } from '../calc/stats.ts'
 import { workoutPower } from '../calc/workouts.ts'
-import { day, explain, firstAnswer, month } from '../words.ts'
+import { day } from '../words.ts'
 import { climbLink } from './climb-links.ts'
 import { h } from './dom.ts'
 import { DAYS, firstWeeks, kindCount, strip, time, trend, weekChart, weekSoFar, type WeekSoFar } from './draw-now.ts'
 import { intervals } from './draw-work.ts'
 import { bestShare, calendar, curve, powerCurve } from './draw-power.ts'
 import { clock, daysBetween, span, watts } from './format.ts'
-import { clearest, headline, isNewRider, recentPair } from './now-summary.ts'
+import { answerText, answerTitle, clearest, isNewRider, recentPair } from './now-summary.ts'
 import { todayPanel } from './now-workout.ts'
 import { titleOf } from './page-climbs.ts'
 import { isMinor } from './page-rides.ts'
 import type { Kid, Page } from './shared.ts'
-import { figures, go, note, noWait, pills, place, plural, rideCard } from './shared.ts'
+import { figures, go, headed, note, noWait, pills, place, plural, rideCard, rideLine } from './shared.ts'
 import type { Road } from './state.ts'
 import { fastest, fastestOf, loaded, state } from './state.ts'
 
 const RECENT = 42
 type Link = [text: string, page: string]
 
-/** A heading with links to the pages that hold the rest. */
-const section = (title: string, links: Link[], ...kids: Kid[]) => h('section', {}, h('div', { class: 'now-head' }, h('h2', {}, title), h('div', { class: 'now-links' }, ...links.map(([text, page]) => h('a', { href: go(page) }, text)))), ...kids)
+const section = (title: string, links: Link[], ...kids: Kid[]) => h('section', {}, headed(title, { links }), ...kids)
 const list = (x: string[]) => x.length < 3 ? x.join(' and ') : `${x.slice(0, -1).join(', ')}, and ${x.at(-1)}`
 
+/** The answers come first: today, this week, fitness, one highlight, and the latest rides. The pictures behind them follow. */
 export function nowPage(width: number): Page {
-  const { rides, result, roads } = loaded(), today = state.source.today, week = weekSoFar(rides, today), half = width > 820
-  const found = highlights(rides, roads, today), cols = width > 700 ? Math.max(2, found.length) : 1, card = (width - (cols - 1) * 18) / cols - 36, long = rides.filter(r => r.minutes >= 20), latest = (long.length ? long : rides).slice(0, cols > 1 ? 4 : 2), done = rides.filter(intervalRide).length
-  const { top, feedback } = todayPanel(width, rides)
-  const panelWidth = half ? (width - 48) / 2 : width
+  const { rides, result, roads } = loaded(), today = state.source.today, week = weekSoFar(rides, today), half = width > 820, panel = half ? (width - 48) / 2 : width
+  const found = highlights(rides, roads, today), [first, ...others] = found, cols = width > 700 ? Math.max(2, others.length) : 1, long = rides.filter(r => r.minutes >= 20), latest = (long.length ? long : rides).slice(0, 5), done = rides.filter(intervalRide).length
+  const { top, feedback } = todayPanel(width, rides), old = result && !isNewRider(result)
+  const lately = section('Latest rides', [['Rides and races', 'rides']], latest.length ? h('div', { class: 'line-rides' }, ...latest.map(rideLine)) : note('There are no rides to show yet.')), more: Link[] = [[`Workouts (${done})`, 'workouts'], [`Climbs (${roads.length})`, 'climbs']]
   return { hero: top, body: [feedback,
-    h('div', { class: 'now-pair now-review' }, lastWorkout(rides, today, panelWidth), progress(result, panelWidth)),
-    result && isNewRider(result) && soFar(rides, result, width),
     h('div', { class: 'now-pair' },
-      section('This week', [['Plan', 'plan']], weekFigures(week), weekChart(week, half ? (width - 48) / 2 : width), h('p', { class: 'note' }, weekNote(week))),
-      section('Last six weeks', [['Training replay', 'replay'], [`Rides (${rides.filter(r => !isMinor(r)).length.toLocaleString('en-US')})`, 'rides']], calendar(rides, today),
-        h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'dot easy' }), 'Ride'), h('li', {}, h('i', { class: 'dot workout' }), 'Workout (W)'), h('li', {}, h('i', { class: 'dot race' }), 'Race (R)'), h('li', {}, 'Bigger circles are longer days')))),
-    found.length > 0 && section('Recent highlights', [[`Workouts (${done})`, 'workouts'], [`Climbs (${roads.length})`, 'climbs']], h('div', { class: 'now-cards', style: `grid-template-columns: repeat(${cols}, minmax(0, 1fr))` }, ...found.map(f => highlight(f, card)))),
+      section('This week', [['Training replay', 'replay'], [`Rides (${rides.filter(r => !isMinor(r)).length.toLocaleString('en-US')})`, 'rides']], weekLead(week), h('p', { class: 'note' }, weekNote(week)), calendar(rides, today),
+        h('ul', { class: 'key' }, h('li', {}, h('i', { class: 'dot easy' }), 'Ride'), h('li', {}, h('i', { class: 'dot workout' }), 'Workout (W)'), h('li', {}, h('i', { class: 'dot race' }), 'Race (R)'), h('li', {}, 'Bigger circles are longer days'))),
+      progress(result, panel)),
+    result && !old && soFar(rides, result, width),
+    first ? h('div', { class: 'now-pair' }, section('Highlight', others.length ? [] : more, highlight(first, panel - 36)), lately) : lately,
+    h('div', { class: 'now-pair now-review' }, section('Hours this week', [['Plan', 'plan']], weekFigures(week), weekChart(week, panel), week.earlier.length > 1 && note(`A usual week is the average of your last ${week.earlier.length}.`)), lastWorkout(rides, today, panel)),
     bestPower(rides, today, width),
-    section('Latest rides', [['Rides and races', 'rides']], latest.length ? h('div', { class: 'rides' }, ...latest.map(rideCard)) : note('There are no rides to show yet.'))] }
+    others.length > 0 && section('More highlights', more, h('div', { class: 'now-cards', style: `grid-template-columns: repeat(${cols}, minmax(0, 1fr))` }, ...others.map(f => highlight(f, (width - (cols - 1) * 18) / cols - 36))))] }
 }
 
+/** The hours so far, next to what is usual by this day. */
+function weekLead(w: WeekSoFar) {
+  const by = DAYS[w.upTo], usual = by ? w.usual[w.upTo] : undefined, gap = usual === undefined ? 0 : Math.round(w.total) - Math.round(usual)
+  const text = usual === undefined ? w.usual.length ? ` so far. A usual week is ${time(w.usual[6]!)}.` : ' so far' : `${Math.abs(gap) < 5 ? ' so far, about the same as usual' : `, ${time(Math.abs(gap))} ${gap > 0 ? 'more' : 'less'} than usual`} by ${by}`
+  return h('p', { class: 'now-lead' }, h('b', {}, w.total ? time(w.total) : '0 min'), text)
+}
 function weekFigures(w: WeekSoFar) {
   const by = w.upTo >= 0 ? DAYS[w.upTo]! : ''
   return figures([w.total ? time(w.total) : '0 min', 'so far'], ...(w.usual.length ? [...(by && w.upTo < 6 ? [[time(w.usual[w.upTo]!), `usual by ${by}`] as [string, string]] : []), [time(w.usual[6]!), 'usual full week'] as [string, string]] : []))
 }
 function weekNote(w: WeekSoFar) {
   const r = w.rides.flat(), commutes = sum(r.filter(v => v.commute).map(v => v.minutes)), race = kindCount(r, 'race'), work = kindCount(r, 'workout'), hard = [race && plural(race, 'race'), work && plural(work, 'workout')].filter(v => typeof v === 'string')
-  return `${r.length ? `${plural(r.length, 'ride')} since Monday${hard.length ? `, including ${hard.join(' and ')}` : ''}.` : 'No rides since Monday.'}${w.earlier.length > 1 ? ` A usual week is the average of your last ${w.earlier.length}.` : ''}${commutes ? ` Commutes are ${time(commutes)} of these hours. The plan does not count them.` : ''}`
+  return `${r.length ? `${plural(r.length, 'ride')} since Monday${hard.length ? `, including ${hard.join(' and ')}` : ''}.` : 'No rides since Monday.'}${commutes ? ` Commutes are ${time(commutes)} of these hours. The plan does not count them.` : ''}`
 }
 
 /** What a new rider has done, week by week. */
@@ -62,18 +68,10 @@ function soFar(rides: RideSummary[], r: Result, width: number) {
 }
 
 function progress(result: Result | null, width: number) {
-  const c = result && clearest(result)
-  const other = result?.comparisons.find(v => v !== c)
-  let detail = firstAnswer(state.source.today)
-  if (result && c) {
-    const { recent, base, gap } = c.rule, first = c.answer.now - recent - gap - base + 1
-    detail = c.answer.verdict === 'unknown' ? explain(result, c).detail
-      : `The latest ${recent} weeks compared with ${month(mondayOf(first))} through ${month(mondayOf(first + base - 1))}.`
-  }
-  return section('Steady power', [['Fitness progress', 'better/easy']],
-    h('h3', { class: 'now-value' }, headline(result)), h('p', {}, detail), !Number.isFinite(c?.answer.change ?? NaN) && noWait(loaded().rides),
-    c && result && trend(result, c, width),
-    other && result && h('p', { class: 'note' }, explain(result, other).lead))
+  const c = result && clearest(result), known = Number.isFinite(c?.answer.change ?? NaN)
+  return section('Fitness', [['Fitness progress', 'better']],
+    h('h3', { class: 'now-value' }, answerTitle(result)), h('p', {}, answerText(result, state.source.today)), !known && noWait(loaded().rides),
+    c && result && trend(result, c, width, false))
 }
 
 function lastWorkout(rides: RideSummary[], today: string, width: number) {
@@ -82,9 +80,7 @@ function lastWorkout(rides: RideSummary[], today: string, width: number) {
     note('You tagged this ride as intervals on Intervals.icu. Develo needs measured repeats to compare power.'))
   const pair = recentPair(rides, today)
   if (!pair) {
-    const last = rides.find(r => r.date <= today)
-    return section('Latest ride', [['Rides and races', 'rides']], last ? rideCard(last) : note('There are no rides to show yet.'),
-      note('When a ride includes a recognizable set of intervals, you’ll see it here.'))
+    return section('Last workout', [['Workouts', 'workouts']], note('When a ride includes a recognizable set of intervals, you’ll see it here.'))
   }
   const { latest, before } = pair, w = latest.facts!.workout!
   const change = before ? Math.round(workoutPower(w) - workoutPower(before.facts!.workout!)) : 0

@@ -28,8 +28,8 @@ test('text, ride colors, and the focus ring stand out from the page in both them
     for (const name of ['ink', 'soft']) assert.ok(contrast(value(list, name), page) >= 4.5, name)
     for (const name of ['easy', 'workout', 'race', 'soft', 'gold-line']) assert.ok(contrast(value(list, name), page) >= 3, name)
     assert.ok(contrast(value(list, 'easy'), page) >= 4.5, 'letters on a ride circle')
-    // Hero strips have white text and a gold focus ring.
-    for (const name of ['blue', 'green', 'red']) { assert.ok(contrast('#ffffff', value(list, name)) >= 4.5, name); assert.ok(contrast(value(light, 'gold'), value(list, name)) >= 3, name) }
+    // Title strips have white text and a gold focus ring.
+    for (const name of ['night', 'blue']) { assert.ok(contrast('#ffffff', value(list, name)) >= 4.5, name); assert.ok(contrast(value(light, 'gold'), value(list, name)) >= 3, name) }
   }
 })
 

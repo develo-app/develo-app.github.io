@@ -26,7 +26,7 @@ const comparisons: [Interval, Interval, string][] = [
   ['thirty', 'embedded', 'The 90-minute ride includes nine 30-second sprints in three sets. The shorter ride has four sprints.']
 ]
 
-function select<T extends string>(id: string, name: string, current: T, values: readonly T[], text: (v: T) => string, choose: (v: T) => void) {
+function select<T extends string>(id: string, name: string | HTMLElement, current: T, values: readonly T[], text: (v: T) => string, choose: (v: T) => void) {
   const input = h('select', { id, change: () => choose(input.value as T) },
     ...values.map(v => h('option', { value: v, selected: v === current }, text(v))))
   return h('label', { class: 'training-field' }, name, input)
@@ -102,11 +102,11 @@ function restrictions(t: Training, c: Coming) {
   return ''
 }
 
-/** Returns a persistent panel. Its contents reflect each change to the calendar. */
+/** The parts of the training settings, each for a row of its own on the page. Their contents reflect each change to the calendar. */
 export function trainingPanel(k: Kept, current: () => Coming, use: () => void, width: number) {
   const t = k.training
-  const top = h('div', { class: 'training-choices' })
-  const status = h('p', { class: 'training-status', role: 'status' })
+  const goals = h('div', { class: 'training-choices' }), favorite = h('div', { class: 'training-choices' })
+  const names = { goal: h('span', {}), favorite: h('span', {}) }, status = h('p', { class: 'training-status', role: 'status' })
   const choices = h('div', { class: 'training-choices' },
     select('plan-experience', 'Experience', t.experience, Object.keys(practice) as Training['experience'][], v => practice[v], v => { t.experience = v; use() }),
     select('plan-setting', 'Rides for workouts and targets', t.where, Object.keys(settings) as Training['where'][], v => settings[v], v => { t.where = v; use() }))
@@ -131,7 +131,7 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
     } })
     inputs.append(h('label', { class: 'training-field' }, name, input))
   }
-  const prefs = h('details', { id: 'plan-preferences' }, h('summary', {}, 'Training preferences'), choices, personal,
+  const prefs = h('div', { class: 'training' }, choices, personal,
     h('label', { class: 'training-check' }, canSprint, 'Leave out sprint workouts'), avoid,
     h('h3', {}, 'Power tests'), h('p', { class: 'note' }, 'Use results from your own tests. The 3-minute and decreasing intervals use critical power and work above it. Both 6 × 5-minute workouts use maximal aerobic power. Without those results the plan uses your FTP.'), inputs)
   const preview = h('div', { class: 'hard training-preview' })
@@ -168,11 +168,11 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
     })
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
   }
-  const library = h('details', { id: 'plan-library' }, h('summary', {}, `Workout library (${INTERVALS.length})`), compare, preview)
-  library.addEventListener('toggle', () => { if (library.open) drawPreview() })
+  const library = h('div', { class: 'training' }, compare, preview)
+  let browsing = false
   function draw() {
     const ids = FORMATS[t.focus]
-    const goal = select('plan-focus', 'Training goal', t.focus, focuses, v => FOCUS[v], v => {
+    const goal = select('plan-focus', h('span', { class: 'hide' }, 'Training goal'), t.focus, focuses, v => FOCUS[v], v => {
       t.focus = v
       if (t.favorite && !FORMATS[v].includes(t.favorite)) t.favorite = null
       for (const [date, id] of Object.entries(k.picks)) if (!FORMATS[v].includes(id)) delete k.picks[date]
@@ -185,11 +185,14 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
     }))
     patterns.hidden = !t.useHistory || !evidence.childElementCount
     personal.hidden = t.focus === 'usual' || !usable.length
-    top.replaceChildren(goal)
-    if (usable.length) top.append(select('plan-favorite', 'Preferred workout', t.favorite && usable.includes(t.favorite) ? t.favorite : '', ['', ...usable] as const, v => v ? label(v) : 'Let Develo choose', v => {
+    goals.replaceChildren(goal)
+    names.goal.textContent = FOCUS[t.focus]
+    const liked = t.favorite && usable.includes(t.favorite) ? t.favorite : null
+    names.favorite.textContent = liked ? LIBRARY[liked].title : usable.length ? 'Let Develo choose' : 'No workout fits this goal'
+    favorite.replaceChildren(usable.length ? select('plan-favorite', h('span', { class: 'hide' }, 'Preferred workout'), liked ?? '', ['', ...usable] as const, v => v ? label(v) : 'Let Develo choose', v => {
       t.favorite = v || null
       use()
-    }))
+    }) : h('p', { class: 'note' }, 'Choose another goal, or check the workouts left out under Training preferences.'))
     status.textContent = restrictions(t, current())
     avoid.replaceChildren()
     if (ids.length) {
@@ -204,9 +207,11 @@ export function trainingPanel(k: Kept, current: () => Coming, use: () => void, w
         avoid.append(h('label', { class: 'training-check' }, input, LIBRARY[id].title))
       }
     }
-    if (library.open) drawPreview()
+    if (browsing) drawPreview()
   }
-  return { body: h('div', { class: 'training' }, top, status, prefs, library), draw }
+  /** Drawn only while it is open, since each preview takes a while. */
+  const browse = (open: boolean) => { browsing = open; if (open) drawPreview() }
+  return { goals, favorite, names, status, prefs, library, browse, draw }
 }
 
 export function selectionText(id: Interval, d: PlanDay, c: Coming) {
