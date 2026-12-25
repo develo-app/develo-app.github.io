@@ -2,6 +2,7 @@
 import { h } from './dom.ts'
 import chapters from './video-chapters.json' with { type: 'json' }
 import { go, hero, type Page } from './shared.ts'
+import { startTour } from './tour.ts'
 import './css/video.css'
 
 export const VIDEO_MINUTES = Math.round(chapters.seconds / 60)
@@ -11,6 +12,11 @@ export function videoPage(): Page {
     h('source', { src: './video/develo.mp4', type: 'video/mp4' }), h('track', { kind: 'captions', src: './video/develo.vtt', srclang: 'en', label: 'English' }), 'This browser cannot play the video.') as HTMLVideoElement
   const play = (at: number) => { film.currentTime = at; void film.play().catch(() => undefined); film.scrollIntoView({ block: 'center' }) }
   const parts = h('ol', { class: 'film-parts' }, ...chapters.parts.map(c => h('li', {}, h('button', { type: 'button', click: () => play(c.at) }, h('b', {}, clock(c.at)), h('span', {}, c.name)))))
-  return { title: 'Video', hero: hero('ink', h('h1', {}, 'What Develo does'), h('p', { class: 'lead' }, `A ${VIDEO_MINUTES}-minute video of the main pages, with a made-up rider.`)),
-    body: [film, h('section', {}, h('h2', {}, 'Parts of the video'), parts), h('div', { class: 'own-buttons' }, h('a', { class: 'button', href: go('welcome') }, 'Choose a made-up rider'), h('a', { class: 'button quiet', href: go('your-rides') }, 'Use your own rides'))] }
+  return { title: 'Help', hero: hero('ink', h('h1', {}, 'Help'), h('p', { class: 'lead' }, `This ${VIDEO_MINUTES}-minute video shows what Develo does and how to use it.`)),
+    body: [film, h('section', {}, h('h2', {}, 'Parts of the video'), parts), h('section', {}, h('h2', {}, 'More help'), h('dl', { class: 'film-help' },
+      h('dt', {}, h('button', { type: 'button', class: 'more', click: startTour }, 'Take the tour')), h('dd', {}, 'About a minute through the main pages, one part at a time.'),
+      h('dt', {}, 'Question marks'), h('dd', {}, 'Many headings have a “?” next to them. Select it for an explanation.'),
+      h('dt', {}, 'Rules of the plan'), h('dd', {}, 'On ', h('a', { href: go('plan') }, 'Plan'), ', open “How the plan works” under Plan settings.'),
+      h('dt', {}, 'Riders to try'), h('dd', {}, h('a', { href: go('welcome') }, 'Choose a made-up rider'), ' to look around without your own rides.'),
+      h('dt', {}, 'Your data'), h('dd', {}, 'The ', h('a', { href: './privacy.html' }, 'privacy page'), ' explains what is kept and has an address for questions.')))] }
 }

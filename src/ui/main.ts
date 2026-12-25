@@ -60,9 +60,9 @@ function navigation(here: string) {
   if (!phone.matches) return h('nav', { 'aria-label': 'Pages' }, ...PAGES.map(([key, name]) => link(key, name)))
 
   const more = PAGES.filter(([key]) => !['now', 'plan', 'better'].includes(key))
-  const inside = more.some(([key]) => key === here)
+  const inside = here === 'video' || more.some(([key]) => key === here)
   const panel = h('div', { id: 'explore-links', hidden: true, click: () => { show(false); button.focus({ preventScroll: true }) } },
-    ...more.map(([key, name]) => link(key, name)))
+    ...more.map(([key, name]) => link(key, name)), link('video', 'Help and video'))
   const button = h('button', {
     id: 'explore', type: 'button', 'aria-controls': panel.id, 'aria-expanded': 'false',
     class: inside ? 'current' : undefined, 'aria-current': inside && 'true',
@@ -122,7 +122,8 @@ function riderMenu() {
     showRider(sources.find(s => s.id === id)!)
   } }, ...sources.map(s => h('option', { value: s.id, selected: s === p }, s.own ? s.label : `Demo: ${s.label.toLowerCase()}`)), h('option', { value: ADD }, sources[0]!.own ? 'Add rides' : 'Your own rides')))
 }
-const settingsWay = (page: string) => h('a', { class: 'settings-way', href: '#/settings', 'aria-current': page === 'settings' && 'page' }, gear(), 'Settings')
+const settingsWay = (page: string) => h('span', { class: 'header-ways' }, !phone.matches && h('a', { class: 'settings-way', href: '#/video', 'aria-current': page === 'video' && 'page' }, 'Help'),
+  h('a', { class: 'settings-way', href: '#/settings', 'aria-current': page === 'settings' && 'page' }, gear(), 'Settings'))
 const headerOf = (rider: HTMLElement | false, settings: HTMLElement, menu: HTMLElement) => h('header', {}, h('div', { class: 'wrap' }, h('a', { class: 'brand', href: state.source.own ? '#/now' : '#/welcome' }, 'develo'), ...(phone.matches ? [rider, settings, menu] : [menu, rider, settings])))
 
 /** The header while the kept rides are read. The words come only when that takes long enough to be noticed. */
@@ -142,7 +143,7 @@ function readFirst(page: string) {
 function footerFor(page: string) {
   const p = state.source, about = page === 'welcome' || page === 'video' ? 'The riders on this page and their rides are made up.' : page === 'your-rides' ? 'Your rides are kept in this browser and are not sent to Develo.'
     : !p.own ? `This rider and their rides are made up. ${p.about}` : own.shown.length ? `Your rides are kept in this browser and are not sent to Develo. ${p.about}` : `These rides were read from files on this computer. ${p.about}`
-  return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('button', { type: 'button', class: 'tour-link', click: startTour }, 'Tour'), ' · ', h('a', { href: '#/video' }, 'Video'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
+  return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('button', { type: 'button', class: 'tour-link', click: startTour }, 'Tour'), ' · ', h('a', { href: '#/video' }, 'Help and video'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
 }
 
 const withLink = (l: Line, attrs = {}) => [l.text, ' ', h('a', { href: go(l.to), ...attrs }, l.link)]
