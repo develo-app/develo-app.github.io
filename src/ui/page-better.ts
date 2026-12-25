@@ -5,6 +5,7 @@ import { AGAINST, day, explain, firstAnswer, firstPossibleLook, likelyRange, loo
 import { chart, dates, PERIOD } from './chart.ts'
 import { h } from './dom.ts'
 import { daysBetween, watts } from './format.ts'
+import { gainText, shareFitness } from './fitness-picture.ts'
 import { durabilityPart } from './durability.ts'
 import { kjText, lateWork } from './late-work.ts'
 import { below, kinds, low, nameOf, ORDER, round, setting, settled, SHORT_NAME, standing, statusOf, tested, whatOf, yearChange, type Key, type Kind, type Side } from './dimensions.ts'
@@ -159,7 +160,7 @@ export function betterPage(width: number, render: () => void): Page {
   const inner = Math.floor(width > 980 ? (width - 28) / 2 - 50 : width > 700 ? width - 50 : width - 34), cols = width > 980 ? 6 : width > 700 ? 3 : 2, small = (width - (cols - 1) * 12) / cols - 28
   const group = (title: string, keys: Key[]) => h('section', { class: 'better-group' }, h('h3', {}, title), h('div', {}, ...all.filter(k => keys.includes(k.key)).map(k => block(k, r, inner, t0, t1))))
   return { title: 'Fitness progress', hero: hero('ink', h('div', { class: 'fp-heading' }, h('div', {}, h('p', { class: 'hero-kicker' }, 'Fitness progress'), h('h1', {}, answerTitle(r)), h('p', { class: 'lead' }, answerText(r, today))),
-      h('a', { href: go('better/profile'), class: 'fp-link' }, 'Fitness profile →'))), body: [
+      h('div', { class: 'better-links' }, r && gainText(r, true) && h('button', { type: 'button', class: 'fp-link', id: 'share-fitness', click: () => shareFitness(r) }, 'Share'), h('a', { href: go('better/profile'), class: 'fp-link' }, 'Fitness profile →')))), body: [
     r ? h('section', {}, headed('Steady power by week', { links: [['Every week and ride', 'better/easy']], help: [
       h('p', {}, `This is your power at ${r.hrRef} bpm, from the steady 3-minute stretches of your rides. More watts at the same heart rate usually mean better fitness.`),
       h('p', {}, `The comparison is updated every four weeks, because checking more often would make false alarms more likely. The next update is on ${day(lookDate(r.nextLook), true)}.`)] }),

@@ -11,6 +11,8 @@ import { along } from './climb3d-road.ts'
 import { dash, gapLabel, percent } from './climb-dash.ts'
 import { rememberReplay, replayFor } from './replay-settings.ts'
 import { climbMap } from './climb-map.ts'
+import { average, rise, shareClimb } from './climb-picture.ts'
+import { shareIcon } from './share.ts'
 import { landCredits, landLine, placeLine } from './climb-land.ts'
 import { player, type Attempt as Played } from './climb-play.ts'
 import { climb3d } from './climb3d.ts'
@@ -24,7 +26,7 @@ import { fastest, loaded, nameClimb, presentTime, state } from './state.ts'
 import type { Road } from './state.ts'
 
 type Time = Road['times'][number]
-const long = (r: Road) => distance(r.climb.meters), rise = (r: Road) => r.climb.detail!.meters.at(-1)! - r.climb.detail!.meters[0]!, average = (r: Road) => 100 * rise(r) / r.climb.meters, gain = (r: Road) => r.climb.gain
+const long = (r: Road) => distance(r.climb.meters), gain = (r: Road) => r.climb.gain
 const behind = (r: Road) => r.times[0]!.climb.secs / fastest(r).climb.secs - 1
 
 export const titleOf = (r: Road) => r.name
@@ -361,14 +363,15 @@ export function climbPage(id: string, width: number, render: () => void, first =
       }
       const expand = h('button', { type: 'button', class: 'climbs-enlarge', click: () => {
         replay.large = !big; save(); road()
-        picture.querySelector<HTMLElement>('.climbs-enlarge')?.focus({ preventScroll: true })
+        picture.querySelector<HTMLElement>('.climbs-enlarge:not(.climbs-send)')?.focus({ preventScroll: true })
       } }, big ? 'Smaller' : 'Enlarge')
       const toggle = pills<'space' | 'above'>('Picture of the road', space ? 'space' : 'above', [['space', '3D'], ['above', 'Map']], k => {
         if (k === replay.view) return
         replay.view = k; save(); road()
         picture.querySelector<HTMLElement>('.pills [aria-pressed=true]')?.focus({ preventScroll: true })
       })
-      tools.append(unavailable ? h('span', { class: 'note' }, 'Map view · 3D unavailable') : toggle, ...(space ? space.tools : []), expand)
+      const send = h('button', { type: 'button', class: 'climbs-enlarge climbs-send', 'aria-label': 'Share', click: () => shareClimb(r!, find(duel.a)!) }, shareIcon(), h('span', {}, 'Share'))
+      tools.append(unavailable ? h('span', { class: 'note' }, 'Map view · 3D unavailable') : toggle, ...(space ? space.tools : []), send, expand)
       picture.replaceChildren(...(land ? [land] : []), tools, h('div', { class: 'climbs-space' }, space || above!.el), ...(land ? landCredits() : []), ...impact)
     }
     road()

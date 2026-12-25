@@ -9,7 +9,7 @@ import { along, aside, buildRoad, clamp, eyeOf, fit, hidden, mix, mixOrbit, mixV
 import type { Frame, Orbit, Pose, Road3, Track, Vec } from './climb3d-road.ts'
 import type { Stage } from './climb3d-scene.ts'
 import { areaAround, beyond, type Name } from '../calc/land.ts'
-import { behindLand, liftOver, realRelief, type RealRelief } from './climb-terrain.ts'
+import { behindLand, liftOver, openView, realRelief, type RealRelief } from './climb-terrain.ts'
 import { awayTag, landAllowed, landFor, nameTag, paintMap, whereFor } from './land.ts'
 import { h } from './dom.ts'
 import { shade } from './draw-climb.ts'
@@ -107,10 +107,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
   const pointOf = (l: Label): Vec => l.spot ?? placeOn(r, l.share)
   /** Turns the camera high enough to see most of the road over the hills in front of it. */
   function outlook(f: Frame): Orbit {
-    const flat = fit(r, best!.turn, best!.tilt, FOV, f); if (!real || !replay.terrain) return flat
-    const some = r.few.filter((_, i) => i % 6 === 0); let top = flat, most = -1
-    for (const turn of [0, .5, -.5, 1, -1]) for (let tilt = best!.tilt; tilt < 1.12; tilt += .08) { const o = fit(r, best!.turn + turn, tilt, FOV, f), at = poseOf(o, FOV).at, seen = some.filter(p => !behindLand(real!.ground, at, [p[0], p[1] + .5, p[2]])).length / some.length - Math.abs(turn) * .06 - (tilt - best!.tilt) * .22; if (seen > most + 1e-6) { most = seen; top = o } }
-    return top
+    return real && replay.terrain ? openView(r, real.ground, best!, FOV, f) : fit(r, best!.turn, best!.tilt, FOV, f)
   }
   function refit() {
     if (!frameNow || !best) return; home = outlook(frameNow); stage?.sunFrom(home.turn)

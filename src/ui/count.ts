@@ -3,7 +3,7 @@
 import { COUNTER, SITE } from '../connect/services.ts'
 
 const PAGES = ['welcome', 'now', 'rides', 'ride', 'workouts', 'climbs', 'climb', 'plan', 'better', 'replay', 'your-rides', 'settings', 'video'] as const
-export type Step = 'connected' | 'files opened' | 'made-up rider' | 'shared' | 'video played' | 'calendar on' | 'real terrain on' | 'email'
+export type Step = 'connected' | 'files opened' | 'made-up rider' | 'shared' | 'video played' | 'calendar on' | 'real terrain on' | 'email' | 'climb picture' | 'fitness picture'
 const OFF = 'develo.noCount'
 export const countOff = () => { try { return localStorage.getItem(OFF) === '1' } catch { return false } }
 export const setCountOff = (off: boolean) => { try { if (off) localStorage.setItem(OFF, '1'); else localStorage.removeItem(OFF); return true } catch { return false } }

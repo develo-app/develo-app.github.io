@@ -1,7 +1,7 @@
 // Illustrative relief. Only the road itself has measured elevations. Construct a
 // surface in local coordinates, keeping a clear corridor below the road deck.
 import { onGrid } from '../calc/land.ts'
-import { clamp, ease, type Road3, type Vec } from './climb3d-road.ts'
+import { clamp, ease, fit, poseOf, type Frame, type Orbit, type Road3, type Vec } from './climb3d-road.ts'
 import type { Land } from './land.ts'
 
 // A deterministic field gives the same spurs and hollows after rotating or resizing.
@@ -82,4 +82,10 @@ export function behindLand(ground: (x: number, z: number) => number, at: Vec, p:
 /** The height the camera needs, so that it stays above the land and still sees the point it looks at. */
 export function liftOver(ground: (x: number, z: number) => number, at: Vec, to: Vec): number {
   let y = Math.max(at[1], ground(at[0], at[2]) + 2.5); for (let i = 1; i < 30; i++) { const t = i / 36, h = ground(at[0] + (to[0] - at[0]) * t, at[2] + (to[2] - at[2]) * t) + .7; if (Number.isFinite(h)) y = Math.max(y, (h - to[1] * t) / (1 - t)) } return Math.min(y, at[1] + 70)
+}
+/** The view from which most of the road can be seen over the hills in front of it. */
+export function openView(r: Road3, ground: RealRelief['ground'], best: Orbit, fov: number, f: Frame): Orbit {
+  const some = r.few.filter((_, i) => i % 6 === 0); let top = fit(r, best.turn, best.tilt, fov, f), most = -1
+  for (const turn of [0, .5, -.5, 1, -1]) for (let tilt = best.tilt; tilt < 1.12; tilt += .08) { const o = fit(r, best.turn + turn, tilt, fov, f), at = poseOf(o, fov).at, seen = some.filter(p => !behindLand(ground, at, [p[0], p[1] + .5, p[2]])).length / some.length - Math.abs(turn) * .06 - (tilt - best.tilt) * .22; if (seen > most + 1e-6) { most = seen; top = o } }
+  return top
 }

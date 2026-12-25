@@ -22,6 +22,6 @@ export function videoPage(): Page {
       h('dt', {}, 'Question marks'), h('dd', {}, 'Many headings have a “?” next to them. Select it for an explanation.'),
       h('dt', {}, 'Rules of the plan'), h('dd', {}, 'On ', h('a', { href: go('plan') }, 'Plan'), ', open “How the plan works” under Plan settings.'),
       h('dt', {}, 'Riders to try'), h('dd', {}, h('a', { href: go('welcome') }, 'Choose a made-up rider'), ' to look around without your own rides.'),
-      h('dt', {}, shareButton()), h('dd', {}, 'Send the link to someone who would like Develo.'),
+      h('dt', {}, shareButton()), h('dd', {}, 'Send the link to someone who would like Develo. To share a picture, use Share on a climb or on ', h('a', { href: go('better') }, 'Fitness progress'), '.'),
       h('dt', {}, 'Your data'), h('dd', {}, 'The ', h('a', { href: './privacy.html' }, 'privacy page'), ' explains what is kept and has an address for questions.')))] }
 }
