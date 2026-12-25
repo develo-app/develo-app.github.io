@@ -38,22 +38,31 @@ export const footOf = (g: Grid, c: Climb): number => { const v = c.detail!.road.
 
 const inside = (a: Area, p: Point) => p[0] > a.south && p[0] < a.north && p[1] > a.west && p[1] < a.east
 const placeIn = (t: Shapes, extent: number, x: number, y: number): Point => [latAt(t.y + y / extent, t.z), lngAt(t.x + x / extent, t.z)]
-const said = (tags: Record<string, unknown>) => String(tags['name:latin'] ?? tags.name ?? '').trim()
+const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}\p{S}\p{M}]+$/u
+/** Languages written in other letters. Their readers get the names as they are on the signs. */
+const OTHER = new Set(['ar', 'be', 'bg', 'bn', 'el', 'fa', 'he', 'hi', 'hy', 'ja', 'ka', 'kk', 'ko', 'mk', 'mr', 'ne', 'ru', 'sr', 'ta', 'te', 'th', 'uk', 'ur', 'zh'])
+export const readable = (text: string, lang: string) => OTHER.has(lang) || LATIN.test(text)
+/** A name the reader can read, or the local one when the map has no other. */
+export function nameIn(tags: Record<string, unknown>, lang = 'en'): string {
+  const all = [tags[`name:${lang}`], ...(OTHER.has(lang) ? [] : [tags['name:latin'], tags['name:en'], tags.name_en, tags.name_int]), tags.name].filter((v): v is string => typeof v === 'string' && v.trim() !== '').map(v => v.trim())
+  return all.find(v => v.length <= 40 && readable(v, lang)) ?? String(tags.name ?? all[0] ?? '').trim()
+}
 const TOWNS: Record<string, number> = { city: 0, town: 1, village: 2, suburb: 3, hamlet: 3, quarter: 5, neighbourhood: 6, isolated_dwelling: 7, locality: 7 }, ROADS: Record<string, number> = { motorway: 0, trunk: 1, primary: 1, secondary: 2, tertiary: 3, minor: 5 }
 
 /** The names in the area. A name that comes in several pieces is shown once, at the piece nearest to the road. */
-export function namesIn(tiles: readonly Shapes[], area: Area, road: readonly (readonly number[])[]): Name[] {
+export function namesIn(tiles: readonly Shapes[], area: Area, road: readonly (readonly number[])[], lang = 'en'): Name[] {
   const found = new Map<string, Name & { far: number }>(), few = road.filter((_, i) => i % Math.max(1, Math.floor(road.length / 40)) === 0), far = (p: Point) => Math.min(...few.map(q => apart(p, [q[0]!, q[1]!])))
   const add = (n: Name) => { if (!n.text || n.text.length > 40 || !inside(area, n.at)) return; const key = `${n.kind}|${n.text}`, d = far(n.at), had = found.get(key); if (!had || d < had.far) found.set(key, { ...n, far: d }) }
   for (const t of tiles) for (const [layer, { extent, features }] of Object.entries(t.layers)) for (const f of features) {
-    const p = f.rings[0]?.[0]; if (!p) continue; const text = said(f.tags), kind = String(f.tags.class ?? '')
+    const p = f.rings[0]?.[0]; if (!p) continue; const text = nameIn(f.tags, lang), kind = String(f.tags.class ?? '')
     if (layer === 'place' && kind in TOWNS) add({ text, kind: 'town', rank: TOWNS[kind]!, at: placeIn(t, extent, ...p) })
     else if (layer === 'mountain_peak') add({ text, kind: 'peak', rank: Number(f.tags.rank ?? 5) / 5, at: placeIn(t, extent, ...p), up: typeof f.tags.ele === 'number' ? f.tags.ele : undefined })
     else if (layer === 'water_name' && f.type === 1) add({ text, kind: 'water', rank: kind === 'lake' ? 1 : 2, at: placeIn(t, extent, ...p) })
     else if (layer === 'waterway' && f.type === 2 && (kind === 'river' || kind === 'stream')) { const line = f.rings[0]!; add({ text, kind: 'water', rank: kind === 'river' ? 1 : 4, at: placeIn(t, extent, ...line[line.length >> 1]!) }) }
     else if (layer === 'transportation_name' && f.type === 2 && kind in ROADS) for (const line of f.rings) add({ text: text || String(f.tags.ref ?? ''), kind: 'road', rank: ROADS[kind]!, at: placeIn(t, extent, ...line[line.length >> 1]!) })
   }
-  return [...found.values()].sort((a, b) => a.rank - b.rank || a.far - b.far)
+  // Names in letters the reader does not know come last.
+  return [...found.values()].map(n => readable(n.text, lang) ? n : { ...n, rank: n.rank + 4 }).sort((a, b) => a.rank - b.rank || a.far - b.far)
 }
 
 /** Meters from a place to a line of a tile. */
@@ -62,24 +71,37 @@ function toLine(t: Shapes, extent: number, line: readonly (readonly [number, num
   for (let i = 1; i < line.length; i++) { const a = line[i - 1]!, b = line[i]!, ex = b[0] - a[0], ey = b[1] - a[1], s = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1))); near = Math.min(near, Math.hypot(a[0] + ex * s - x, a[1] + ey * s - y)) }
   return near * k
 }
-export interface Where { road: string; pass: string; town: string; /** Meters from the climb. */ away: number }
+export interface Town { text: string; at: Point; /** Meters from the climb. */ away: number }
+export interface Where { road: string; pass: string; /** The nearest place with a name the reader can read. */ town: string; /** Meters from the climb. */ away: number; /** Up to two larger towns or cities farther off, the nearer one first. */ larger: Town[] }
 const NO_ROAD = new Set(['aerialway', 'ferry', 'rail', 'transit'])
-/** The road most of the climb follows, a pass or peak at its top, and the nearest town. `wide` holds the towns farther away. */
-export function whereIs(near: readonly Shapes[], wide: readonly Shapes[], c: Climb): Where {
+/** The road most of the climb follows, a pass or peak at its top, and the towns around it. `wide` holds the towns near it, and `far` the larger ones. */
+export function whereIs(near: readonly Shapes[], wide: readonly Shapes[], c: Climb, far: readonly Shapes[] = [], lang = 'en'): Where {
   const road = c.detail!.road, few = Array.from({ length: 40 }, (_, i) => road[Math.round(i / 39 * (road.length - 1))]!), names = new Map<string, number>(), numbers = new Map<string, number>()
   for (const q of few) {
     const p: Point = [q[0], q[1]]; let best: Record<string, unknown> | null = null, least = 35
     for (const t of near) { const l = t.layers.transportation_name; if (!l) continue; const u = tileX(p[1], t.z) - t.x, v = tileY(p[0], t.z) - t.y; if (u < -.02 || u > 1.02 || v < -.02 || v > 1.02) continue
       for (const f of l.features) if (f.type === 2 && !NO_ROAD.has(String(f.tags.class))) { for (const line of f.rings) { const d = toLine(t, l.extent, line, p); if (d < least) { least = d; best = f.tags } } } }
-    if (best) for (const [all, text] of [[names, said(best)], [numbers, String((best as Record<string, unknown>).ref ?? '')]] as const) if (text) all.set(text, (all.get(text) ?? 0) + 1)
+    if (best) for (const [all, text] of [[names, nameIn(best, lang)], [numbers, String((best as Record<string, unknown>).ref ?? '')]] as const) if (text) all.set(text, (all.get(text) ?? 0) + 1)
   }
   // A long climb can change its name in every village and keep its number.
-  const most = (all: Map<string, number>) => { const [text = '', count = 0] = [...all].sort((a, b) => b[1] - a[1])[0] ?? []; return count >= 16 ? text : '' }, top: Point = [road.at(-1)![0], road.at(-1)![1]]
-  const spots = (tiles: readonly Shapes[], layer: string) => tiles.flatMap(t => (t.layers[layer]?.features ?? []).flatMap(f => f.rings[0]?.[0] && said(f.tags) ? [{ text: said(f.tags), kind: String(f.tags.class ?? ''), at: placeIn(t, t.layers[layer]!.extent, ...f.rings[0]![0]!) }] : []))
+  const most = (all: Map<string, number>) => { const [text = '', count = 0] = [...all].sort((a, b) => b[1] - a[1])[0] ?? []; return count >= 16 && readable(text, lang) ? text : '' }, top: Point = [road.at(-1)![0], road.at(-1)![1]]
+  const spots = (tiles: readonly Shapes[], layer: string) => tiles.flatMap(t => (t.layers[layer]?.features ?? []).flatMap(f => f.rings[0]?.[0] && readable(nameIn(f.tags, lang), lang) && nameIn(f.tags, lang) ? [{ text: nameIn(f.tags, lang), kind: String(f.tags.class ?? ''), size: Number(f.tags.rank ?? 20), at: placeIn(t, t.layers[layer]!.extent, ...f.rings[0]![0]!) }] : []))
   const pass = spots(near, 'mountain_peak').map(p => ({ ...p, d: apart(p.at, top) })).filter(p => p.d < 350).sort((a, b) => a.d - b.d)[0]
+  const off = (p: Point) => Math.min(...few.map(q => apart(p, [q[0], q[1]])))
   // A town a little farther away says more than a hamlet next to the road.
-  const towns = spots([...wide, ...near], 'place').filter(p => (TOWNS[p.kind] ?? 9) <= 3).map(p => ({ ...p, d: Math.min(...few.map(q => apart(p.at, [q[0], q[1]]))) })).sort((a, b) => a.d + 900 * TOWNS[a.kind]! - b.d - 900 * TOWNS[b.kind]!)
-  return { road: most(names) || most(numbers), pass: pass?.text ?? '', town: towns[0]?.text ?? '', away: towns[0]?.d ?? NaN }
+  const towns = spots([...wide, ...near], 'place').filter(p => (TOWNS[p.kind] ?? 9) <= 3).map(p => ({ ...p, d: off(p.at) })).sort((a, b) => a.d + 1000 * TOWNS[a.kind]! - b.d - 1000 * TOWNS[b.kind]!), town = towns[0]
+  // Of the larger ones, first the one that is close for its size, then one that more people know. The map ranks big cities with small numbers.
+  const big = spots(far, 'place').filter(p => p.kind === 'city' || p.kind === 'town').map(p => ({ text: p.text, at: p.at, size: p.size, away: off(p.at) })).filter((p, i, all) => p.text !== town?.text && p.away < 120000 && all.findIndex(v => v.text === p.text) === i)
+  const first = [...big].sort((a, b) => a.away + 3000 * a.size - b.away - 3000 * b.size)[0], second = first && big.filter(p => p !== first && p.size <= Math.min(8, first.size - 2)).sort((a, b) => a.away + 6000 * a.size - b.away - 6000 * b.size)[0]
+  return { road: most(names) || most(numbers), pass: pass?.text ?? '', town: town?.text ?? '', away: town?.d ?? NaN, larger: [first, second].filter(v => !!v).map(({ text, at, away }) => ({ text, at, away })) }
+}
+/** The larger towns that lie outside the map, at its edge in their direction, with their distance. */
+export function beyond(w: Where, area: Area): (Town & { edge: Point })[] {
+  const mid: Point = [(area.south + area.north) / 2, (area.west + area.east) / 2], half = [(area.north - area.south) / 2, (area.east - area.west) / 2] as const
+  return w.larger.filter(t => !inside(area, t.at)).map(t => { const dy = (t.at[0] - mid[0]) / half[0], dx = (t.at[1] - mid[1]) / half[1], k = .74 / Math.max(Math.abs(dx), Math.abs(dy)); return { ...t, edge: [mid[0] + dy * k * half[0], mid[1] + dx * k * half[1]] as Point } })
 }
 /** A name for a climb the rider has not named, such as "Hill Road near Springfield". Empty when the map says too little. */
-export const suggestedName = (w: Where) => { const what = w.pass || w.road; return (what && w.town && what !== w.town && w.away < 15000 ? `${what} near ${w.town}` : what || (w.town && w.away < 6000 ? `Climb near ${w.town}` : '')).slice(0, 60) }
+export const suggestedName = (w: Where) => {
+  const what = w.pass || w.road, near = w.town && w.away < 15000 ? w.town : w.larger[0]?.text ?? ''
+  return (what && near && what !== near ? `${what} near ${near}` : what || (near && (w.town ? w.away < 6000 : true) ? `Climb near ${near}` : '')).slice(0, 60)
+}

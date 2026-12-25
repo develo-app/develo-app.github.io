@@ -1,8 +1,9 @@
 // What a ride's page shows, worked out once when the ride is read.
-import { addDetail, findClimbs, terrainOf, type Climb, type Terrain } from './climbs.ts'
+import { addDetail, findClimbs, joinLong, terrainOf, type Climb, type Terrain } from './climbs.ts'
 import { enduranceTrace } from './endurance.ts'
 import { extraOf, finePower, pack, spreadOf, type Extra } from './lines.ts'
 import { joinTimed } from './places.ts'
+import { trackOf, type Track } from './track.ts'
 import { average, finite, mean, roundEven } from './stats.ts'
 import type { Stream } from './windows.ts'
 import { findWorkout, type Workout } from './workouts.ts'
@@ -13,7 +14,7 @@ export interface Effort { secs: number; watts: number; start: number }
 export interface Trace {
   /** Paired power and heart-rate averages for complete 30-second bins. */
   endurance?: string
-  step: number; watts: number[]; hr: number[]; feet: number[]; /** Only the lines this ride has. */ more?: Extra; /** Power every 5 seconds, packed. */ fine?: string; /** Power of every second, packed. Only for workouts with repeats of up to 90 seconds. */ sharp?: string; /** The highest recorded point, in feet. */ high?: number }
+  step: number; watts: number[]; hr: number[]; feet: number[]; /** Only the lines this ride has. */ more?: Extra; /** Power every 5 seconds, packed. */ fine?: string; /** Power of every second, packed. Only for workouts with repeats of up to 90 seconds. */ sharp?: string; /** The highest recorded point, in feet. */ high?: number; /** Where the ride went. */ track?: Track }
 export interface Facts { secs: number; /** Seconds with 30 s power above the threshold passed in. */ above: number; watts: number; np: number; hr: number; kj: number; miles: number; efforts: Effort[]; sprintBests?: Effort[]; workout: Workout | null; climbs: Climb[]; terrain: Terrain[]; trace: Trace; /** Seconds at each watt, see spreadOf(). */ spread?: string; /** Best 5 minutes after much work; `kj` is the work done before it. Null when the ride was too short, or the threshold is not known. */ late: Late | null }
 export interface Late { watts: number; start: number; kj: number }
 /** Work that has to come first: 4 kJ for each watt of threshold power, to the nearest 50 kJ. */
@@ -52,9 +53,9 @@ export interface Basics { secs: number; hr: number; miles: number; climbs: Climb
 type Read = Stream & { indoor?: boolean }
 function roadOf(s: Read, watts: ArrayLike<number>) {
   const n = watts.length, step = Math.max(5, Math.ceil(n / 260)), none = new Float64Array(n).fill(NaN), route = { watts, hr: s.hr, meters: s.meters ?? none, altitude: s.altitude ?? none, lat: s.lat, lng: s.lng, clock: s.clock }
-  const climbs = (s.indoor ? joinTimed(route, findClimbs(route)) : findClimbs(route)).map(c => addDetail(route, c)), far = finite(route.meters), top = finite(route.altitude).reduce((a, v) => Math.max(a, v), -Infinity)
+  const way = trackOf(s.lat, s.lng, s.clock), climbs = (s.indoor ? joinTimed(route, findClimbs(route)) : joinLong(route, findClimbs(route))).map(c => addDetail(route, c)), far = finite(route.meters), top = finite(route.altitude).reduce((a, v) => Math.max(a, v), -Infinity)
   const thin = (x: ArrayLike<number>, k = 1) => Array.from({ length: Math.ceil(n / step) }, (_, i) => { const v = average(Array.from({ length: Math.min(step, n - i * step) }, (_, j) => x[i * step + j]!)); return Math.round(v * k) })
-  return { route, climbs, miles: far.length ? (far.at(-1)! - far[0]!) / 1609.344 : NaN, trace: { step, watts: thin(watts), hr: thin(s.hr), feet: thin(route.altitude, 3.28084), ...(Number.isFinite(top) ? { high: Math.round(top * 3.28084) } : {}), ...extraOf(s, n, step) } }
+  return { route, climbs, miles: far.length ? (far.at(-1)! - far[0]!) / 1609.344 : NaN, trace: { step, watts: thin(watts), hr: thin(s.hr), feet: thin(route.altitude, 3.28084), ...(Number.isFinite(top) ? { high: Math.round(top * 3.28084) } : {}), ...extraOf(s, n, step), ...(way ? { track: way } : {}) } }
 }
 export function basicsOf(s: Read): Basics {
   const n = Math.max(s.hr.length, s.meters?.length ?? 0, s.altitude?.length ?? 0), hr = Array.from({ length: n }, (_, i) => s.hr[i] ?? NaN), { climbs, miles, trace } = roadOf({ ...s, hr }, new Float64Array(n).fill(NaN))

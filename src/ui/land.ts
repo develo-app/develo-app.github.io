@@ -4,7 +4,7 @@ import type { Climb } from '../calc/climbs.ts'
 import { footOf, gridOf, namesIn, whereIs, type Grid, type Heights, type Name, type Shapes, type Where } from '../calc/land.ts'
 import { lngAt, latAt, metersOf, readPng, readTile, tilesIn, zoomFor, type Area, type Ring } from '../calc/tiles.ts'
 import { h } from './dom.ts'
-import { height } from './format.ts'
+import { distance, height } from './format.ts'
 import { settings } from './settings.ts'
 
 const HEIGHTS = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', SHAPES = 'https://tiles.openfreemap.org/planet'
@@ -30,6 +30,8 @@ const shapes = (t: { z: number; x: number; y: number }) => once(`s${t.z}/${t.x}/
   const address = (await edition()).replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)); return { ...t, layers: readTile(new Uint8Array(await (await ask(address)).arrayBuffer()), LAYERS) }
 })
 
+/** The first part of the language of this browser, such as "en". */
+export const language = () => (globalThis.navigator?.language ?? 'en').toLowerCase().split('-')[0]!
 export interface Land { grid: Grid; /** The foot of the climb above the sea, in meters. */ foot: number; names: Name[]; tiles: Shapes[] }
 export function landFor(area: Area, c: Climb, long = 260): Promise<Land> {
   return once(`land ${long} ${[area.south, area.west, area.north, area.east].map(v => v.toFixed(4)).join()} ${c.detail!.road.length}`, async () => {
@@ -38,13 +40,13 @@ export function landFor(area: Area, c: Climb, long = 260): Promise<Land> {
     // The elevation tiles go on below the sea.
     if (s.some(t => t.layers.water?.features.some(f => f.tags.class === 'ocean'))) grid.meters.forEach((v, i) => { if (v < 0) grid.meters[i] = 0 })
     const foot = footOf(grid, c); if (!Number.isFinite(foot) || grid.meters.some(v => !Number.isFinite(v))) throw new Error('no elevations')
-    return { grid, foot, names: namesIn(s, area, c.detail!.road), tiles: s }
+    return { grid, foot, names: namesIn(s, area, c.detail!.road, language()), tiles: s }
   })
 }
 /** Where a climb is, in words. It takes one or two small tiles. */
 export function whereFor(c: Climb): Promise<Where> {
   const road = c.detail!.road, lat = road.map(p => p[0]), lng = road.map(p => p[1]), area: Area = { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) }, m = { south: area.south - .03, north: area.north + .03, west: area.west - .04, east: area.east + .04 }
-  return once(`where ${lat[0]},${lng[0]},${lat.at(-1)},${lng.at(-1)}`, async () => { const [near, wide] = await Promise.all([Promise.all(tilesIn(area, zoomFor(area, 1.6, 14)).map(shapes)), Promise.all(tilesIn(m, zoomFor(m, 1, 11)).map(shapes))]); return whereIs(near, wide, c) })
+  return once(`where ${lat[0]},${lng[0]},${lat.at(-1)},${lng.at(-1)}`, async () => { const f = { south: area.south - .7, north: area.north + .7, west: area.west - .9, east: area.east + .9 }, [near, wide, far] = await Promise.all([Promise.all(tilesIn(area, zoomFor(area, 1.6, 14)).map(shapes)), Promise.all(tilesIn(m, zoomFor(m, 1, 11)).map(shapes)), Promise.all(tilesIn(f, zoomFor(f, 1.4, 8)).map(shapes))]); return whereIs(near, wide, c, far, language()) })
 }
 
 // ---- painting ----
@@ -94,3 +96,6 @@ export function paintRelief(land: Land, top: number, dark: boolean): HTMLCanvasE
 
 /** A name on the map. */
 export const nameTag = (n: Name) => h('div', { class: `land-name ${n.kind}` }, h('span', {}, n.text, n.up !== undefined && h('small', {}, ` ${height(n.up)}`)))
+
+/** A larger town outside the map, with how far it is. */
+export const awayTag = (t: { text: string; away: number }) => h('div', { class: 'land-name away' }, h('span', {}, t.text, h('small', {}, ` ${distance(t.away, 0)}`)))

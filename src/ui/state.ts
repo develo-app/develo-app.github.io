@@ -3,7 +3,7 @@ import { asRidden } from '../calc/planned.ts'
 import { firstPartOf, sameRoad, type Climb } from '../calc/climbs.ts'
 import { evaluate, summarize, type Comparison, type Result, type RideSummary } from '../calc/evaluate.ts'
 import { withoutCopies, withoutSpikes } from '../calc/clean.ts'
-import { shareGates } from '../calc/fair.ts'
+import { allAttempts } from '../calc/attempts.ts'
 import { timedClimb, timedMiss, worldOf } from '../calc/places.ts'
 import { groupBy } from '../calc/stats.ts'
 import { titlesOf } from './climb-names.ts'
@@ -14,7 +14,7 @@ import { climbNames, meterOf, raceMarks, riderSettings, saveClimbNames, saveRace
 import { demoClimbName, demoWeeks, ftpNow, localDate, RIDERS, type Rider } from '../demo.ts'
 
 /** One road, with every time it was ridden, newest first. */
-export interface Road { id: string; climb: Climb; indoor: boolean; where: string; name: string; named: boolean; /** Named from the list of timed climbs. */ timed?: boolean; /** The first part of a named climb. */ part?: boolean; times: { readonly id: string; ride: RideSummary; climb: Climb }[] }
+export interface Road { id: string; climb: Climb; indoor: boolean; where: string; name: string; named: boolean; /** Named from the list of timed climbs. */ timed?: boolean; /** The first part of a named climb. */ part?: boolean; /** Links to climbs that turned out to be this one. */ also?: string[]; times: { readonly id: string; ride: RideSummary; climb: Climb }[] }
 export interface Loaded { rides: RideSummary[]; result: Result | null; roads: Road[] }
 /** `ftp` is the threshold power in use: the rider's own when they entered one, otherwise `estimate`. `meterFound` is the date of a new meter that came with the rides. */
 export interface Source { id: string; label: string; about: string; /** Whether a ride came marked as a race, before the rider's own marks. */ asRecorded: (ride: string) => boolean; readonly ftp: number; estimate: number; today: string; own: boolean; /** Nothing in the rides gives an estimate, so `estimate` is only a number to begin with. */ guess?: boolean; meterFound?: string; archive?: Pick<LocalRides, 'rides' | 'missingDates' | 'meterScope' | 'rollingFtp'>; load: () => { rides: RideSummary[]; result: Result | null }; /** For a made-up rider, whose rides are worked out when they are first needed. */ demo?: Demo }
@@ -117,11 +117,9 @@ export function loaded(s = state.source): Loaded {
       if (r) r.times.push(time)
       else roads.push({ id: time.id, climb, indoor: ride.indoor, where: '', name: '', named: false, times: [time] })
     }
-    for (const r of roads) {
-      r.id = r.times.at(-1)!.id  // A new ride leaves the oldest attempt's link intact.
-      shareGates(r.times.map(t => t.climb))
-    }
-    labelAll(roads, s.own); v = { rides, result, roads }; cache.set(s.id, v)
+    const names = climbNames(), every = allAttempts(roads, rides, c => names.some(n => sameRoad(n.climb as Climb, c)))
+    for (const r of every) r.id = r.times.at(-1)!.id  // A new ride leaves the oldest attempt's link intact.
+    labelAll(every, s.own); v = { rides, result, roads: every }; cache.set(s.id, v)
   }
   return v
 }

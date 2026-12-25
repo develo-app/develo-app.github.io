@@ -53,6 +53,26 @@ export function findClimbs(r: Route): Climb[] {
   return out
 }
 
+/** A climb goes on after a flat stretch or a small dip, when that part is short for the climb and little height is lost in it. */
+export const JOIN = { share: 0.15, most: 1500, drop: 0.1 }
+export function joinLong(r: Route, climbs: readonly Climb[]): Climb[] {
+  const all = climbs.map(c => ({ start: c.start, end: c.end, gain: c.gain, one: c as Climb | null })), far = (i: number) => r.meters[i]!, up = (i: number) => r.altitude[i]!
+  for (;;) {
+    let best = -1, least = Infinity
+    for (let i = 0; i + 1 < all.length; i++) {
+      const a = all[i]!, b = all[i + 1]!, gap = far(b.start) - far(a.end), whole = far(b.end) - far(a.start); let low = Infinity; for (let k = a.end; k <= b.start; k++) if (up(k) < low) low = up(k)
+      if (gap >= 0 && gap <= Math.min(JOIN.most, JOIN.share * whole) && up(a.end) - low <= JOIN.drop * Math.min(a.gain, b.gain) && gap < least) { least = gap; best = i }
+    }
+    if (best < 0) break
+    const a = all[best]!, b = all[best + 1]!; all.splice(best, 2, { start: a.start, end: b.end, gain: Math.max(a.gain, b.gain, up(b.end) - up(a.start)), one: null })
+  }
+  return all.map(c => {
+    if (c.one) return c.one
+    const n = c.end - c.start + 1, at = (x: ArrayLike<number>) => Array.from({ length: n }, (_, i) => x[c.start + i]!), power = at(r.watts), meters = far(c.end) - far(c.start), low = up(c.start), rise = up(c.end) - low, x = at(r.meters), y = at(r.altitude), ok = x.map((v, i) => Number.isFinite(v) && Number.isFinite(y[i]!)), xs = x.filter((_, i) => ok[i]), ys = y.filter((_, i) => ok[i])
+    return { start: c.start, end: c.end, secs: elapsed(r, c.start, c.end), meters, gain: c.gain, watts: mean(power.some(Number.isFinite) ? power.map(v => Number.isFinite(v) ? v : 0) : [NaN]), hr: average(at(r.hr)), shape: [.25, .5, .75].map(k => (interpolate(xs, ys, far(c.start) + meters * k) - low) / rise) as Climb['shape'] }
+  })
+}
+
 /** Whether two climbs are the same road, by length, gain, and shape. Safe indoors, where a course never changes. */
 export const sameClimb = (a: Climb, b: Climb) => Math.abs(a.meters / b.meters - 1) <= 0.02 && Math.abs(a.gain / b.gain - 1) <= 0.02 && a.shape.every((v, i) => Math.abs(v - b.shape[i]!) <= 0.03)
 

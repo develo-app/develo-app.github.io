@@ -7,7 +7,7 @@ import { summarize, type Ride } from '../src/calc/evaluate.ts'
 import { CALCULATIONS } from '../src/store/version.ts'
 
 /** The version of the calculations, and the fingerprint of these summaries made with it. */
-const KNOWN = { version: 3, print: 'ae24d30f73f2222f' }
+const KNOWN = { version: 4, print: '9cb2024d75e04fbe' }
 
 /** `parts` are seconds and watts. Waves of different lengths take the place of chance. */
 function ride(id: string, parts: [number, number][], more: Partial<Ride> & { hilly?: boolean; noPower?: boolean } = {}): Ride {

@@ -8,9 +8,9 @@ import type { Attempt, Player } from './climb-play.ts'
 import { along, aside, buildRoad, clamp, eyeOf, fit, hidden, mix, mixOrbit, mixVec, overview, pick, placeOn, poseOf, project, sway, track, trackPose } from './climb3d-road.ts'
 import type { Frame, Orbit, Pose, Road3, Track, Vec } from './climb3d-road.ts'
 import type { Stage } from './climb3d-scene.ts'
-import { areaAround, type Name } from '../calc/land.ts'
+import { areaAround, beyond, type Name } from '../calc/land.ts'
 import { behindLand, liftOver, realRelief, type RealRelief } from './climb-terrain.ts'
-import { landAllowed, landFor, nameTag, paintMap } from './land.ts'
+import { awayTag, landAllowed, landFor, nameTag, paintMap, whereFor } from './land.ts'
 import { h } from './dom.ts'
 import { shade } from './draw-climb.ts'
 import { height as heightOf, inUnits, measure as unitsNow } from './format.ts'
@@ -64,7 +64,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
   })
   const measures = unitsNow(), rung = inUnits([50, 100, 200, 250, 500, 1000], [20, 50, 100, 200, 250, 500]).find(q => (Math.max(...up) - Math.min(...up)) * measures.high / q <= 9) ?? inUnits(2000, 1000)
   const note = h('span', { class: 'replay-caption' })
-  let real: RealRelief | null = null, names: Name[] = [], state = '', lifted = 0
+  let real: RealRelief | null = null, names: Name[] = [], far: ReturnType<typeof beyond> = [], state = '', lifted = 0
   function describe() {
     terrain.setAttribute('aria-pressed', String(replay.terrain))
     note.textContent = [!replay.terrain ? 'Road only' : real ? 'Real terrain' : state || 'Illustrative terrain', r.tall === 1 ? 'True scale' : `Heights × ${r.tall}`].join(' · ')
@@ -88,6 +88,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
     label('top', 1, 3, true, h('i', { class: 'climb3d-dots' }), h('b', {}, options.section ? 'End' : 'Top'), W > 570 ? options.foot === undefined ? ` ${heightOf(up.at(-1)! - up[0]!)} up` : ` ${heightOf(options.foot + up.at(-1)! - up[0]!)} · ${heightOf(up.at(-1)! - up[0]!)} up` : '')
     if (W > 490) label('start', 0, 4.5, true, h('b', {}, 'Start'), options.foot !== undefined && W > 570 ? ` ${heightOf(options.foot)}` : '')
     if (real && replay.terrain) {
+      for (const t of far) { const [x, z] = r.spot(...t.edge), stem = h('i', {}), box = h('div', { class: 'climb3d-label land away' }, awayTag(t).firstElementChild!, stem); layer.append(box); labels.push({ el: box, stem, share: 0, rank: 5.2, w: 0, h: 0, long: 12, side: 0, on: false, must: true, clearAt: 0, spot: [x, real.ground(x, z), z] }) }
       const most: Record<string, number> = W > 570 ? { town: 6, peak: 5, water: 4, road: 5 } : { town: 3, peak: 2, water: 1, road: 1 }, ranks = { town: 5.5, peak: 6, water: 8, road: 12 }
       for (const n of names) if (most[n.kind]!-- > 0) {
         const [x, z] = r.spot(...n.at), stem = h('i', {}), box = h('div', { class: `climb3d-label land ${n.kind}` }, nameTag(n).firstElementChild!, stem); layer.append(box)
@@ -123,6 +124,8 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
       real = realRelief(r, k); stage.land(real, paintMap(k, W < 600 ? 1024 : 2048)); options.foot = k.foot
       const { area } = k.grid, edge = (p: readonly [number, number]) => Math.max(Math.abs((p[0] - area.south) / (area.north - area.south) * 2 - 1), Math.abs((p[1] - area.west) / (area.east - area.west) * 2 - 1)); names = k.names.filter(n => edge(n.at) < .84)
       state = ''; relabel(); refit(); ui.update()
+      // The larger towns come from other tiles, and the land does not wait for them.
+      void whereFor(options.road).then(w => { if (gone) return; far = beyond(w, area); built = ''; relabel(); sort = true; wake() }, () => undefined)
     } catch { state = 'Illustrative terrain · The real one could not be loaded' }
     if (!gone) { describe(); sort = true; wake() }
   }

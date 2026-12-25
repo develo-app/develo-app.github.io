@@ -9,8 +9,22 @@ import { away } from './links.ts'
 
 export const mapCredits = () => ['Map: ', away('https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'), ', ', away('https://www.openmaptiles.org/', '© OpenMapTiles'), ', ', away('https://openfreemap.org', 'OpenFreeMap'), '. Elevation: ', away('https://github.com/tilezen/joerd/blob/master/docs/attribution.md', 'Terrain Tiles by Mapzen, USGS, and others'), '.']
 export function whereText(w: Where): string {
-  const near = w.town ? w.away < 1500 ? `near ${w.town}` : `about ${distance(w.away, 0)} from ${w.town}` : '', top = w.pass ? `, up to ${w.pass}` : ''
+  const off = (t: { text: string; away: number }) => t.away < 1500 ? `near ${t.text}` : `about ${distance(t.away, 0)} from ${t.text}`, towns = [...(w.town ? [{ text: w.town, away: w.away }] : []), ...w.larger]
+  // The nearest place comes first, and then the larger ones that more people know.
+  const near = towns.length ? [off(towns[0]!), ...towns.slice(1, 3).map((t, i) => i || towns[0]!.away >= 1500 ? `${distance(t.away, 0)} from ${t.text}` : off(t))].reduce((a, v, i, all) => a + (i ? i === all.length - 1 ? ' and ' : ', ' : '') + v, '') : '', top = w.pass ? `, up to ${w.pass}` : ''
   return w.road ? `On ${w.road}${near ? `, ${near}` : ''}${top}.` : near || w.pass ? `${near ? near[0]!.toUpperCase() + near.slice(1) : 'The road goes'}${top}.` : ''
+}
+/** Where a climb is, short enough for the list. */
+export function placeText(w: Where): string {
+  const what = w.pass || w.road, t = w.town && (w.away < 1500 || !w.larger[0]) ? { text: w.town, away: w.away } : w.larger[0], near = t ? t.away < 1500 ? `near ${t.text}` : `${distance(t.away, 0)} from ${t.text}` : ''
+  const text = [what, near].filter(Boolean).join(', '); return text && text[0]!.toUpperCase() + text.slice(1)
+}
+let watch: IntersectionObserver | undefined; const waiting = new WeakMap<Element, () => void>()
+/** The place of a climb in the list, looked up when its card comes on the screen. Null when the rider has not turned on real terrain. */
+export function placeLine(c: Climb): HTMLElement | null {
+  if (!landAllowed() || (c.detail?.road.length ?? 0) < 20) return null
+  const el = h('span', { class: 'climbs-place' }, ' '); waiting.set(el, () => void whereFor(c).then(w => { const text = placeText(w); if (text) el.textContent = text; else el.remove() }, () => el.remove()))
+  watch ??= new IntersectionObserver(all => { for (const v of all) if (v.isIntersecting) { watch!.unobserve(v.target); waiting.get(v.target)?.(); waiting.delete(v.target) } }, { rootMargin: '200px' }); watch.observe(el); return el
 }
 /** Who made the map. It stands below the picture. */
 export const landCredits = () => landAllowed() ? [h('p', { class: 'note land-credits' }, ...mapCredits())] : []
@@ -22,7 +36,7 @@ export function landLine(c: Climb, named: boolean, rename: (name: string) => voi
       void whereFor(c).then(w => { const said = whereText(w), name = suggestedName(w); if (said) text.replaceChildren(h('b', {}, said), ...(name && !named ? [' ', h('button', { type: 'button', class: 'more', click: () => rename(name) }, `Name it “${name}”`)] : [])) }, () => { text.remove() })
     } else if (settings().maps === false) box.replaceChildren(h('p', { class: 'note' }, 'The hills in this picture are drawn, not real. ', h('button', { type: 'button', class: 'more', id: 'land-yes', click: () => answer(true) }, 'Show the real terrain')))
     else box.replaceChildren(h('div', { class: 'land-ask', role: 'group', 'aria-label': 'Real terrain' }, h('div', {}, h('p', {}, h('b', {}, 'Would you like to see this climb on the real terrain?'), ' The map shows the hills, towns, peaks, water, and roads around it.'),
-      h('p', { class: 'note' }, 'Develo then loads maps from OpenFreeMap and Amazon Web Services. They can see your IP address and which area you look at, a few miles across. They do not get your rides, times, or name.')),
+      h('p', { class: 'note' }, 'Develo then loads maps from OpenFreeMap and Amazon Web Services. They can see your IP address and the area around each outdoor climb you open or see in the list, a few miles across. They do not get your rides, times, or name.')),
       h('div', { class: 'plan-row' }, h('button', { type: 'button', class: 'button', id: 'land-yes', click: () => answer(true) }, 'Show the real terrain'), h('button', { type: 'button', class: 'more', id: 'land-no', click: () => answer(false) }, 'Not now'))))
   }
   draw(); return box

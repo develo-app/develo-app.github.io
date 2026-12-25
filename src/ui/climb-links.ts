@@ -6,7 +6,13 @@ export const key = (t: Time) => t.id
 /** Older links used the latest attempt at the time they were made. All original starts remain valid. */
 export function resolveRoad(roads: readonly Road[], id: string) {
   return roads.find(r => r.id === id) ?? roads.find(r => r.times.some(t => key(t) === id))
-    ?? roads.find(r => r.times.some(t => `${t.ride.id}-${t.climb.start}` === id))
+    ?? roads.find(r => r.times.some(t => `${t.ride.id}-${t.climb.start}` === id)) ?? roads.find(r => r.also?.includes(id)) ?? around(roads, id)
+}
+
+/** The longest climb that goes on at that moment of the same ride. A link can be from before two parts became one climb. */
+function around(roads: readonly Road[], id: string) {
+  const [, ride, at] = /^(.*)-(\d+)$/.exec(id) ?? [], second = Number(at); if (!ride) return
+  return roads.filter(r => r.times.some(t => t.ride.id === ride && t.climb.start - 30 <= second && t.climb.end >= second)).sort((a, b) => b.climb.meters - a.climb.meters)[0]
 }
 
 /** Keep each selected attempt that still exists on this road. A plain link opens best against latest. */

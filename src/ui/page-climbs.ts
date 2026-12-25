@@ -11,7 +11,7 @@ import { along } from './climb3d-road.ts'
 import { dash, gapLabel, percent } from './climb-dash.ts'
 import { rememberReplay, replayFor } from './replay-settings.ts'
 import { climbMap } from './climb-map.ts'
-import { landCredits, landLine } from './climb-land.ts'
+import { landCredits, landLine, placeLine } from './climb-land.ts'
 import { player, type Attempt as Played } from './climb-play.ts'
 import { climb3d } from './climb3d.ts'
 import { day } from '../words.ts'
@@ -41,7 +41,7 @@ function strip(r: Road) {
 
 export function climbCard(r: Road, wide = false, named?: () => void) {
   const best = fastest(r), last = r.times[0]!, again = r.times.length > 1, isBest = last === best, fresh = again && isBest && daysBetween(last.ride.date, state.source.today) <= 30, title = titleOf(r)
-  const top = h('div', { class: 'climbs-name' }, h('a', { class: 'climbs-link', href: climbLink(r) }, title), h('span', {}, whereOf(r)))
+  const top = h('div', { class: 'climbs-name' }, h('a', { class: 'climbs-link', href: climbLink(r) }, title), state.source.own && !r.indoor && placeLine(r.climb), h('span', {}, whereOf(r)))
   const card = h('article', { class: `climbs-card${wide ? ' climbs-wide' : ''}` }, framed(r.climb), h('div', { class: 'climbs-text' }, h('div', { class: 'climbs-row' }, top, roadMap(r.climb, 64)?.svg),
     h('div', { class: 'climbs-facts' }, ...[[height(r.climb.gain), 'climbing'], [long(r), 'long'], [`${average(r).toFixed(1)}%`, 'average'], [`${Math.round(steepest(r.climb))}%`, 'steepest']].map(([v, k]) => h('span', {}, h('b', {}, v), k))),
     again && strip(r),
@@ -101,7 +101,7 @@ export function climbsPage(width: number, render: () => void): Page {
   const field = (label: string, id: string, ...kids: Node[]) => h('div', { class: 'climbs-field' }, id ? h('label', { for: id }, label) : h('span', {}, label), ...kids)
   track.append(lo, hi); const page: Page = { hero: hero('ink climbs-band', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, 'Your biggest climb is ', h('a', { href: climbLink(big) }, titleOf(big)), `, ${Math.round(gain(big) * u.high).toLocaleString('en-US')} ${u.upLong} of climbing.`)), body: [places,
     h('div', { class: 'climbs-filters', role: 'group', 'aria-label': 'Filters' }, field('Search', 'climbs-search', search), h('div', { class: 'climbs-field climbs-gain' }, h('span', {}, 'Elevation gain: ', amount), track), field('Times ridden', '', often), field('Sort by', 'climbs-sort', sort)),
-    top, h('div', { class: 'climbs-count' }, count, reset, gradeKey()), grid, more, note(`Climbs that took 5 minutes or longer, or that rise ${least} or more, are listed here. The lines behind each profile mark the height in ${u.upLong}. A longer climb fills more of the width, and climbs under ${smallestFrame()} all share one scale.`)] }
+    top, h('div', { class: 'climbs-count' }, count, reset, gradeKey()), grid, more, note(`Climbs that took 5 minutes or longer, or that rise ${least} or more, are listed here. The lines behind each profile mark the height in ${u.upLong}. A longer climb fills more of the width, and climbs under ${smallestFrame()} all share one scale.`), ...landCredits()] }
   update(); return page
 }
 

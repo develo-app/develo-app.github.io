@@ -79,7 +79,7 @@ export function settingsPage(): Page {
   const choice = <K extends string>(name: string, now: K, all: [K, string][], save: (k: K) => boolean) => { const el = pills(name, now, all, k => change(() => save(k), 'Saved', `settings-${name.toLowerCase()}-${k}`)); el.querySelectorAll('button').forEach((b, i) => { b.id = `settings-${name.toLowerCase()}-${all[i]![0]}` }); return el }
   const display = () => section('Display', 'For every rider on this screen.', APPEARANCE && row('Appearance', '', ['Light or dark colors.'], choice('Appearance', settings().theme, THEMES, setTheme)),
     row('Units', '', ['For distance, height, speed, and temperature.'], choice('Units', units(), UNITS, setUnits)),
-    row('Real terrain', '', ['Shows climbs you rode outdoors on a map with hills, towns, and roads. OpenFreeMap and Amazon Web Services then see your IP address and the area around the climb. ', ...mapCredits()], choice('Real terrain', settings().maps ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], v => setMaps(v === 'on'))))
+    row('Real terrain', '', ['Shows climbs you rode outdoors on a map with hills, towns, and roads. OpenFreeMap and Amazon Web Services then see your IP address and the area around each outdoor climb you open or see in the list. ', ...mapCredits()], choice('Real terrain', settings().maps ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], v => setMaps(v === 'on'))))
 
   function names() {
     const { mine, others } = givenNames(), more = others > 0 && h('p', { class: 'note' }, `${plural(others, 'more name')} ${others === 1 ? 'belongs' : 'belong'} to climbs this rider has not ridden.`)

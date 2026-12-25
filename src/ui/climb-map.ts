@@ -4,7 +4,8 @@ import { slide } from './climb-play.ts'
 import { dash, type ViewOptions } from './climb-dash.ts'
 import { h, s } from './dom.ts'
 import { roadMap } from './draw-climb.ts'
-import { landAllowed, landFor, nameTag, paintMap, paintRelief } from './land.ts'
+import { beyond } from '../calc/land.ts'
+import { awayTag, landAllowed, landFor, nameTag, whereFor, paintMap, paintRelief } from './land.ts'
 import { dark } from './settings.ts'
 
 /** Null when the road has no positions. */
@@ -25,6 +26,8 @@ export function climbMap(climbs: Attempt[], play: Player, width: number, height:
       const [north, west] = map!.earth(0, 0), [south, east] = map!.earth(width, height), k = await landFor({ south, west, north, east }, options.road, 420); if (left) return
       options.foot = k.foot; land.replaceChildren(paintRelief(k, 0, dark.matches), paintMap(k, Math.min(2048, Math.round(Math.max(width, height) * Math.min(2, devicePixelRatio))))); stage.classList.add('real'); note.textContent = 'Real terrain · North is up'; ui.update()
       const road = Array.from({ length: 80 }, (_, i) => map!.xy(i / 79)), taken: [number, number, number, number][] = [[0, 0, corner[0] + 14, corner[1] + 14], [0, height - 40, 190, height]], count: Record<string, number> = {}
+      const far = beyond(await whereFor(options.road), k.grid.area); if (left) return
+      for (const t of far) { const [x0, y0] = map!.place(...t.edge), tag = awayTag(t); names.append(tag); const w = tag.offsetWidth / 2 + 4, t2 = tag.offsetHeight / 2 + 3, x = Math.min(width - w, Math.max(w, x0)), y = Math.min(height - t2, Math.max(t2, y0)); if (taken.some(b => x - w < b[2] && x + w > b[0] && y - t2 < b[3] && y + t2 > b[1])) { tag.remove(); continue } taken.push([x - w, y - t2, x + w, y + t2]); tag.style.transform = `translate(${(x - w + 4).toFixed(1)}px, ${(y - t2 + 3).toFixed(1)}px)` }
       for (const n of k.names) {
         if ((count[n.kind] ?? 0) >= 6 || n.kind === 'town' && n.rank > 3) continue
         const [cx, cy] = map!.place(...n.at), tag = nameTag(n); names.append(tag); const w = tag.offsetWidth / 2 + 4, t = tag.offsetHeight / 2 + 3

@@ -3,11 +3,11 @@ import { deflateSync } from 'node:zlib'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Climb } from '../src/calc/climbs.ts'
-import { areaAround, footOf, gridOf, heightAt, namesIn, onGrid, suggestedName, whereIs, type Heights, type Shapes } from '../src/calc/land.ts'
+import { areaAround, footOf, beyond, gridOf, heightAt, nameIn, namesIn, onGrid, readable, suggestedName, whereIs, type Heights, type Shapes } from '../src/calc/land.ts'
 import { latAt, lngAt, metersOf, readPng, readTile, tileX, tileY, tilesIn, zoomFor } from '../src/calc/tiles.ts'
 import { liftOver, realRelief } from '../src/ui/climb-terrain.ts'
 import { buildRoad } from '../src/ui/climb3d-road.ts'
-import { whereText } from '../src/ui/climb-land.ts'
+import { placeText, whereText } from '../src/ui/climb-land.ts'
 import { cleanSettings } from '../src/ui/settings.ts'
 
 const u32 = (v: number) => [v >>> 24, v >> 16 & 255, v >> 8 & 255, v & 255], chunk = (name: string, data: Uint8Array) => [...u32(data.length), ...Buffer.from(name), ...data, 0, 0, 0, 0]
@@ -42,8 +42,19 @@ const tile: Shapes = { z, x: tx, y: ty, layers: readTile(new Uint8Array([
 test('a vector tile gives its shapes, and the climb its road, pass and town', () => {
   assert.deepEqual(tile.layers.water!.features[0]!.rings[0], [[0, 0], [100, 0], [100, 100], [0, 0]]); assert.throws(() => readTile(new Uint8Array([26, 200, 1, 5]), new Set(['x'])))
   const w = whereIs([tile], [], climb); assert.deepEqual([w.road, w.pass, w.town], ['Hill Road', 'High Pass', 'Oldtown']); assert.equal(suggestedName(w), 'High Pass near Oldtown'); assert.match(whereText(w), /^On Hill Road, near Oldtown, up to High Pass\.$/)
-  assert.deepEqual([suggestedName({ road: '', pass: '', town: '', away: NaN }), whereText({ road: '', pass: '', town: '', away: NaN })], ['', '']); assert.equal(suggestedName({ road: 'Hill Road', pass: '', town: 'Far', away: 40000 }), 'Hill Road')
+  assert.deepEqual([suggestedName({ road: '', pass: '', town: '', away: NaN, larger: [] }), whereText({ road: '', pass: '', town: '', away: NaN, larger: [] })], ['', '']); assert.equal(suggestedName({ road: 'Hill Road', pass: '', town: 'Far', away: 40000, larger: [] }), 'Hill Road')
   const names = namesIn([tile], areaAround(road, .4, 300), road); assert.deepEqual(names.filter(n => n.kind === 'town').map(n => n.text), ['Oldtown', 'Tiny']); assert.equal(names.find(n => n.kind === 'road')!.text, 'Hill Road')
+})
+test('names are ones the reader can read, with the larger towns around', () => {
+  const tags = { name: '祥云县', 'name:latin': 'Xiangyun', name_en: 'Xiangyun' }; assert.equal(nameIn(tags, 'en'), 'Xiangyun'); assert.equal(nameIn(tags, 'zh'), '祥云县'); assert.equal(nameIn({ name: '阮营' }, 'en'), '阮营'); assert.ok(!readable('阮营', 'en') && readable('阮营', 'zh') && readable("L'Alpe d'Huez", 'en') && readable('Łódź', 'en'))
+  const place = (name: string, kind: string, rank: number, x: number, more = {}) => ({ type: 1 as const, tags: { name, class: kind, rank, ...more }, rings: [[[x, 2048] as [number, number]]] }), layer = (features: ReturnType<typeof place>[]) => ({ place: { extent: 4096, features } })
+  const local: Shapes = { z, x: tx, y: ty, layers: layer([place('阮营', 'village', 18, 2000)]) }, k = 8, far: Shapes = { z: k, x: Math.floor(tileX(lng0, k)), y: Math.floor(tileY(lat0, k)), layers: {} }, px = (tileX(lng0, k) - far.x) * 4096, py = (tileY(lat0, k) - far.y) * 4096
+  far.layers = { place: { extent: 4096, features: [place('Midsize', 'town', 11, 0), place('Metropolis', 'city', 5, 0), place('Tiny', 'town', 15, 0)].map((f, i) => ({ ...f, rings: [[[px + [500, 1700, 480][i]!, py] as [number, number]]] })) } }
+  const w = whereIs([local], [], climb, [far]); assert.equal(w.town, ''); assert.deepEqual(w.larger.map(t => t.text), ['Midsize', 'Metropolis']); assert.match(suggestedName(w), /^Climb near Midsize$/); assert.match(whereText(w), /^About \d+ mi from Midsize and \d+ mi from Metropolis\.$|^About \d+ km from Midsize and \d+ km from Metropolis\.$/); assert.match(placeText(w), /from Midsize$/)
+  const area = areaAround(road, .4, 300), out = beyond(w, area); assert.equal(out.length, 2); assert.ok(out.every(t => t.edge[0] > area.south && t.edge[0] < area.north && t.edge[1] > lng0 - 1 && t.edge[1] < area.east))
+  assert.equal(whereIs([local], [], climb, [], 'zh').town, '阮营')
+  // A village at the very end of the climb says more than a hamlet beside its middle.
+  const ends: Shapes = { z, x: tx, y: ty, layers: layer([place('Hamlet', 'hamlet', 19, 2048), place('Village', 'village', 18, 2990)]) }; assert.equal(whereIs([ends], [], climb).town, 'Village')
 })
 test('the real land lies under the road without covering it, and the camera stays above it', () => {
   // The land rises to the east as the road does, and there is a ridge north of it.
