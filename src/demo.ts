@@ -1,6 +1,7 @@
 // Made-up riders, second by second, so the demo runs the same calculations as a real account.
 import { weekOf, mondayOf } from './calc/answer.ts'
 import type { Ride } from './calc/evaluate.ts'
+import { alongLoop, hasLoops } from './demo-roads.ts'
 
 export interface Rider { id: string; label: string; about: string; ftp: number; weeks: number; change: number; perWeek: number; seed: number }
 /** The fixed date the tests use. The page gives the visitor's own date instead. */
@@ -80,9 +81,11 @@ export function* demoWeeks(p: Rider, today: string, mine = (_week: number) => tr
         watts[i] = Math.round(w); cadence[i] = w ? Math.round(86 + 3 * g.n()) : 0; hr[i] = kind === 'noStrap' ? NaN : Math.round(Math.min(h, 186) + 0.5 * g.n())
         const was = d
         d += Math.min(15, Math.max(2, grade > 0.005 ? push * 0.96 / (84 * 9.81 * (grade + 0.005) + 12) : 8.5 - 60 * grade)); meters[i] = d; altitude[i] = Math.round((road ? alt : NaN) * 10) / 10
-        // A made-up winding road: the direction depends only on the distance, so it is the same every time.
+        // Indoors, a made-up winding road: the direction depends only on the distance, so it is the same every time.
         const turn = 1.3 * Math.sin(d / 900) + 0.9 * Math.sin(d / 370) + d / 9000; north += (d - was) * Math.cos(turn); east += (d - was) * Math.sin(turn); lat[i] = road ? origin + north / 111195 : NaN; lng[i] = road ? 10 + east / 111195 : NaN
       }
+      // Outdoors, the rides are loops on the roads around one town.
+      if (hasLoops(name)) { const at = alongLoop(name, meters); for (let i = 0; i < n; i++) { lat[i] = 10 + at.north[i]! / 111195; lng[i] = 10 + at.east[i]! / 111195 / Math.cos(10 * Math.PI / 180) } }
       rides.push({ id: `${p.id}-${date}`, date, start: `${date}T17:30:00`, name, indoor, minutes, race: kind === 'race', ftp, stream: { watts, hr, cadence, temp: new Float64Array(n).fill(temp), meters, altitude, lat, lng } })
     }
     if (week >= first && mine(week)) yield rides

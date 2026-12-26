@@ -16,7 +16,7 @@ export type Units = 'miles' | 'kilometers'
 /** `units` is missing until the rider chooses. */
 /** 3: the U.S. Geological Survey, Mapterhorn, and OpenFreeMap, also for the road names of short hills in the list. 2 was without those names. */
 const SERVICES = 3
-export interface Settings { theme: Theme; units?: Units; /** Whether climbs may load real maps. Missing until the rider answers. */ maps?: boolean; /** The map services that posters may load from, and for what. A new number asks the rider again. */ posters?: typeof SERVICES; riders: Record<string, RiderSettings> }
+export interface Settings { theme: Theme; units?: Units; /** Whether climbs may load real maps. Missing until the rider answers. */ maps?: boolean; /** Whether the map of all rides may load towns and roads. */ wide?: boolean; /** The map services that posters may load from, and for what. A new number asks the rider again. */ posters?: typeof SERVICES; riders: Record<string, RiderSettings> }
 export interface Named { climb: Pick<Climb, 'meters' | 'gain' | 'shape'> & { detail: { from: [number, number] | null; to: [number, number] | null } }; name: string }
 
 export const WATTS = [50, 600] as const, SINCE = '2000-01-01'
@@ -37,7 +37,7 @@ export function cleanSettings(v: unknown): Settings {
     const kg = object(r).weight; if (typeof kg === 'number' && kg >= 30 && kg <= 200) made.weight = kg
     if (made.threshold || made.meter || made.late || made.weight) riders[id] = made
   }
-  return { theme: o.theme === 'light' || o.theme === 'dark' ? o.theme : 'system', ...(o.units === 'miles' || o.units === 'kilometers' ? { units: o.units } : {}), ...(typeof o.maps === 'boolean' ? { maps: o.maps } : {}), ...(o.posters === SERVICES ? { posters: SERVICES } : {}), riders }
+  return { theme: o.theme === 'light' || o.theme === 'dark' ? o.theme : 'system', ...(o.units === 'miles' || o.units === 'kilometers' ? { units: o.units } : {}), ...(typeof o.maps === 'boolean' ? { maps: o.maps } : {}), ...(typeof o.wide === 'boolean' ? { wide: o.wide } : {}), ...(o.posters === SERVICES ? { posters: SERVICES } : {}), riders }
 }
 export function cleanNames(v: unknown): Named[] {
   const n = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x), point = (p: any): [number, number] | null => Array.isArray(p) && p.length === 2 && p.every(n) ? [p[0], p[1]] : null
@@ -76,6 +76,7 @@ export const units = (): Units => settings().units ?? usualUnits(globalThis.navi
 export const setUnits = (units: Units) => put(SETTINGS, JSON.stringify({ ...settings(), units }))
 export const postersAllowed = () => settings().posters === SERVICES, setPosters = (yes: boolean) => { const { posters: _, ...rest } = settings(); return put(SETTINGS, JSON.stringify(yes ? { ...rest, posters: SERVICES } : rest)) }
 export const setMaps = (maps: boolean) => put(SETTINGS, JSON.stringify({ ...settings(), maps }))
+export const wideAllowed = () => settings().wide === true, setWide = (wide: boolean) => put(SETTINGS, JSON.stringify({ ...settings(), wide }))
 export const rideLines = () => cleanLines(parse(get(RIDE_LINES)))
 export const saveRideLines = (v: Line[]) => put(RIDE_LINES, JSON.stringify(cleanLines(v)))
 export const raceMarks = (rider: string): Record<string, boolean> => { const all = cleanRaces(parse(get(RACES))); return Object.hasOwn(all, rider) ? forCopies(all[rider]!) : {} }

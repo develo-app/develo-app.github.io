@@ -5,7 +5,7 @@ import { workoutPower } from '../calc/workouts.ts'
 import { day } from '../words.ts'
 import { zoneShares } from './draw-ride.ts'
 import { kindOf } from './draw.ts'
-import { bpm, clock, daysBetween, hours, span, watts } from './format.ts'
+import { bpm, clock, daysBetween, distance, hours, span, watts } from './format.ts'
 import { place, plural } from './shared.ts'
 
 const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
@@ -16,9 +16,12 @@ export interface Lead { /** The most important sentence. */ lead: string; rest: 
 
 const HEART = 5, LONG = { least: 90, days: 90 }, NEAR = { days: 90, rides: 5 }, RACE = { near: 0.25, least: 2 }
 
-export function rideLead(r: RideSummary, rides: readonly RideSummary[], climbs: readonly Climbed[]): Lead | null {
+/** The roads of the ride: earlier times on the same route, and meters on roads that were new. */
+export interface Roads { route: { meters: number; earlier: readonly number[]; secs: number } | null; fresh: number; share: number }
+
+export function rideLead(r: RideSummary, rides: readonly RideSummary[], climbs: readonly Climbed[], roads: Roads | null = null): Lead | null {
   const earlier = rides.filter(v => v !== r && beforeRide(v, r)), same = earlier.filter(v => v.indoor === r.indoor), kind = kindOf(r)
-  const own = [kind === 'race' && race(r, same), kind === 'workout' && workout(r, same), climb(climbs), best(r, same), longest(r, earlier)].filter(v => typeof v === 'string'), what = [effort(r), heart(r, same)].filter(v => typeof v === 'string')
+  const own = [kind === 'race' && race(r, same), kind === 'workout' && workout(r, same), climb(climbs), route(roads), best(r, same), longest(r, earlier)].filter(v => typeof v === 'string'), what = [effort(r), explored(roads), heart(r, same)].filter(v => typeof v === 'string')
   const all = [...own.slice(0, 3), ...what]; if (!all.length) return null
   return { lead: all[0]!, rest: all.slice(1) }
 }
@@ -28,6 +31,13 @@ function climb(climbs: readonly Climbed[]) {
   const won = climbs.flatMap(c => { const before = c.earlier.length ? Math.min(...c.earlier) : NaN, by = Math.round(before) - Math.round(c.secs); return by >= 1 ? [{ ...c, by }] : [] }).sort((a, b) => b.earlier.length - a.earlier.length)[0]
   return won ? `${clock(won.secs)} on ${won.name}, ${won.by < 60 ? plural(won.by, 'second') : clock(won.by)} faster than ${won.earlier.length === 1 ? 'the time before' : 'any earlier time'}.` : null
 }
+
+/** The fastest time on a route that was ridden at least twice before. */
+function route(x: Roads | null) {
+  if (!x?.route || x.route.earlier.length < 2) return null
+  const by = Math.round(Math.min(...x.route.earlier) - x.route.secs); return by >= 5 ? `${clock(x.route.secs)} for this ${distance(x.route.meters, 0)} route, ${by < 60 ? plural(by, 'second') : clock(by)} faster than any of the ${x.route.earlier.length} times before.` : null
+}
+const explored = (x: Roads | null) => x && x.fresh >= 1500 && x.share >= 0.05 ? `${distance(x.fresh)} of it were on roads you had never ridden.` : null
 
 function workout(r: RideSummary, same: readonly RideSummary[]) {
   const w = r.facts?.workout; if (!w || r.commute) return null

@@ -30,6 +30,9 @@ const shapes = (t: { z: number; x: number; y: number }) => once(`s${t.z}/${t.x}/
   const address = (await edition()).replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y)); return { ...t, layers: readTile(new Uint8Array(await (await ask(address)).arrayBuffer()), LAYERS) }
 })
 
+/** One tile of the map. */
+export const shapeTile = (t: { z: number; x: number; y: number }): Promise<Shapes> => shapes(t)
+
 /** The map of an area, without its heights, in about `most` tiles from side to side. */
 export const shapesIn = (area: Area, most: number): Promise<Shapes[]> => Promise.all(tilesIn(area, zoomFor(area, most, 14)).map(shapes))
 

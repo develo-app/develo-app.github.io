@@ -11,6 +11,7 @@ import { gradeKey, profile } from './draw-climb.ts'
 import type { Curve } from './draw-power.ts'
 import { curve, powerCurve } from './draw-power.ts'
 import { rideLead } from './ride-lead.ts'
+import { roadFacts, routePart } from './routes.ts'
 import { rideReview } from './ride-review.ts'
 import { rideWeek } from './ride-week.ts'
 import type { RideControl, Stretch } from './draw-ride.ts'
@@ -78,7 +79,7 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
   if (after) stretches.push({ ...after, kind: 'best', workKj: work, hr: NaN, name: `${short(span)} after ${work.toLocaleString('en-US')} kJ` })
   const linked = stretches.find(k => k.kind === 'best' && (after ? k.workKj === work : k.secs === duration))
   // Attempts are listed newest first, and laps of this ride count too.
-  const lead = rideLead(r, rides, timed ? known.map(k => { const all = timesOf(k.road!), at = all.findIndex(t => t.climb === k.c); return { name: k.road!.name, secs: k.c.secs, earlier: all.slice(at + 1).map(t => t.climb.secs) } }) : [])
+  const lead = rideLead(r, rides, timed ? known.map(k => { const all = timesOf(k.road!), at = all.findIndex(t => t.climb === k.c); return { name: k.road!.name, secs: k.c.secs, earlier: all.slice(at + 1).map(t => t.climb.secs) } }) : [], timed ? roadFacts(r, rides) : null)
   const noun = `${r.indoor ? 'indoor' : 'outdoor'} ${{ race: 'race', workout: 'workout', easy: 'ride' }[kind]}`, alike = earlier.filter(v => kindOf(v) === kind && v.indoor === r.indoor && !isMinor(v) && daysBetween(v.date, r.date) <= 365)
   const zoned = alike.filter(v => v.ftp > 0)
   const usual = r.ftp > 0 && zoned.length >= 5 ? (all => all[0]!.map((_, i) => median(all.map(z => z[i]!))))(zoned.map(v => zoneShares(v.facts!, v.ftp))) : null
@@ -111,6 +112,7 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
   if (next) parts.push(['Your week', next])
   if (workout) parts.push(['Intervals', workoutPart(r, workout, earlier, width)])
   const land = f?.terrain ?? []
+  const route = timed && routePart(r, width); if (route) parts.push(['This route', route])
   if (known.length || land.length > 1) parts.push([known.length ? `Climbs, ${known.length}` : 'Terrain', part(known.length ? 'Climbs' : 'Terrain', h('div', { class: 'ride-climbs' }, known.length > 0 && h('div', {}, h('div', { class: 'grid' }, ...known.slice(0, 6).sort((a, b) => a.c.start - b.c.start).map(card)), known.length > 6 ? h('details', { class: 'ride-rest' }, h('summary', {}, `${plural(known.length - 6, 'smaller climb')}`), h('div', { class: 'grid' }, ...known.slice(6).sort((a, b) => a.c.start - b.c.start).map(card))) : null),
     land.length > 1 && h('div', { class: 'ride-terrain' }, table(['', 'Time', 'Power', 'Heart rate'], land.map(t => [{ climb: 'Climbs', flat: 'Flat', descent: 'Descents' }[t.kind], clock(t.secs), watts(t.watts), Number.isFinite(t.hr) ? bpm(t.hr) : 'Not known'])))))])
   const pair = !!f && width >= 1000 && r.ftp > 0, half = pair ? (width - 48) / 2 : width

@@ -165,6 +165,6 @@ export function ridesPage(_render: () => void): Page {
   update()
   // Coming back from a ride, the list opens where it was left. The page itself scrolls to the top first.
   if (back) setTimeout(() => { const row = list.querySelector<HTMLElement>(`[data-ride="${CSS.escape(last)}"]`); if (!row) return scrollTo(0, scrolled); row.classList.add('rides-last'); row.scrollIntoView({ block: 'center' }); row.focus({ preventScroll: true }) })
-  return { hero: hero('ink', h('div', { class: 'rides-title' }, h('h1', {}, 'Rides and races'), totals)), body: [picture,
+  return { hero: hero('ink', h('div', { class: 'rides-title' }, h('h1', {}, 'Rides and races'), totals), all.some(r => !r.indoor && r.facts?.trace.track || r.basics?.trace.track) && h('p', { class: 'rides-to-map' }, h('a', { class: 'button', href: go('map') }, 'See them on a map'))), body: [picture,
     h('div', { class: 'rides-controls' }, types, places, h('span', { class: 'rides-break' }), h('label', { class: 'rides-search' }, h('span', { class: 'rides-label' }, 'Search'), search), h('label', { class: 'rides-sort' }, h('span', { class: 'rides-label' }, 'Order'), order), small), status, list] }
 }
