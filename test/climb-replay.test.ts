@@ -15,6 +15,7 @@ test('the replay keeps only known view choices and caps the number of saved comp
   ])
   assert.equal(cleanReplays(Array.from({ length: 40 }, (_, i) => ({ road: String(i) }))).length, 32)
   assert.deepEqual(cleanReplays('not an array'), [])
+  assert.equal(cleanReplays([{ road: 'one', contours: true }])[0]!.contours, true); assert.ok(!('contours' in cleanReplays([{ road: 'one', contours: 'yes' }])[0]!))
 })
 
 test('saved positions follow the rider and road, round-trip with settings, and can be erased', () => {

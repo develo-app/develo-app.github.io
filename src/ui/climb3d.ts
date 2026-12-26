@@ -13,7 +13,7 @@ import { behindLand, liftOver, openView, realRelief, type RealRelief } from './c
 import { awayTag, landAllowed, landFor, nameTag, paintMap, whereFor } from './land.ts'
 import { h } from './dom.ts'
 import { shade } from './draw-climb.ts'
-import { height as heightOf, inUnits, measure as unitsNow } from './format.ts'
+import { contourGap, height as heightOf, inUnits, measure as unitsNow } from './format.ts'
 import { dark } from './settings.ts'
 import './css/climb3d.css'
 
@@ -62,21 +62,22 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
   const terrain = button('Terrain', () => {
     replay.terrain = !replay.terrain; stage?.relief(replay.terrain); describe(); options.save(); if (real) { relabel(); refit() } sort = true; wake()
   })
+  const lines = button('Contours', () => { if (replay.contours) delete replay.contours; else replay.contours = true; drawLines(); describe(); options.save(); sort = true; wake() }), gap = contourGap(Math.max(...up) - Math.min(...up)), drawLines = () => stage?.contours(replay.contours ? gap * r.scale * r.tall : 0)
   const measures = unitsNow(), rung = inUnits([50, 100, 200, 250, 500, 1000], [20, 50, 100, 200, 250, 500]).find(q => (Math.max(...up) - Math.min(...up)) * measures.high / q <= 9) ?? inUnits(2000, 1000)
   const note = h('span', { class: 'replay-caption' })
   let real: RealRelief | null = null, names: Name[] = [], far: ReturnType<typeof beyond> = [], state = '', lifted = 0
   function describe() {
-    terrain.setAttribute('aria-pressed', String(replay.terrain))
-    note.textContent = [!replay.terrain ? 'Road only' : real ? 'Real terrain' : state || 'Illustrative terrain', r.tall === 1 ? 'True scale' : `Heights × ${r.tall}`].join(' · ')
+    terrain.setAttribute('aria-pressed', String(replay.terrain)); lines.setAttribute('aria-pressed', String(!!replay.contours && replay.terrain)); lines.disabled = terrain.disabled || !replay.terrain
+    note.textContent = [!replay.terrain ? 'Road only' : real ? 'Real terrain' : state || 'Illustrative terrain', ...(replay.contours && replay.terrain ? [`Contours every ${heightOf(gap)}`] : []), r.tall === 1 ? 'True scale' : `Heights × ${r.tall}`].join(' · ')
   }
   describe()
   const zoom = h('div', { class: 'replay-zoom' },
     mini('Zoom in', 'M2 8h12M8 2v12', () => move(0, 0, .82)),
     mini('Zoom out', 'M2 8h12', () => move(0, 0, 1.22)), reset)
   const el = h('div', { class: `climb3d${duo ? ' duo' : ''}` }, h('div', { class: 'climb3d-top' }, stageBox, corner, zoom, note), ui.transport) as unknown as Climb3d
-  el.tools = [terrain, ride]
+  el.tools = [terrain, lines, ride]
   ride.title = 'Follow the climb with the camera'
-  ride.disabled = terrain.disabled = true
+  ride.disabled = terrain.disabled = lines.disabled = true
 
   // Labels ------------------------------------------------------------------------------------------------------
   let labels: Label[] = [], large = width >= 600, unit = 1, built = ''
@@ -292,7 +293,7 @@ export function climb3d(climbs: Attempt[], title: string, width: number, play: P
     try {
       if (!scene) throw new Error('not loaded')
       stage = scene.createStage(target, r, { rung: rung / measures.high * r.scale * r.tall }, climbs.length)
-      stage.relief(replay.terrain); ride.disabled = terrain.disabled = false; void bring()
+      stage.relief(replay.terrain); drawLines(); ride.disabled = terrain.disabled = false; describe(); void bring()
     } catch { if (el.unavailable) { el.unavailable(); return } el.classList.add('none'); el.replaceChildren(h('p', { class: 'note' }, scene ? 'This browser can’t draw the 3-D view. The profile and the view from above have the same road.' : 'The 3-D view could not be loaded. The profile and the view from above have the same road.')); dispose(false); return }
     target.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!gone) { cancelAnimationFrame(frame); frame = 0; say('The 3-D view was stopped by the browser.', true) } })
     target.addEventListener('webglcontextrestored', () => { wait.hidden = true; layer.hidden = false; colors(); if (home) stage?.sunFrom(home.turn); wake() })

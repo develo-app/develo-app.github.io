@@ -11,6 +11,8 @@ export interface Stage {
   relief(on: boolean): void
   /** Puts the real land in place of the drawn hills. */
   land(l: RealRelief, map: HTMLCanvasElement): void
+  /** Draws clear contours this far apart, in the units of the model. 0 leaves only the faint ones. */
+  contours(gap: number): void
   look(l: Look): void
   size(width: number, height: number, ratio: number): void
   /** Draws a line along the middle of the road from one share of the climb to another, in the color of an attempt, or white for -1. `wide` and `edge` are the widths of the line and of its dark border in pixels. */
@@ -24,7 +26,9 @@ export interface Stage {
 }
 
 const LINE = `float stroke(float d, float w, float f) { return clamp((w - abs(d)) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f); }
-  float every(float x, float gap, float w, float most) { float f = max(fwidth(x), 1e-5); return stroke((fract(x / gap + 0.5) - 0.5) * gap, w, f) * smoothstep(most, most * 0.35, f / gap); }`
+  float every(float x, float gap, float w, float most) { float f = max(fwidth(x), 1e-5); return stroke((fract(x / gap + 0.5) - 0.5) * gap, w, f) * smoothstep(most, most * 0.35, f / gap); }
+  float contour(float x, float gap, float px) { float f = max(fwidth(x), 1e-5); return stroke((fract(x / gap + 0.5) - 0.5) * gap, f * px, f) * smoothstep(.34, .12, f / gap); }
+  vec3 contours(vec3 c, float x, float gap) { return gap > 0. ? mix(c, vec3(.035, .05, .07), max(contour(x, gap, .4) * .42, contour(x, gap * 5., .75) * .7)) : c; }`
 
 export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: number }, attempts: number): Stage {
   // Asking for the context here keeps a browser without WebGL from filling its log with errors.
@@ -33,7 +37,7 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
   const renderer = new WebGLRenderer({ canvas, context, antialias: true, alpha: true })
   renderer.setClearColor(0, 0); renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false
   const scene = new Scene(), camera = new PerspectiveCamera(35, 1, 1, 4000), trash: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(x: T) => { trash.push(x); return x }
-  const shared = { uBands: { value: null as DataTexture | null }, uDark: { value: 0 }, uMark: { value: 1000 }, uRung: { value: marks.rung }, uLong: { value: r.meters }, uFoot: { value: new Vector2(r.y[0]!, r.y[0]!) }, uTop: { value: r.box.hi[1] }, uWide: { value: r.width / r.scale }, /** How far the sides of the road reach down. */ uDeep: { value: 1e6 }, uBase: { value: r.base } }
+  const shared = { uBands: { value: null as DataTexture | null }, uDark: { value: 0 }, uMark: { value: 1000 }, uRung: { value: marks.rung }, uLong: { value: r.meters }, uFoot: { value: new Vector2(r.y[0]!, r.y[0]!) }, uTop: { value: r.box.hi[1] }, uWide: { value: r.width / r.scale }, /** How far the sides of the road reach down. */ uDeep: { value: 1e6 }, uBase: { value: r.base }, uLine: { value: 0 } }
 
   // Steepness along the road, as a strip of colors. 
   const strip = new Uint8Array(1024 * 4), bands = keep(new DataTexture(strip, 1024, 1)); bands.colorSpace = SRGBColorSpace; bands.minFilter = bands.magFilter = LinearFilter; shared.uBands.value = bands
@@ -91,7 +95,7 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float altitude;')
       .replace('#include <begin_vertex>', 'vec3 transformed = position; altitude = position.y;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uTop, uDark, uRung; varying float altitude;
+      uniform float uTop, uDark, uRung, uLine; varying float altitude;
       ${LINE}`).replace('#include <color_fragment>', `
       if (altitude < .012) discard;
       diffuseColor.a = smoothstep(.01,.42,altitude);
@@ -100,8 +104,8 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
       base = mix(base, vec3(.59,.65,.45), smoothstep(.38,.73,v));
       base = mix(base, vec3(.89,.89,.77), smoothstep(.7,.99,v));
       base *= mix(1., .52, uDark);
-      float contour = every(altitude, uRung * .5, .03, .65) * .28 + every(altitude, uRung, .04, .7) * .25;
-      diffuseColor.rgb = mix(base, base * .36, contour);
+      float faint = every(altitude, uRung * .5, .03, .65) * .28 + every(altitude, uRung, .04, .7) * .25;
+      diffuseColor.rgb = contours(mix(base, base * .36, uLine > 0. ? 0. : faint), altitude, uLine);
       `)
   }
   const mountain = new Mesh(reliefShape, land)
@@ -169,7 +173,7 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
         Object.assign(s.uniforms, shared, { uMap: { value: paint }, uLow: { value: l.low }, uHigh: { value: l.high }, uSea: { value: l.sea } })
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float altitude; varying vec2 vOn;').replace('#include <begin_vertex>', 'vec3 transformed = position; altitude = position.y; vOn = uv;')
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-          uniform float uLow, uHigh, uSea, uDark, uRung; uniform sampler2D uMap; varying float altitude; varying vec2 vOn;
+          uniform float uLow, uHigh, uSea, uDark, uRung, uLine; uniform sampler2D uMap; varying float altitude; varying vec2 vOn;
           ${LINE}`).replace('#include <color_fragment>', `
           // Round at the corners and soft at the edge, like the drawn hills.
           vec2 q = abs(vOn * 2. - 1.); float rim = pow(pow(q.x, 5.) + pow(q.y, 5.), .2); if (rim > .995) discard;
@@ -178,14 +182,15 @@ export function createStage(canvas: HTMLCanvasElement, r: Road3, marks: { rung: 
           vec3 base = mix(vec3(.064,.224,.225), vec3(.225,.465,.348), smoothstep(0.,.43,v));
           base = mix(base, vec3(.59,.65,.45), smoothstep(.38,.73,v));
           base = mix(base, vec3(.89,.89,.77), smoothstep(.7,.99,v));
-          vec4 over = texture2D(uMap, vOn); float contour = every(altitude - uSea, uRung * .5, .03, .65) * .2 + every(altitude - uSea, uRung, .04, .7) * .2;
-          base = mix(base, base * .4, contour); base = mix(base, over.rgb, over.a);
+          vec4 over = texture2D(uMap, vOn); float faint = every(altitude - uSea, uRung * .5, .03, .65) * .2 + every(altitude - uSea, uRung, .04, .7) * .2;
+          base = mix(base, base * .4, uLine > 0. ? 0. : faint); base = contours(mix(base, over.rgb, over.a), altitude - uSea, uLine);
           base *= mix(1., .52, uDark); diffuseColor.rgb = base;`)
       }
       // The land is drawn into the depth first, so that a road behind it does not shine through where it fades.
       const veil = keep(new MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })), back = new Mesh(g, veil); back.renderOrder = -10
       real = new Mesh(g, m); real.receiveShadow = true; real.add(back); scene.add(real); this.relief(on)
     },
+    contours(gap) { shared.uLine.value = gap },
     look(l) {
       const tint = l.bands.map(c => new Color(c)), block = (v: number) => Math.max(0, r.blocks.findIndex(b => v < b.to))
       for (let i = 0; i < 1024; i++) { const c = tint[block((i + 0.5) / 1024)]!.getHex(SRGBColorSpace); strip.set([c >> 16, c >> 8 & 255, c & 255, 255], i * 4) }

@@ -1,28 +1,29 @@
 // The poster of one climb: the picture that turns under the hand, the choices next to it, and the files for print and posts.
-import { clock, bpm, distance, height, inUnits, measure, speed, watts } from '../format.ts'
+import { clock, bpm, contourGap, distance, height, inUnits, measure, speed, watts } from '../format.ts'
 import { countStep } from '../count.ts'
 import { h } from '../dom.ts'
 import { suggestedName } from '../../calc/land.ts'
 import { language, whereFor } from '../land.ts'
 import { SHARE_LINK, socialLinks } from '../share.ts'
 import type { Road } from '../state.ts'
+import { chartOf, type Chart, type Place } from './map.ts'
 import { build, sunAt, Trouble, type Pack } from './land.ts'
 import { along, lineOf, scaled, type Along, type Time } from './ride.ts'
 import { NoGraphics, palOf, Scene, swung, type Camera, type Look, type Metric, type Style, type Tone, type View } from './scene.ts'
 import SERIF from './serif.woff2?url'
 
 const TONES: Record<string, Tone> = {
-  ivory: { name: 'Ivory', ramp: ['#2f3a4a', '#56606d', '#8f9295', '#c8c2b7', '#ebe4d8', '#fbf7ef'], paper: '#faf7f0', ink: '#2b313a', track: '#c8321f' },
-  dawn: { name: 'Dawn', ramp: ['#33304f', '#665a7c', '#a5808f', '#dba996', '#f5d3b3', '#fff0dc'], paper: '#fdf3e6', ink: '#3a3350', track: '#b3263a' },
-  pine: { name: 'Pine', ramp: ['#1d3230', '#3d5650', '#708376', '#a9b39b', '#d9dabf', '#f5f2dc'], paper: '#f6f3e2', ink: '#1f3431', track: '#d9541e' },
-  slate: { name: 'Slate', ramp: ['#10161f', '#1d2833', '#35434f', '#5d6b75', '#93a0a6', '#ccd4d5'], paper: '#e4e7e6', ink: '#1d2833', track: '#e8a020' },
-  clay: { name: 'Clay', ramp: ['#3b1f1a', '#6d382b', '#a45c43', '#cf8d6c', '#ecc3a0', '#fbe8d0'], paper: '#fbf0e0', ink: '#432620', track: '#1f4e6b' },
-  night: { name: 'Night', ramp: ['#070b14', '#101828', '#1e2a40', '#38475f', '#5f7088', '#94a5b8'], paper: '#0c121e', ink: '#ece6d8', track: '#ffb52e' },
-  graphite: { name: 'Graphite', ramp: ['#1b1b1c', '#444446', '#7d7d7e', '#b8b8b7', '#e2e2e0', '#f8f8f6'], paper: '#f7f7f5', ink: '#1f1f20', track: '#e0301e' },
-  sea: { name: 'Sea', ramp: ['#10304a', '#2d5670', '#5f8798', '#9db9bd', '#d3dfd9', '#f3f4ea'], paper: '#f3f5ec', ink: '#143650', track: '#e2492b' },
+  ivory: { name: 'Ivory', ramp: ['#2f3a4a', '#56606d', '#8f9295', '#c8c2b7', '#ebe4d8', '#fbf7ef'], paper: '#faf7f0', ink: '#2b313a', track: '#c8321f', wood: '#c9d3b4', water: '#8db0c0', way: '#8b7a66' },
+  dawn: { name: 'Dawn', ramp: ['#33304f', '#665a7c', '#a5808f', '#dba996', '#f5d3b3', '#fff0dc'], paper: '#fdf3e6', ink: '#3a3350', track: '#b3263a', wood: '#d9c6cf', water: '#7f8fc0', way: '#7a5a78' },
+  pine: { name: 'Pine', ramp: ['#1d3230', '#3d5650', '#708376', '#a9b39b', '#d9dabf', '#f5f2dc'], paper: '#f6f3e2', ink: '#1f3431', track: '#d9541e', wood: '#b4cda6', water: '#74aab0', way: '#8a6f4a' },
+  slate: { name: 'Slate', ramp: ['#10161f', '#1d2833', '#35434f', '#5d6b75', '#93a0a6', '#ccd4d5'], paper: '#e4e7e6', ink: '#1d2833', track: '#e8a020', wood: '#9db0a8', water: '#5d8fae', way: '#d8d2c0' },
+  clay: { name: 'Clay', ramp: ['#3b1f1a', '#6d382b', '#a45c43', '#cf8d6c', '#ecc3a0', '#fbe8d0'], paper: '#fbf0e0', ink: '#432620', track: '#1f4e6b', wood: '#d3c39c', water: '#6f9fae', way: '#7a4534' },
+  night: { name: 'Night', ramp: ['#070b14', '#101828', '#1e2a40', '#38475f', '#5f7088', '#94a5b8'], paper: '#0c121e', ink: '#ece6d8', track: '#ffb52e', wood: '#86a89c', water: '#2f6690', way: '#a8b4c4' },
+  graphite: { name: 'Graphite', ramp: ['#1b1b1c', '#444446', '#7d7d7e', '#b8b8b7', '#e2e2e0', '#f8f8f6'], paper: '#f7f7f5', ink: '#1f1f20', track: '#e0301e', wood: '#d2d2d0', water: '#a9b4bb', way: '#6a6a6a' },
+  sea: { name: 'Sea', ramp: ['#10304a', '#2d5670', '#5f8798', '#9db9bd', '#d3dfd9', '#f3f4ea'], paper: '#f3f5ec', ink: '#143650', track: '#e2492b', wood: '#b9d4bd', water: '#3f86a8', way: '#5d7480' },
 }
 type Layout = 'above' | 'below' | 'none'
-interface Choice { view: View; tone: string; sun: number; wall: 'none' | Metric; track: { style: Style; color: string; width: number; edge: boolean; ends: boolean }; marks: 'none' | 'distance' | 'time'; moments: boolean; key: boolean; profile: boolean; layout: Layout; font: 'PosterSerif' | 'Archivo Variable'; title: string; place: string; details: string; message: string }
+interface Choice { view: View; tone: string; sun: number; wall: 'none' | Metric; map: 'none' | 'names' | 'map'; contours: boolean; track: { style: Style; color: string; width: number; edge: boolean; ends: boolean }; marks: 'none' | 'distance' | 'time'; moments: boolean; key: boolean; profile: boolean; layout: Layout; font: 'PosterSerif' | 'Archivo Variable'; title: string; place: string; details: string; message: string }
 const METRICS: Record<Metric, { name: string; least: number; show: (v: number) => string }> = {
   power: { name: 'Power', least: 40, show: watts }, hr: { name: 'Heart rate', least: 8, show: bpm }, speed: { name: 'Speed', least: .8, show: v => speed(v * 3600 / measure().per) }, steep: { name: 'Steepness', least: 6, show: v => `${Math.round(v)}%` },
 }
@@ -37,7 +38,7 @@ const streets = new Map<string, string>()
 const packs = new Map<string, Promise<Pack>>()
 
 /** Everything about the poster on screen. Drawing the page again, as after a resize, goes on with it. */
-interface Open { road: Road; time: Time; pack: Pack; scene: Scene; ride: Along; sunlit: boolean; choice: Choice; views: [string, View][]; shots: { choice: Choice; picture: string }[] }
+interface Open { road: Road; time: Time; pack: Pack; scene: Scene; ride: Along; sunlit: boolean; choice: Choice; views: [string, View][]; /** The map, once the rider asked for it. */ chart?: Chart; shots: { choice: Choice; picture: string }[] }
 let open: Open | null = null, scene: Scene | null = null
 /** What was asked for last. The page can be drawn again while a climb loads, as after a resize, and then goes on with it. Only the
  *  newest request may change the picture, and one waits until the one before has let go of the graphics chip. */
@@ -52,7 +53,7 @@ interface Box { x: number; y: number; w: number; h: number }
 /** Where the picture is on the sheet. The rest is paper, with the words on it. */
 function artOf(l: Layout, W: number, H: number): Box { if (l === 'none') return { x: 0, y: 0, w: W, h: H }; const m = Math.round(W * .06); return { x: m, y: m, w: W - 2 * m, h: Math.round(H - m - W * (l === 'below' ? .292 : .118)) } }
 /** A view is kept for a sheet of 3 by 4. This fits it into a picture of another shape, so the climb stays whole. */
-const viewIn = (c: Choice, asp: number): View => ({ ...c.view, zoom: c.view.zoom * .75 / asp, mid: c.view.mid - (c.layout === 'below' ? .095 : 0) }), looks = (c: Choice, asp: number): Look => ({ view: viewIn(c, asp), tone: TONES[c.tone]!, sun: c.sun, wall: c.wall, track: c.track })
+const viewIn = (c: Choice, asp: number): View => ({ ...c.view, zoom: c.view.zoom * .75 / asp, mid: c.view.mid - (c.layout === 'below' ? .095 : 0) }), looks = (o: Open, c: Choice, asp: number): Look => ({ view: viewIn(c, asp), tone: TONES[c.tone]!, sun: c.sun, wall: c.wall, map: c.map === 'map', contours: c.contours ? contourGap(o.pack.m.gain) : 0, track: c.track })
 function sync(o: Open, c: Choice) { const a = metricOf(o, c.track.style), b = metricOf(o, c.wall); o.scene.values(a?.v ?? null, b?.v ?? null, `${o.time.id} ${a ? c.track.style : ''} ${b ? c.wall : ''}`) }
 
 /** Tries the climb from every side and keeps the views in which the road shows best. */
@@ -89,6 +90,38 @@ function momentsOf(o: Open): [number, string, string][] {
   if (hr) { const i = top(hr); out.push([i, 'Highest heart rate', bpm(hr[i]!)]) }
   const i = top(grade); out.push([i, 'Steepest part', `${Math.round(grade[i]!)}%`]); return out
 }
+type Rect = [left: number, top: number, right: number, bottom: number]
+/** How many names of a kind there can be, how much the kind matters, and the size of its letters. */
+const NAMES: Record<Place['kind'], [most: number, first: number, px: number]> = { town: [7, 0, .0165], peak: [5, 1.6, .0128], water: [2, 1.8, .0138], road: [3, 4.5, .0108] }
+/** The names of towns, peaks, water and roads. The important and near ones come first, and none covers the track or other words. */
+function named(g: CanvasRenderingContext2D, o: Open, c: Choice, chart: Chart, cam: Camera, W: number, tall: number, track: readonly (readonly number[])[], full: Rect[]) {
+  const s = o.scene, T = TONES[c.tone]!, back = c.view.back, count: Partial<Record<Place['kind'], number>> = {}, serif = c.font === 'PosterSerif', top = tall * (c.layout === 'above' ? .25 : .03), used = new Set<string>(), small = o.pack.ext < 2000
+  /** Whether a box, or a thin line, meets the track. */
+  const hits = (r: Rect) => track.some(l => l[0]! > r[0] - l[2]! && l[0]! < r[2] + l[2]! && l[1]! > r[1] - l[2]! && l[1]! < r[3] + l[2]!)
+  const list = chart.names.flatMap(n => { const p = [n.spot[0], n.spot[1], s.height(n.spot[0], n.spot[1]) + 3], [x, y, t] = s.project(cam, p); return t > cam.near && t < back * (n.kind === 'road' ? 1.5 : 2.1) && x > .02 && x < .98 && y > .02 && y < .99 ? [{ n, p, x: x * W, y: y * tall, t, first: NAMES[n.kind][1] + n.rank + 1.6 * Math.max(0, t / back - .8) }] : [] }).sort((a, b) => a.first - b.first)
+  g.save(); g.lineJoin = 'round'; g.textBaseline = 'alphabetic'; g.textAlign = 'left'
+  for (const { n, p, x, y, t } of list) {
+    const [most, , part] = NAMES[n.kind]; if (used.has(n.text) || (count[n.kind] ?? 0) >= most + (small && n.kind === 'road' ? 2 : 0) || n.kind === 'road' && n.rank > (small ? 5 : 3) || !s.seen(cam, p)) continue
+    const water = n.kind === 'water', stands = n.kind === 'town' || n.kind === 'peak', px = W * part * clamp(Math.pow(back / t, .3), .8, 1.12) * (n.kind === 'town' ? 1 - .07 * Math.min(4, n.rank) : 1), up = n.kind === 'peak' && n.up !== undefined ? height(n.up) : '', face = () => { g.font = water ? `italic ${serif ? 500 : 550} ${px * (serif ? 1.3 : 1)}px "${c.font}"` : `${n.kind === 'town' ? 650 : 550} ${px}px "Archivo Variable"` }
+    const text = neat(n.text); face(); const w1 = g.measureText(text).width; g.font = `500 ${px * .84}px "Archivo Variable"`; const w = Math.max(w1, up ? g.measureText(up).width : 0), rows = up ? px * 1.05 : 0, pad = px * .35
+    // The name of a town or peak stands above its place, or beside it where the road is in the way. Farther up, a thin line leads down to the place.
+    const tries: [side: number, rise: number, push: number][] = !stands ? [[-.5, 0, 0]] : [...[-.5, 0, -1].map(v => [v, 1.1, 0] as [number, number, number]), ...[.7, 2, 3.4].flatMap(v => [[0, -.35, v], [-1, -.35, -v]] as [number, number, number][]), ...[2, 3.2, 4.6].flatMap(v => [-.5, 0, -1].map(q => [q, v, 0] as [number, number, number]))]
+    if (stands && full.some(f => f[0] < x + px * .4 && f[2] > x - px * .4 && f[1] < y + px * .3 && f[3] > y - px * .4)) continue
+    let spot: [number, number] | null = null, leads = false; for (const [side, rise, push] of tries) {
+      const a = x + w * side + push * px, b = y - rise * px - rows, r: Rect = [a - pad, b - px - pad, a + w + pad, b + rows + pad * .6]; if (r[0] < W * .015 || r[2] > W * .985 || r[1] < top || r[3] > tall * .985) continue
+      if (full.some(f => f[0] < r[2] && f[2] > r[0] && f[1] < r[3] && f[3] > r[1]) || hits(r) || rise > 1.5 && hits([x, r[3], x, y - px * .5])) continue
+      spot = [a, b]; leads = rise > 0; full.push(r); if (stands) full.push([x - px * .35, y - px * .4, x + px * .35, y + px * .3]); break }
+    if (!spot) continue; used.add(n.text); count[n.kind] = (count[n.kind] ?? 0) + 1; const [a, b] = spot, foot = b + rows + px * .28, ink = T.ink
+    g.globalAlpha = 1 - .45 * clamp((t / back - 1.1) / 1, 0, 1)
+    if (stands) {
+      if (leads) for (const [lw, col] of [[px * .22, T.paper], [px * .07, T.ink]] as const) { g.beginPath(); g.moveTo(x, foot); g.lineTo(x, y); g.lineWidth = lw; g.strokeStyle = col; g.stroke() }
+      g.beginPath(); if (n.kind === 'peak') { g.moveTo(x - px * .3, y + px * .14); g.lineTo(x + px * .3, y + px * .14); g.lineTo(x, y - px * .4); g.closePath() } else g.arc(x, y, px * .2, 0, 7); g.lineWidth = px * .16; g.strokeStyle = T.paper; g.stroke(); g.fillStyle = T.ink; g.fill()
+    }
+    const put = (text: string, at: number) => { const left = side(g.measureText(text).width); g.lineWidth = px * .3; g.strokeStyle = T.paper; g.strokeText(text, left, at); g.fillStyle = ink; g.fillText(text, left, at) }, side = (wide: number) => a + (w - wide) / 2
+    face(); put(text, b); if (up) { g.font = `500 ${px * .84}px "Archivo Variable"`; put(up, b + rows) }
+  }
+  g.restore()
+}
 /** The marks on the picture. Measured from its own corner. */
 function over(g: CanvasRenderingContext2D, o: Open, c: Choice, W: number, tall: number) {
   const s = o.scene, T = TONES[c.tone]!, m = o.pack.m, cam: Camera = s.camera(viewIn(c, W / tall), W / tall), font = (px: number, weight = 600) => { g.font = `${weight} ${px}px "Archivo Variable"` }, road = m.road, on = c.track.style !== 'none', metric = !!metricOf(o, c.track.style)
@@ -97,9 +130,10 @@ function over(g: CanvasRenderingContext2D, o: Open, c: Choice, W: number, tall: 
   /** Words on a small piece of paper, so they can be read on any ground. */
   const tag = (x: number, y: number, w: number, t: number) => { g.fillStyle = T.paper; g.globalAlpha = .93; g.beginPath(); g.roundRect(x, y, w, t, W * .003); g.fill(); g.globalAlpha = 1 }, say = (t: string, x: number, y: number, side: CanvasTextAlign = 'left') => { g.textAlign = side; g.textBaseline = 'middle'; g.fillStyle = T.ink; g.fillText(t, x, y) }
   g.save(); g.beginPath(); g.rect(0, 0, W, tall); g.clip()
+  /** Where words are already. */
+  const full: Rect[] = [], line = on ? road.filter((_, i) => i % Math.max(1, Math.floor(road.length / 260)) === 0).map(at) : []
   if (on) {
     const moments = c.moments ? momentsOf(o) : [], taken: [number, number][] = [], busy = [...moments.map(v => at(road[v[0]]!)), ...(c.track.ends ? [at(road[0]!), at(road.at(-1)!)] : [])]
-    const line = road.filter((_, i) => i % Math.max(1, Math.floor(road.length / 260)) === 0).map(at)
     for (const [i, t] of marksOf(o, c)) {
       const p = road[i]; if (!p || !seen(p)) continue; const q = at(p), z = size(q[2]), px = W * .0115, x = q[0] + z * 1.5
       if (busy.some(b => Math.hypot(b[0] - q[0], b[1] - q[1]) < Math.max(z * 1.9, W * .02))) continue
@@ -108,7 +142,7 @@ function over(g: CanvasRenderingContext2D, o: Open, c: Choice, W: number, tall: 
       for (const [bx, by] of [[x, q[1] - t2 / 2], [q[0] - z * 1.5 - w, q[1] - t2 / 2], [q[0] - w / 2, q[1] - z * 1.6 - t2], [q[0] - w / 2, q[1] + z * 1.6], [x, q[1] - t2 * 1.3], [x, q[1] + t2 * .3], [q[0] - z * 1.5 - w, q[1] - t2 * 1.3], [q[0] - z * 1.5 - w, q[1] + t2 * .3]] as const) {
         if (bx < W * .01 || bx + w > W * .99 || by < 0 || by + t2 > tall || taken.some(v => v[0] < bx + w && v[0] + w > bx && v[1] < by + t2 && v[1] + t2 > by)) continue; const bad = line.filter(l => l[0] > bx - z * .6 && l[0] < bx + w + z * .6 && l[1] > by - z * .6 && l[1] < by + t2 + z * .6).length; if (!best || bad < best[2]) best = [bx, by, bad]
       }
-      if (!best) continue; taken.push([best[0], best[1]]); tag(best[0], best[1], w, t2); say(t, best[0] + px * .45, best[1] + t2 * .54)
+      if (!best) continue; taken.push([best[0], best[1]]); full.push([best[0], best[1], best[0] + w, best[1] + t2]); tag(best[0], best[1], w, t2); say(t, best[0] + px * .45, best[1] + t2 * .54)
     }
     const used: [number, number, number, number][] = []
     for (const [i, t, v] of moments) {
@@ -122,12 +156,14 @@ function over(g: CanvasRenderingContext2D, o: Open, c: Choice, W: number, tall: 
         for (const u of taken) if (Math.abs(u[0] + W * .025 - x) < hw + W * .03 && Math.abs(u[1] - y) < hh + W * .01) bad += 6
         if (!best || bad < best[2]) best = [x, y, bad]
       }
-      if (!best) continue; const [x, y] = best, dx = q[0] - x, dy = q[1] - y, k = Math.min(hw / Math.max(1e-6, Math.abs(dx)), hh / Math.max(1e-6, Math.abs(dy)), 1); used.push([x, y, hw, hh]); g.lineCap = 'round'
+      if (!best) continue; const [x, y] = best, dx = q[0] - x, dy = q[1] - y, k = Math.min(hw / Math.max(1e-6, Math.abs(dx)), hh / Math.max(1e-6, Math.abs(dy)), 1); used.push([x, y, hw, hh]); full.push([x - hw, y - hh, x + hw, y + hh]); g.lineCap = 'round'
       for (const [lw, ink] of [[W * .0036, T.paper], [W * .0012, T.ink]] as const) { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(x + dx * k, y + dy * k); g.lineWidth = lw; g.strokeStyle = ink; g.stroke() }
       dot(q[0], q[1], z * .6, T.ink, T.paper, z * .26); tag(x - hw, y - hh, hw * 2, hh * 2); font(W * .0115, 550); say(t, x, y - W * .0105, 'center'); font(W * .0205, 700); say(v, x, y + W * .0095, 'center')
     }
-    if (c.track.ends) [road[0]!, road.at(-1)!].forEach((p, k) => { if (!seen(p)) return; const q = at(p), r = size(q[2]) * .9, ink = metric ? T.ink : c.track.color; dot(q[0], q[1], r * 1.22, T.paper); dot(q[0], q[1], r, k ? ink : T.paper, ink, r * .42) })
+    if (c.track.ends) [road[0]!, road.at(-1)!].forEach((p, k) => { if (!seen(p)) return; const q = at(p), r = size(q[2]) * .9, ink = metric ? T.ink : c.track.color; dot(q[0], q[1], r * 1.22, T.paper); dot(q[0], q[1], r, k ? ink : T.paper, ink, r * .42); full.push([q[0] - r * 1.6, q[1] - r * 1.6, q[0] + r * 1.6, q[1] + r * 1.6]) })
   }
+  // Small pictures of the choices have no room for names.
+  if (c.map !== 'none' && o.chart && W > 240) named(g, o, c, o.chart, cam, W, tall, line.map(l => [l[0], l[1], size(l[2])]), full)
   g.restore()
 }
 const mix = (list: readonly string[], v: number) => { const x = clamp(v, 0, 1) * (list.length - 1), i = Math.min(list.length - 2, Math.floor(x)), part = (h: string, k: number) => parseInt(h.slice(k, k + 2), 16); return `rgb(${[1, 3, 5].map(k => Math.round(part(list[i]!, k) + (part(list[i + 1]!, k) - part(list[i]!, k)) * (x - i))).join()})` }
@@ -178,18 +214,18 @@ function words(g: CanvasRenderingContext2D, o: Open, c: Choice, W: number, H: nu
     columns(end + 40 * u, key && c.key ? a.w * .66 : a.w); scale(R, end + 67 * u, 'right')
   }
   if (c.layout === 'none') { if (key && c.key) { g.save(); const w = 330 * u, x = 30 * u, y = H - 58 * u; g.fillStyle = T.paper; g.globalAlpha = .86; g.beginPath(); g.roundRect(x, y, w, 30 * u, 4 * u); g.fill(); g.globalAlpha = 1; scale(x + 12 * u, y + 19 * u, 'left'); g.restore() } }
-  const credit = `Map © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Elevation: ${o.pack.source}.`, y = H - (c.layout === 'none' ? 10 : 20) * u; sans(6.2 * u, 450); g.textAlign = c.layout === 'none' ? 'right' : 'left'; g.fillStyle = T.ink; g.globalAlpha = .6; if (c.layout === 'none') { g.lineWidth = 2 * u; g.strokeStyle = T.paper; g.strokeText(credit, W - 30 * u, y) } g.fillText(credit, c.layout === 'none' ? W - 30 * u : L, y); g.globalAlpha = 1
+  const credit = `Map © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Elevation: ${o.pack.source}.${c.contours ? ` Contours every ${height(contourGap(o.pack.m.gain))}.` : ''}`, y = H - (c.layout === 'none' ? 10 : 20) * u; sans(6.2 * u, 450); g.textAlign = c.layout === 'none' ? 'right' : 'left'; g.fillStyle = T.ink; g.globalAlpha = .6; if (c.layout === 'none') { g.lineWidth = 2 * u; g.strokeStyle = T.paper; g.strokeText(credit, W - 30 * u, y) } g.fillText(credit, c.layout === 'none' ? W - 30 * u : L, y); g.globalAlpha = 1
 }
 const page = (W: number, H: number) => { const c = h('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; return [c, g] as const }
 /** The poster in one piece, for small pictures and while it moves. */
 function sheet(o: Open, c: Choice, W: number, H: number, samples: number): HTMLCanvasElement {
-  sync(o, c); const [canvas, g] = page(W, H), a = artOf(c.layout, W, H), asp = a.w / a.h; g.fillStyle = TONES[c.tone]!.paper; g.fillRect(0, 0, W, H); o.scene.draw(looks(c, asp), a.w * samples, a.h * samples, { asp, fine: .004 }); g.drawImage(o.scene.canvas, a.x, a.y, a.w, a.h); words(g, o, c, W, H); return canvas
+  sync(o, c); const [canvas, g] = page(W, H), a = artOf(c.layout, W, H), asp = a.w / a.h; g.fillStyle = TONES[c.tone]!.paper; g.fillRect(0, 0, W, H); o.scene.draw(looks(o, c, asp), a.w * samples, a.h * samples, { asp, fine: .004 }); g.drawImage(o.scene.canvas, a.x, a.y, a.w, a.h); words(g, o, c, W, H); return canvas
 }
 /** The poster at any size, drawn piece by piece so that large ones fit into the graphics chip. */
 async function printed(o: Open, c: Choice, W: number, H: number, tick: (share: number) => void, samples = 2): Promise<HTMLCanvasElement> {
   sync(o, c); const [canvas, g] = page(W, H), a = artOf(c.layout, W, H), asp = a.w / a.h, N = 600, all = Math.ceil(a.w / N) * Math.ceil(a.h / N); let n = 0; g.fillStyle = TONES[c.tone]!.paper; g.fillRect(0, 0, W, H)
   for (let y = 0; y < a.h; y += N) for (let x = 0; x < a.w; x += N) {
-    const w = Math.min(N, a.w - x), t = Math.min(N, a.h - y); o.scene.draw(looks(c, asp), w * samples, t * samples, { asp, tile: [x / a.w, y / a.h, (x + w) / a.w, (y + t) / a.h], fine: .0012, full: a.w * samples }); g.drawImage(o.scene.canvas, 0, 0, w * samples, t * samples, a.x + x, a.y + y, w, t)
+    const w = Math.min(N, a.w - x), t = Math.min(N, a.h - y); o.scene.draw(looks(o, c, asp), w * samples, t * samples, { asp, tile: [x / a.w, y / a.h, (x + w) / a.w, (y + t) / a.h], fine: .0012, full: a.w * samples }); g.drawImage(o.scene.canvas, 0, 0, w * samples, t * samples, a.x + x, a.y + y, w, t)
     tick(++n / all); if (n % 3 === 0 || n === all) { o.scene.settled(); await new Promise(r => setTimeout(r)) }
   }
   words(g, o, c, W, H); return canvas
@@ -212,7 +248,7 @@ const FILES: Record<Kind, [name: string, file: string, make: (o: Open, c: Choice
 }
 
 const choiceFor = (o: Omit<Open, 'choice' | 'shots'>, copied: boolean): Choice => ({
-  view: { ...o.views[0]![1] }, tone: 'ivory', sun: o.sunlit ? 2 : 1, wall: 'none', marks: 'none', moments: false, key: true, profile: true, layout: 'below', font: 'PosterSerif', message: '', details: '',
+  view: { ...o.views[0]![1] }, tone: 'ivory', sun: o.sunlit ? 2 : 1, wall: 'none', map: 'none', contours: false, marks: 'none', moments: false, key: true, profile: true, layout: 'below', font: 'PosterSerif', message: '', details: '',
   track: { style: o.ride.power ? 'power' : o.ride.hr ? 'hr' : 'solid', color: TONES.ivory!.track, width: o.pack.ext > 2500 ? 6.5 : o.pack.ext > 1200 ? 8.5 : 11, edge: true, ends: true },
   title: copied ? 'Alpe d’Huez' : o.road.named ? o.road.name : o.pack.name || o.pack.town || 'My climb', place: copied ? 'Ridden on Alpe du Zwift' : (o.road.named || o.pack.name) && o.pack.town !== o.pack.name ? o.pack.town : '',
 })
@@ -256,13 +292,21 @@ export function studio(box: HTMLElement, roads: readonly Road[], hills: Readonly
     if (!alive() || busy) return; const o = open!, c = o.choice
     group(views, o.views.map(([n, v]) => [small({ view: v }), n, near(v), () => { c.view = { ...v }; all() }]))
     group(tones, Object.entries(TONES).map(([k, t]) => [small({ tone: k, track: { ...c.track, color: own(c) ? t.track : c.track.color } }), t.name, k === c.tone, () => { if (own(c)) c.track.color = t.track; c.tone = k; all() }]))
-    group(shots, o.shots.map((v, i) => [() => h('img', { src: v.picture, alt: '' }), `Shot ${o.shots.length - i}`, false, () => { o.choice = structuredClone(v.choice); panel(); all() }]))
+    group(shots, o.shots.map((v, i) => [() => h('img', { src: v.picture, alt: '' }), `Shot ${o.shots.length - i}`, false, () => { o.choice = structuredClone(v.choice); panel(); all(); void charted() }]))
   }
   const all = () => { show(); thumbs(); marks.forEach(f => f()) }
   let marks: (() => void)[] = []
   /** Buttons of which one is chosen. They stay in place, so the keyboard keeps its spot. */
   function choices<T extends string | number>(name: string, list: [T, string][], now: () => T, set: (v: T) => void) {
     const b = list.map(([v, text]) => h('button', { type: 'button', click: () => { set(v); all() } }, text)); marks.push(() => b.forEach((el, i) => el.setAttribute('aria-pressed', String(list[i]![0] === now())))); return h('div', { class: 'poster-row' }, h('span', { id: `poster-${name}`.replace(/\W+/g, '-') }, name), h('div', { class: 'pills', role: 'group', 'aria-label': name }, ...b))
+  }
+  /** Brings in the map when the rider wants it and it is not there yet. */
+  async function charted(): Promise<void> {
+    const o = open; if (!o || o.choice.map === 'none' || o.chart) return
+    say('Loading the map')
+    try { const v = await chartOf(o.pack); if (open !== o) return; o.scene.chart(v.near, v.far); o.chart = v; say('') }
+    catch (e) { console.error(e); if (open !== o) return; o.choice.map = 'none'; say('The map could not be loaded. Try again in a minute.') }
+    if (alive()) all()
   }
   const check = (text: string, now: () => boolean, set: (v: boolean) => void) => { const i = h('input', { type: 'checkbox', change: () => { set(i.checked); all() } }); i.checked = now(); return h('label', { class: 'poster-check' }, i, text) }
   const field = (name: string, k: 'title' | 'place' | 'details' | 'message', long: number, hint = '') => { const i = h('input', { type: 'text', maxlength: long, value: open!.choice[k], placeholder: hint, input: () => { open!.choice[k] = i.value; show() } }); return [h('label', { class: 'poster-field' }, name, i), i] as const }
@@ -289,21 +333,22 @@ export function studio(box: HTMLElement, roads: readonly Road[], hills: Readonly
     const shown = FACTS.filter(([, f]) => f(o))
     side.replaceChildren(h('div', { class: 'poster-pick' }, h('label', {}, 'Climb', climb), h('label', {}, 'Ride', ride)),
       h('section', {}, h('h2', {}, 'View'), views, h('button', { type: 'button', class: 'button poster-snap', click: () => { o.shots.unshift({ choice: structuredClone(o.choice), picture: sheet(o, o.choice, 210, 280, 2).toDataURL('image/jpeg', .85) }); o.shots.length = Math.min(o.shots.length, 8); all(); say('Shot taken. It stays here while this page is open.') } }, 'Take the shot'), shots),
-      h('section', {}, h('h2', {}, 'Colors'), tones), h('section', {}, h('h2', {}, 'Track'), choices<Style>('Colored by', [...named, ['solid', 'One color'], ['outline', 'Outline']], () => c.track.style, v => { c.track.style = v })),
+      h('section', {}, h('h2', {}, 'Colors'), tones),
+      h('section', {}, h('h2', {}, 'Map'), choices<Choice['map']>('Show', [['none', 'Land only'], ['names', 'Names'], ['map', 'Full map']], () => c.map, v => { c.map = v; void charted() }), h('div', { class: 'poster-checks' }, check('Contour lines', () => c.contours, v => { c.contours = v })), h('p', { class: 'note' }, 'Names shows nearby towns, peaks, and rivers. The full map adds woods, water, and roads.')), h('section', {}, h('h2', {}, 'Track'), choices<Style>('Colored by', [...named, ['solid', 'One color'], ['outline', 'Outline']], () => c.track.style, v => { c.track.style = v })),
       h('section', {}, h('h2', {}, 'Words'), field('Title', 'title', 40)[0], field('Place', 'place', 60)[0], details, h('div', { class: 'poster-facts' }, ...shown.map(([k]) => check(k, () => facts.has(k), v => { facts = new Set(facts); if (v) facts.add(k); else facts.delete(k); c.details = line.value = factLine(o, facts) }))), field('Message', 'message', 80, 'For someone, or about the day')[0]), fold,
       h('section', {}, h('h2', {}, 'Save or share'), h('div', { class: 'poster-save' }, send, ...save), h('p', { class: 'note' }, 'The files for print are 18 by 24 inches. To post a picture, save it first and add it to the new post.'), h('p', { class: 'share-to' }, ...socialLinks({ text: 'A poster of my climb, made with Develo.', title: 'A poster of my climb, made with Develo', subject: 'A poster of my climb' }, () => countStep('poster')))))
     marks.forEach(f => f()); void nameHills(climb)
   }
   async function file(k: Kind): Promise<File | null> {
     if (busy || !open) return null; busy = true; const o = open, b = [...side.querySelectorAll<HTMLButtonElement>('.poster-save button')]; b.forEach(v => { v.disabled = true })
-    try { if (o.scene.g.isContextLost()) throw new Error('graphics lost'); const f = await FILES[k][2](o, structuredClone(o.choice), p => say(`Drawing the poster, ${Math.round(p * 100)}%`)); if (o.scene !== scene || o.scene.g.isContextLost() || o.scene.g.getError()) throw new Error('graphics lost'); countStep('poster'); return new File([f], `develo-poster-${FILES[k][1]}`, { type: f.type }) } catch (e) { console.error(e); say('The poster could not be drawn at this size on this device.'); return null } finally { busy = false; b.forEach(v => { v.disabled = false }); show() }
+    try { await charted(); if (o.scene.g.isContextLost()) throw new Error('graphics lost'); const f = await FILES[k][2](o, structuredClone(o.choice), p => say(`Drawing the poster, ${Math.round(p * 100)}%`)); if (o.scene !== scene || o.scene.g.isContextLost() || o.scene.g.getError()) throw new Error('graphics lost'); countStep('poster'); return new File([f], `develo-poster-${FILES[k][1]}`, { type: f.type }) } catch (e) { console.error(e); say('The poster could not be drawn at this size on this device.'); return null } finally { busy = false; b.forEach(v => { v.disabled = false }); show() }
   }
   async function load(r: Road, t: Time) {
     if (busy) return; const mine = ++turn; wanted = { road: r, time: t }; busy = true; wall.classList.add('waiting'); side.inert = true; say('Fetching the land')
     try { const o = await prepare(r, t, mine, say); open = o; wanted = null; moved(r, t); say(o.pack.fine ? '' : 'There is no detailed survey for this place, so the land looks softer.'); wall.classList.remove('waiting') }
     catch (e) { if (e instanceof Late) return; wanted = null; console.error(e); if (box.isConnected) { say(e instanceof Trouble || e instanceof NoGraphics ? e.message : 'The poster could not be made. Try again in a minute.'); const again = h('button', { type: 'button', class: 'button', click: () => { again.remove(); void load(r, t) } }, 'Try again'); if (!open) said.append(' ', again) }; return }
     finally { busy = false; side.inert = false }
-    panel(); all()
+    panel(); all(); void charted()
   }
   // Turning by hand.
   const swing = (dx: number, dy: number) => { open!.choice.view = swung(open!.choice.view, dx, dy) }, zoom = (k: number) => { const v = open!.choice.view, b = open!.views[0]![1].zoom; v.zoom = clamp(v.zoom * k, b * .55, b * 4) }, fingers = new Map<number, [number, number]>()
@@ -316,5 +361,5 @@ export function studio(box: HTMLElement, roads: readonly Road[], hills: Readonly
   stage.addEventListener('wheel', e => { e.preventDefault(); if (busy || !open) return; zoom(Math.exp(-e.deltaY * .0016)); show(true) }, { passive: false })
   stage.addEventListener('keydown', e => { const k = ({ ArrowLeft: () => swing(-4, 0), ArrowRight: () => swing(4, 0), ArrowUp: () => swing(0, 2), ArrowDown: () => swing(0, -2), '+': () => zoom(1.08), '=': () => zoom(1.08), '-': () => zoom(1 / 1.08) } as Record<string, () => void>)[e.key]; if (k && !busy && open) { e.preventDefault(); k(); show(true) } })
   if (wanted) void load(wanted.road, wanted.time)
-  else if (open && open.road.id === road.id && open.time.id === time.id) { open = { ...open, road, time }; wall.classList.remove('waiting'); panel(); all() } else void load(road, time)
+  else if (open && open.road.id === road.id && open.time.id === time.id) { open = { ...open, road, time }; wall.classList.remove('waiting'); panel(); all(); void charted() } else void load(road, time)
 }

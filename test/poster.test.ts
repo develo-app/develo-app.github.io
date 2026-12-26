@@ -4,8 +4,10 @@ import { test } from 'node:test'
 import type { Climb } from '../src/calc/climbs.ts'
 import type { RideSummary } from '../src/calc/evaluate.ts'
 import { summarize } from '../src/calc/evaluate.ts'
+import { contourGap } from '../src/ui/format.ts'
 import { hillsOf } from '../src/ui/poster/hills.ts'
 import { even, mend, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
+import { along as waysOn, areaOf } from '../src/ui/poster/map.ts'
 import { Scene, swung, type View } from '../src/ui/poster/scene.ts'
 import { postersAllowed, setPosters } from '../src/ui/settings.ts'
 import { along, canPoster, firstFor, inFrance, lineOf, scaled, type Time } from '../src/ui/poster/ride.ts'
@@ -40,6 +42,18 @@ test('heights come out of the picture format of the survey', () => {
 test('heights that a browser changed are put right, and real slopes are kept', () => {
   const w = 40, real = Float32Array.from({ length: w * w }, (_, i) => 700 + (i % w) * 9 + Math.floor(i / w) * 4), got = real.slice(); for (const i of [0, 39, 45, 820, 1599]) got[i]! += i % 2 ? 256 : -256
   assert.deepEqual([...mend(got, w, w)], [...real])
+})
+test('contours are round numbers apart, with at most 35 of them on a climb', () => {
+  for (const gain of [20, 52, 400, 1040, 1800]) { const gap = contourGap(gain), feet = gap * 3.28084, near = (v: number) => [5, 10, 20, 50, 100, 200, 500].some(q => Math.abs(q - v) < 1e-6); assert.ok(near(feet) || near(gap) || gap === 2, `${gap}`); assert.ok(gain / gap <= 35 && gain / gap > 8, `${gain / gap}`) }
+})
+test('the map of a poster covers the same ground as its land', () => {
+  const a = areaOf({ W: 200, H: 100, res: 10, org: [-1000, -500] }, 45, 6), wide = (a.east - a.west) * 111195 * Math.cos(Math.PI / 4), tall = (a.north - a.south) * 111195
+  assert.ok(Math.abs(wide - 2000) < 8 && Math.abs(tall - 1000) < 8, `${wide} by ${tall}`); assert.ok(Math.abs((a.east + a.west) / 2 - 6) < 1e-6 && Math.abs((a.north + a.south) / 2 - 45) < 1e-4)
+})
+test('rivers and roads can be named at several places, and tunnels and footpaths are not named', () => {
+  const line = Array.from({ length: 21 }, (_, i): [number, number] => [i * 200, 2048]), way = (cls: string, name: string, more = {}) => ({ type: 2 as const, tags: { class: cls, name, ...more }, rings: [line] })
+  const t = { z: 14, x: 8466, y: 5890, layers: { waterway: { extent: 4096, features: [way('river', 'La Romanche'), way('stream', 'Brook')] }, transportation_name: { extent: 4096, features: [way('secondary', 'D 211'), way('motorway', 'Tunnel', { brunnel: 'tunnel' }), way('path', 'Path')] } } }, all = waysOn([t], 'en')
+  assert.deepEqual([...new Set(all.map(n => `${n.kind} ${n.text}`))], ['water La Romanche', 'road D 211']); assert.equal(all.length, 6); assert.ok(new Set(all.map(n => n.at[1])).size === 3)
 })
 test('every map service of the posters is allowed by the page and named on the privacy page', () => {
   const policy = readFileSync('vite.config.ts', 'utf8'), privacy = readFileSync('privacy.html', 'utf8'), used = new Set([...readFileSync('src/ui/poster/land.ts', 'utf8').matchAll(/https:\/\/([\w.]+)\//g)].map(m => m[1]!)); assert.equal(used.size, 3); for (const host of used) assert.ok(policy.includes(host), host); for (const name of ['Geological Survey', 'Mapterhorn', 'OpenFreeMap']) assert.ok(privacy.includes(name), name)

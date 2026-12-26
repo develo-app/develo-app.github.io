@@ -34,3 +34,5 @@ export const fromMph = fromMiles, fromFahrenheit = (v: number) => inUnits(v, (v 
 /** Writes a speed that is already in the rider's units. */
 export const speed = (v: number) => `${v.toFixed(1)} ${measure().speed}`
 export const temperature = (v: number) => `${String(Math.round(v) || 0).replace('-', '−')}${measure().warmth}`
+/** Meters between the contours of land around a climb: a round number in the rider's units, with at most 35 of them on the climb. */
+export const contourGap = (gain: number): number => { const { high } = measure(), all = inUnits([5, 10, 20, 50, 100, 200, 500], [2, 5, 10, 20, 50, 100, 200]); return (all.find(q => gain * high / q <= 35) ?? all.at(-1)!) / high }
