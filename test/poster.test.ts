@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Climb } from '../src/calc/climbs.ts'
-import { even, lambert, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
+import { even, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
 import { Scene, swung, type View } from '../src/ui/poster/scene.ts'
+import { postersAllowed, setPosters } from '../src/ui/settings.ts'
 import { along, canPoster, firstFor, inFrance, lineOf, scaled, type Time } from '../src/ui/poster/ride.ts'
 
 const road = (lat: number, lng: number, n = 61) => Array.from({ length: n }, (_, i): [number, number, number] => [lat + i * 1e-4, lng, i * 2])
@@ -29,17 +30,17 @@ test('a line next to a road is moved onto it, and one far away stays', () => {
 test('the sun stands in the south at noon, high in June and low in December', () => {
   const [az, up] = sunAt(Date.parse('2026-06-21T18:15:00Z'), 44.95, -93.1); assert.ok(Math.abs(az - 180) < 8, `${az}`); assert.ok(Math.abs(up - 68.5) < 1, `${up}`); assert.ok(Math.abs(sunAt(Date.parse('2026-12-21T18:11:00Z'), 44.95, -93.1)[1] - 21.6) < 1); assert.ok(sunAt(Date.parse('2026-06-21T06:00:00Z'), 44.95, -93.1)[1] < 0)
 })
-test('places in France are found on the map grid of France', () => {
-  const [x, y] = lambert(46.5, 3); assert.ok(Math.abs(x! - 700000) < .01 && Math.abs(y! - 6600000) < .05, `${x} ${y}`)
-  // One kilometer north and one east stay one kilometer, within the few parts in a thousand that the grid allows.
-  const a = lambert(45.075, 6.05), n = lambert(45.075 + 1000 / 111141, 6.05), e = lambert(45.075, 6.05 + 1000 / 78758); for (const b of [n, e]) assert.ok(Math.abs(Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!) - 1000) < 2)
-})
 test('heights come out of the picture format of the survey', () => {
   const b = new ArrayBuffer(8 + 2 + 6 * 12 + 4 + 16), v = new DataView(b), tags: [number, number, number, number][] = [[256, 3, 1, 2], [257, 3, 1, 2], [258, 3, 1, 32], [259, 3, 1, 1], [273, 4, 1, 86], [278, 3, 1, 2]]; v.setUint16(0, 0x4949, true); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, 6, true)
   tags.forEach(([t, k, n, x], i) => { const o = 10 + i * 12; v.setUint16(o, t, true); v.setUint16(o + 2, k, true); v.setUint32(o + 4, n, true); if (k === 3) v.setUint16(o + 8, x, true); else v.setUint32(o + 8, x, true) }); [1.5, 2.5, -3, 400].forEach((x, i) => v.setFloat32(86 + i * 4, x, true)); assert.deepEqual([...tiff(b).z], [1.5, 2.5, -3, 400])
 })
 test('every map service of the posters is allowed by the page and named on the privacy page', () => {
-  const policy = readFileSync('vite.config.ts', 'utf8'), privacy = readFileSync('privacy.html', 'utf8'), used = new Set([...readFileSync('src/ui/poster/land.ts', 'utf8').matchAll(/https:\/\/([\w.]+)\//g)].map(m => m[1]!)); assert.equal(used.size, 4); for (const host of used) assert.ok(policy.includes(host), host); for (const name of ['Geological Survey', 'IGN', 'OpenFreeMap', 'Amazon Web Services']) assert.ok(privacy.includes(name), name)
+  const policy = readFileSync('vite.config.ts', 'utf8'), privacy = readFileSync('privacy.html', 'utf8'), used = new Set([...readFileSync('src/ui/poster/land.ts', 'utf8').matchAll(/https:\/\/([\w.]+)\//g)].map(m => m[1]!)); assert.equal(used.size, 3); for (const host of used) assert.ok(policy.includes(host), host); for (const name of ['Geological Survey', 'Mapterhorn', 'OpenFreeMap']) assert.ok(privacy.includes(name), name)
+})
+test('riders who agreed to other map services are asked again', () => {
+  const kept = new Map([['develo.settings', JSON.stringify({ posters: true })]])
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v) }, removeItem: (k: string) => { kept.delete(k) } } })
+  assert.equal(postersAllowed(), false); setPosters(true); assert.equal(postersAllowed(), true); setPosters(false); assert.equal(postersAllowed(), false)
 })
 test('the near side of a poster follows the hand', () => {
   const s = Object.assign(Object.create(Scene.prototype) as Scene, { center: [0, 0, 0], height: () => -1e6 })

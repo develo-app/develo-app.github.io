@@ -14,7 +14,7 @@ if (typeof window !== 'undefined') window.addEventListener('hashchange', () => {
 
 /** Without a climb in the address, the one with the most climbing is taken, and without a ride the fastest. */
 export function posterPage(id = '', ride = ''): Page {
-  const back = h('a', { class: 'back', href: go('climbs') }, 'All climbs'), title = h('h1', {}, 'Your climb as a poster')
+  const back = h('a', { class: 'back', href: go('climbs') }, 'All climbs'), title = h('h1', {}, 'A poster of your climb')
   const { roads } = loaded(), able = state.source.own ? roads.filter(canPoster).sort((a, b) => b.climb.gain - a.climb.gain) : [], asked = id ? resolveRoad(roads, id) : undefined, road = asked && able.includes(asked) ? asked : id && asked ? undefined : firstFor(able)
   if (!road) {
     const text = !state.source.own ? 'Posters show real climbs, and this rider and their climbs are made up. With your own rides, Develo makes one from any climb you rode.' : asked ? 'This climb is in a virtual world, so there is no real land to draw. Alpe du Zwift works, because it copies the road up Alpe d’Huez.' : 'There is no climb for a poster yet. It takes a climb you rode outdoors, or Alpe du Zwift.'
@@ -24,7 +24,7 @@ export function posterPage(id = '', ride = ''): Page {
   const start = () => { box.replaceChildren(h('p', { class: 'poster-said', role: 'status' }, 'Opening the poster')); import('./poster/studio.ts').then(m => { if (!box.isConnected) return; shut = m.leave; m.studio(box, able, road, time, (r, t) => { const to = posterLink(r, t); if (location.hash !== to) history.replaceState(history.state, '', to) }) }, () => { box.replaceChildren(h('p', { role: 'alert' }, 'The poster could not be opened. Reload the page and try again.')) }) }
   if (postersAllowed()) queueMicrotask(start)
   else box.append(h('div', { class: 'land-ask', role: 'group', 'aria-label': 'Map services' }, h('div', {}, h('p', {}, h('b', {}, 'Develo needs maps of the land around your climb.')),
-    h('p', { class: 'note' }, 'They come from the U.S. Geological Survey, the French mapping agency IGN, OpenFreeMap, and Amazon Web Services. These services can see your IP address and the area around each climb you make a poster of. They do not get your rides, times, power, or name. The poster is made in your browser.')),
+    h('p', { class: 'note' }, 'They come from the U.S. Geological Survey, Mapterhorn, and OpenFreeMap. These services can see your IP address and the area around each climb you make a poster of. They do not get your rides, times, power, or name. The poster is made in your browser.')),
     h('div', { class: 'plan-row' }, h('button', { type: 'button', class: 'button', id: 'poster-yes', click: () => { setPosters(true); start() } }, 'Make the poster'))))
   return { title: 'Poster', hero: hero('ink poster-hero', back, title), body: [box] }
 }
