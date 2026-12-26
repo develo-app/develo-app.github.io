@@ -75,13 +75,13 @@ export async function build(line: Line, say: Say): Promise<Pack> {
   const bx = least(P.map(p => p[0]!)), by = least(P.map(p => p[1]!)), ext = Math.max(200, Math.hypot(bx[1] - bx[0], by[1] - by[0])); if (ext > 18000) throw new Trouble('This climb is too long for one poster.')
   const mar = Math.min(3200, 620 + ext * .38), res = Math.max(.5, (Math.max(bx[1] - bx[0], by[1] - by[0]) + 2 * mar) / 4700), org: [number, number] = [bx[0] - mar, by[0] - mar], W = Math.ceil((bx[1] - bx[0] + 2 * mar) / res), H = Math.ceil((by[1] - by[0] + 2 * mar) / res), win: Win = { W, H, res, org }
   const tick = (p: number) => say(`Fetching the land, ${Math.round(p * 100)}%`), bad = (v: Float32Array) => { let n = 0, k = 0; for (let i = 0; i < v.length; i += 97) { k++; if (!Number.isFinite(v[i]!)) n++ } return n / k }
-  let z: Float32Array | null = null, source = '', fine = true; tick(0)
+  let z: Float32Array | null = null, source = '', fine = true; tick(0); const best = await finest(lat, lng)
   if (lat > 17 && lat < 72 && (lng < -64 || lng > 172) || lat > 13 && lat < 21 && lng > 144 && lng < 147) try {
     // The survey says how fine it is at this place.
-    let cell = 10; try { const b = await bytes(`https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples?geometry=${encodeURIComponent(JSON.stringify({ x: lng, y: lat, spatialReference: { wkid: 4326 } }))}&geometryType=esriGeometryPoint&returnFirstValueOnly=true&f=json`), r = b && Number(JSON.parse(new TextDecoder().decode(b)).samples?.[0]?.resolution); if (r) cell = r < .01 ? r * 111000 : r } catch { /* the land is then taken as coarse */ }
+    let cell = best > 14 ? 1 : 10; try { const b = await bytes(`https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples?geometry=${encodeURIComponent(JSON.stringify({ x: lng, y: lat, spatialReference: { wkid: 4326 } }))}&geometryType=esriGeometryPoint&returnFirstValueOnly=true&f=json`, 2), r = b && Number(JSON.parse(new TextDecoder().decode(b)).samples?.[0]?.resolution); if (r) cell = r < .01 ? r * 111000 : r } catch { /* the service is often busy, and then the open height tiles tell whether there is a detailed survey */ }
     z = await squares(f, win, usgs, tick); if (bad(z) > .03) z = null; else { source = 'USGS 3D Elevation Program'; fine = cell <= 3 }
   } catch { z = null }
-  const best = await finest(lat, lng); if (!z) { z = await world(f, win, best, tick); source = 'Mapterhorn, from the surveys listed at mapterhorn.com/attribution'; fine = best > 14 }
+  if (!z) { z = await world(f, win, best, tick); source = 'Mapterhorn, from the surveys listed at mapterhorn.com/attribution'; fine = best > 14 }
   let last = z.find(Number.isFinite) ?? 0; for (let i = 0; i < z.length; i++) if (Number.isFinite(z[i]!)) last = z[i]!; else z[i] = last
   await breathe(); z = blur(z, W, H, source.startsWith('USGS') ? fine ? clamp(1 / res, .8, 2) : clamp(4 / res, 1.2, 6) : .8)   // about a meter hides the scan lines that some surveys have
   say('Fetching roads and buildings'); const feats = await mapTiles(f, win).catch(() => [] as Feat[])
