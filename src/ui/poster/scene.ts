@@ -2,10 +2,10 @@
 import type { Pack, Ground } from './land.ts'
 
 export interface View { look: number; down: number; back: number; zoom: number; mid: number; cx: number }
-export interface Tone { name: string; ramp: string[]; paper: string; ink: string; track: string; /** The colors of the map: a tint for woods, and those of water and roads. */ wood: string; water: string; way: string }
+export interface Tone { name: string; ramp: string[]; paper: string; ink: string; track: string; /** The color of contours, before some of the ink is mixed in. */ line: string }
 export type Metric = 'steep' | 'power' | 'hr' | 'speed'
 export type Style = 'solid' | 'outline' | 'none' | Metric
-export interface Look { view: View; tone: Tone; sun: number; wall: 'none' | Metric; /** Whether woods, water and roads are painted on the land. */ map: boolean; /** Meters between contours, or 0 for none. */ contours: number; track: { style: Style; color: string; width: number; edge: boolean } }
+export interface Look { view: View; tone: Tone; sun: number; wall: 'none' | Metric; /** Whether the land has the colors and the map of the 3-D view, instead of those of the tone. */ map: boolean; /** Meters between contours, or 0 for none. */ contours: number; track: { style: Style; color: string; width: number; edge: boolean } }
 export interface Camera { f: number[]; r: number[]; eye: number[]; k: number; cx: number; mid: number; asp: number; tan: number; near: number; far: number }
 interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation> }
 type V = number[]
@@ -21,8 +21,8 @@ vec3 tone(float v){v=clamp(v,0.,1.);for(int i=0;i<5;i++)if(v<=stops[i+1])return 
 float light(float a,float d){return (.46*a+.54*d/.95-.12)/.86;}`
 const HEAD='#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\n'
 const GROUND_V=HEAD+`out vec2 f;uniform vec4 tile;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);f=mix(tile.xy,tile.zw,vec2(p.x,1.-p.y));gl_Position=vec4(p*2.-1.,0.,1.);}`
-const GROUND_F=HEAD+CAM+TONE+`in vec2 f;out vec4 o;uniform sampler2D Z,L,Q,Zf,Lf;uniform vec4 box,boxF;uniform vec2 sz,szF;uniform float ex,res,stepK,hi,mist0,mist1,shadeW,shade,edgeW,px;uniform bool hasFar,hasMap;uniform vec4 sun;uniform sampler2D M,Mf;uniform vec3 wood,water,way,ink;uniform float gap,thick;
-vec3 mapAt(sampler2D s,vec2 p,vec4 b,float w){vec2 z=b.zw-b.xy;return textureLod(s,(p-b.xy)/z,max(0.,log2(w*float(textureSize(s,0).x)/z.x))).rgb;}
+const GROUND_F=HEAD+CAM+TONE+`in vec2 f;out vec4 o;uniform sampler2D Z,L,Q,Zf,Lf;uniform vec4 box,boxF;uniform vec2 sz,szF;uniform float ex,res,stepK,hi,mist0,mist1,shadeW,shade,edgeW,px;uniform bool hasFar,hasMap;uniform vec4 sun;uniform sampler2D M,Mf;uniform vec3 line,ink;uniform float low,high,dim;uniform float gap,thick;
+vec4 mapAt(sampler2D s,vec2 p,vec4 b,float w){vec2 z=b.zw-b.xy;return textureLod(s,(p-b.xy)/z,max(0.,log2(w*float(textureSize(s,0).x)/z.x)));}
 float inside(vec2 p,vec4 b){vec2 a=min(p-b.xy,b.zw-p);return min(a.x,a.y);}
 float hq(vec2 p){float e=inside(p,box);float i=textureLod(Z,(p-box.xy)/(box.zw-box.xy),0.).r;if(!hasFar||e>80.)return i*ex;float g=textureLod(Zf,(p-boxF.xy)/(boxF.zw-boxF.xy),0.).r;return mix(g,i,smoothstep(4.,80.,e))*ex;}
 vec4 cubic(sampler2D s,vec2 uv,vec2 n,float lod){vec2 q=uv*n-.5,g=fract(q);q-=g;vec2 w0=g*(-.5+g*(1.-.5*g))*0.+(1.-g)*(1.-g)*(1.-g)/6.,w1=(4.-6.*g*g+3.*g*g*g)/6.,w2=(1.+3.*g+3.*g*g-3.*g*g*g)/6.,w3=g*g*g/6.;vec2 a=w0+w1,b=w2+w3,A=(q-.5+w1/a+0.)/n,B=(q+1.5+w3/b)/n;return (textureLod(s,vec2(A.x,A.y),lod)*a.x+textureLod(s,vec2(B.x,A.y),lod)*b.x)*a.y+(textureLod(s,vec2(A.x,B.y),lod)*a.x+textureLod(s,vec2(B.x,B.y),lod)*b.x)*b.y;}
@@ -35,11 +35,14 @@ void main(){float s=(f.x-cx)/k,sl=(f.y-mid)/(k*asp)+tanD;vec2 d=F+Rt*s;float t=n
  float e=inside(p,box);float g=max(res*4.,t*px*1.5);float hx=hq(p+vec2(g,0.))-hq(p-vec2(g,0.)),hy=hq(p+vec2(0.,g))-hq(p-vec2(0.,g));float steep=length(vec2(hx,hy))/(2.*g);
  float lod=max(log2(max(1.,t*px/res)),2.*smoothstep(1.2,2.8,steep));vec2 uv=(p-box.xy)/(box.zw-box.xy);vec4 c=soft(uv,lod);
  if(hasFar&&e<80.)c=mix(textureLod(Lf,(p-boxF.xy)/(boxF.zw-boxF.xy),0.),c,smoothstep(4.,80.,e));c*=1.02;
- float v=light(c.r,dot(c,sun));vec3 col=tone(v);float wet=0.;
- if(hasMap){float w=t*px;vec3 k=e<80.?mapAt(Mf,p,boxF,w):vec3(0.);if(e>4.)k=mix(k,mapAt(M,p,box,w),smoothstep(4.,80.,e));col*=mix(vec3(1.),wood,k.r);col=mix(col,water*(.72+.28*clamp(v,0.,1.)),k.g*.9);wet=k.g;col=mix(col,way,k.b*.7);}
+ float v=light(c.r,dot(c,sun));vec3 col=tone(v);
+ // the colors of the 3-D view: by height, from the valleys to the tops, with the map on them. They are mixed as light, not as numbers.
+ if(hasMap){float w=t*px,q=clamp(((eye.z-t*sl)/ex-low)/max(1.,high-low),0.,1.);vec4 k=e<80.?mapAt(Mf,p,boxF,w):vec4(0.);if(e>4.)k=mix(k,mapAt(M,p,box,w),smoothstep(4.,80.,e));
+  vec3 c2=mix(vec3(.064,.224,.225),vec3(.225,.465,.348),smoothstep(0.,.43,q));c2=mix(c2,vec3(.59,.65,.45),smoothstep(.38,.73,q));c2=mix(c2,vec3(.89,.89,.77),smoothstep(.7,.99,q));
+  c2=mix(c2,pow(k.rgb/max(k.a,1e-3),vec3(2.2)),k.a);col=pow(c2*mix(.2,1.3,clamp(v,0.,1.))*mix(1.,.5,dim),vec3(1./2.2));}
  // Contours have the same width on the paper everywhere, so how fast the height changes from one pixel to the next is worked out from the slope and the view.
  if(gap>0.){float r=max(res*6.,t*px*2.),m=0.;vec2 G=vec2(0.);for(int i=0;i<8;i++){float q=float(i)*.7853982;vec2 w=vec2(cos(q),sin(q));float z=hq(p+r*w);m+=z;G+=w*z;}m/=8.*ex*gap;G/=4.*r;float D=dot(G,d)+sl;D=abs(D)<1e-4?1e-4:D;float ts=-t*dot(G,Rt)/D,tl=-t/D,per=max(length(vec2(sl*ts,t+sl*tl))*px/(ex*gap),1e-6);
-  float a1=abs(fract(m+.5)-.5)/per,five=m/5.,a5=abs(fract(five+.5)-.5)*5./per,one=clamp(thick-a1+.5,0.,1.)*min(1.,2.*thick)*smoothstep(4.,11.,1./(per*max(thick,.5))),big=clamp(thick*1.9-a5+.5,0.,1.)*min(1.,3.8*thick)*smoothstep(1.2,4.,1./(per*max(thick,.5)));col=mix(col,mix(way,ink,.35),max(one*.58,big*.85)*(1.-wet));}
+  float a1=abs(fract(m+.5)-.5)/per,five=m/5.,a5=abs(fract(five+.5)-.5)*5./per,one=clamp(thick-a1+.5,0.,1.)*min(1.,2.*thick)*smoothstep(4.,11.,1./(per*max(thick,.5))),big=clamp(thick*1.9-a5+.5,0.,1.)*min(1.,3.8*thick)*smoothstep(1.2,4.,1./(per*max(thick,.5)));col=mix(col,hasMap?vec3(.13,.17,.2)*mix(1.,.75,dim):mix(line,ink,.35),max(one*.58,big*.85));}
  if(e>0.&&shade>0.){float r=cubic(Q,(p-box.xy)/(box.zw-box.xy),sz,0.).r*64.;float w=shadeW*pow(eye.w_(t),0.);col=mix(col,ramp[0],shade*(1.-smoothstep(w*.7,w*2.4,r)));}
  float away=max(smoothstep(mist0,mist1,t),1.-smoothstep(0.,edgeW,inside(p,hasFar?boxF:box)));o=vec4(mix(col,paper,away),1.);gl_FragDepth=clamp(depthOf(t),0.,.99999);}`.replace('*pow(eye.w_(t),0.)','')
 const MESH_V=HEAD+CAM+`layout(location=0)in vec3 p;layout(location=1)in vec3 n;out vec3 N;out float T;out vec2 xy;void main(){float t;vec2 f=toFrame(p,t);N=n;T=t;xy=p.xy;vec2 c=toClip(f);float D=1./nearT-1./farT;gl_Position=vec4(c*t,2.*(t/nearT-1.)/D-t,t);}`
@@ -66,7 +69,10 @@ const SUN_F=BAKE+`uniform vec2 sunAt;void main(){ivec2 c=ivec2(gl_FragCoord.xy);
 export const PALS: Record<Metric, string[]> = {steep:['#f6c454','#ec8029','#cc2e21','#661028'],power:['#f7cf5e','#ee8a2b','#d0321f','#5f0f2b'],hr:['#f9cdbb','#ec7480','#b81b4b','#4c0a30'],speed:['#f2e08c','#79bf8b','#1f8c98','#1a3a70']}
 /** For dark posters, where the strong end has to be the bright one. */
 export const GLOW: Record<Metric, string[]> = {steep:['#7d3d22','#cf5f20','#ffab30','#fff2b0'],power:['#7d3d22','#cf5f20','#ffab30','#fff2b0'],hr:['#7a2850','#c8385f','#ff8a80','#ffe6d6'],speed:['#23587a','#2398a3','#86dfa0','#f8ffc4']}
-export const palOf=(k:string,T:Tone):string[]=>{const c=[1,3,5].map(i=>parseInt(T.paper.slice(i,i+2),16));return (c[0]!+c[1]!+c[2]!<240?GLOW:PALS)[k as Metric]??PALS.power}
+const dark=(T:Tone)=>[1,3,5].reduce((n,i)=>n+parseInt(T.paper.slice(i,i+2),16),0)<240
+export const palOf=(k:string,T:Tone):string[]=>(dark(T)?GLOW:PALS)[k as Metric]??PALS.power
+/** Buildings on the map, in greys that go with its colors. */
+const HOUSES=['#3a4148','#5f666b','#8d9190','#bdbeb8','#dddcd3','#f1efe6'],HOUSES_DARK=['#12161c','#262c33','#444b51','#686e71','#8b9090','#adb0ad']
 const hex=(h:string)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),RAD=Math.PI/180,STOPS=[0,.22,.45,.68,.86,1]
 export class Scene{
  canvas:OffscreenCanvas;g:WebGL2RenderingContext;ground:Program;mesh:Program;line:Program;wall:Program;copy:Program;top:Program;half:Program;amb:Program;sunP:Program;empty:WebGLVertexArrayObject
@@ -80,7 +86,7 @@ export class Scene{
  free(){this.g.getExtension('WEBGL_lose_context')?.loseContext()}
  wipe(){for(const x of this.textures)this.g.deleteTexture(x);this.textures=[];this.M=this.Mf=null}
  /** Lays the painted map on the land. */
- chart(near:HTMLCanvasElement,far:HTMLCanvasElement){const g=this.g,on=(c:HTMLCanvasElement)=>this.tex(()=>{g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,c);g.generateMipmap(g.TEXTURE_2D)},g.LINEAR_MIPMAP_LINEAR);g.activeTexture(g.TEXTURE0);this.M=on(near);this.Mf=on(far)}
+ chart(near:HTMLCanvasElement,far:HTMLCanvasElement){const g=this.g,on=(c:HTMLCanvasElement)=>this.tex(()=>{g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,c);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);g.generateMipmap(g.TEXTURE_2D)},g.LINEAR_MIPMAP_LINEAR);g.activeTexture(g.TEXTURE0);this.M=on(near);this.Mf=on(far)}
  tex(set:()=>void,filter?:number):WebGLTexture{const g=this.g,x=g.createTexture();this.textures.push(x);g.bindTexture(g.TEXTURE_2D,x);set();for(const [a,b] of [[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_MIN_FILTER,filter??g.LINEAR]] as const)g.texParameteri(g.TEXTURE_2D,a,b);return x}
  heightTex(z:Float32Array,o:{W:number;H:number}){const g=this.g;return this.tex(()=>g.texImage2D(g.TEXTURE_2D,0,g.R32F,o.W,o.H,0,g.RED,g.FLOAT,z))}
  async use(p:Pack){const g=this.g;this.wipe();const m=p.m;this.z=p.z;this.zf=p.far;this.Z=this.heightTex(p.z,m);this.Zf=this.heightTex(p.far,m.far);this.Q=this.tex(()=>{g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texImage2D(g.TEXTURE_2D,0,g.R8,m.W,m.H,0,g.RED,g.UNSIGNED_BYTE,p.Q)});this.finish(m,p.mesh.length?p.mesh:null);await this.bake()}
@@ -107,8 +113,8 @@ export class Scene{
   const m0=s.view.back*1.13,m1=s.view.back*2.38,around=(v:{org:V;W:number;H:number;res:number})=>[v.org[0]!,v.org[1]!,v.org[0]!+v.W*v.res,v.org[1]!+v.H*v.res],F=m.far,box=around(m) as [number,number,number,number],boxF=around(F),edge=Math.min(1800,F.W*F.res*.12),ramp=T.ramp.flatMap(hex),sun=m.suns[s.sun]!
   const common=(P:Program)=>{g.useProgram(P.p);const u=P.u,f=(n:string,...v:V)=>{const l=u[n];if(!l)return;if(v.length===1)g.uniform1f(l,v[0]!);else if(v.length===2)g.uniform2f(l,v[0]!,v[1]!);else if(v.length===3)g.uniform3f(l,v[0]!,v[1]!,v[2]!);else g.uniform4f(l,v[0]!,v[1]!,v[2]!,v[3]!)};f('eye',...c.eye);f('F',...c.f);f('Rt',...c.r);f('k',c.k);f('cx',c.cx);f('mid',c.mid);f('asp',c.asp);f('tanD',c.tan);f('nearT',c.near);f('farT',c.far);f('tile',...tile);f('mist0',m0);f('mist1',m1);f('edgeW',edge);f('box',...box);f('paper',...hex(T.paper));if(u.ramp)g.uniform3fv(u.ramp,ramp);if(u.stops)g.uniform1fv(u.stops,STOPS);return f}
   const rad=s.track.width/2000,rM=rad*s.view.back/c.k
-  let f=common(this.ground);([[this.Z,'Z'],[this.L,'L'],[this.Q,'Q'],[this.Zf,'Zf'],[this.Lf,'Lf'],[this.M??this.L,'M'],[this.Mf??this.Lf,'Mf']] as [WebGLTexture,string][]).forEach(([t,n],i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,t);const l=this.ground.u[n];if(l)g.uniform1i(l,i)});f('boxF',...boxF);f('sz',m.W,m.H);f('ex',m.ex);f('res',m.res);f('stepK',o.fine??.004);f('hi',Math.max(F.hi,m.hi)*m.ex+5);f('shadeW',rM);f('shade',s.track.style==='none'?0:.3);f('px',1/(c.k*full));f('sun',0,s.sun===0?1:0,s.sun===1?1:0,s.sun===2?1:0);g.uniform1i(this.ground.u.hasFar!,1);g.uniform1i(this.ground.u.hasMap!,s.map&&this.M?1:0);f('wood',...hex(T.wood));f('water',...hex(T.water));f('way',...hex(T.way));f('ink',...hex(T.ink));f('gap',s.contours);f('thick',full*.00034);g.bindVertexArray(this.empty);g.drawArrays(g.TRIANGLES,0,3)
-  if(this.meshN){f=common(this.mesh);const a=sun[0]!*RAD,b=sun[1]!*RAD;f('sunDir',Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b),Math.sin(b));g.bindVertexArray(this.meshVao);g.drawArrays(g.TRIANGLES,0,this.meshN)}
+  let f=common(this.ground);([[this.Z,'Z'],[this.L,'L'],[this.Q,'Q'],[this.Zf,'Zf'],[this.Lf,'Lf'],[this.M??this.L,'M'],[this.Mf??this.Lf,'Mf']] as [WebGLTexture,string][]).forEach(([t,n],i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,t);const l=this.ground.u[n];if(l)g.uniform1i(l,i)});f('boxF',...boxF);f('sz',m.W,m.H);f('ex',m.ex);f('res',m.res);f('stepK',o.fine??.004);f('hi',Math.max(F.hi,m.hi)*m.ex+5);f('shadeW',rM);f('shade',s.track.style==='none'?0:.3);f('px',1/(c.k*full));f('sun',0,s.sun===0?1:0,s.sun===1?1:0,s.sun===2?1:0);g.uniform1i(this.ground.u.hasFar!,1);g.uniform1i(this.ground.u.hasMap!,s.map&&this.M?1:0);f('line',...hex(T.line));f('low',m.lo);f('high',m.hi);f('dim',dark(T)?1:0);f('ink',...hex(T.ink));f('gap',s.contours);f('thick',full*.00034);g.bindVertexArray(this.empty);g.drawArrays(g.TRIANGLES,0,3)
+  if(this.meshN){f=common(this.mesh);const a=sun[0]!*RAD,b=sun[1]!*RAD;if(s.map)g.uniform3fv(this.mesh.u.ramp!,(dark(T)?HOUSES_DARK:HOUSES).flatMap(hex));f('sunDir',Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b),Math.sin(b));g.bindVertexArray(this.meshVao);g.drawArrays(g.TRIANGLES,0,this.meshN)}
   if(s.track.style!=='none'){f=common(this.line);const L=this.line.u,pal=(k:string)=>palOf(k,T).flatMap(hex);g.uniform3fv(L.pal!,pal(s.track.style));f('rad',rad);f('power',.62);f('back',s.view.back);f('lift',m.ex*(m.res>.8?1.5:.6));f('bias',m.res>.8?4:3);g.bindVertexArray(this.lineVao);const pass=(grow:number,col:string,mode:number,al=1)=>{f('grow',grow);f('color',...hex(col));f('alpha',al);g.uniform1i(L.mode!,mode);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,this.lineN)},st=s.track.style
    // parts behind a ridge or a house are dotted
    g.depthFunc(g.GREATER);g.depthMask(false);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);pass(.42,s.track.color,2,.55);g.disable(g.BLEND);g.depthFunc(g.LEQUAL)

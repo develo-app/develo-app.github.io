@@ -2,7 +2,7 @@
 // Only the numbers of the map tiles are sent. They cover a few miles around the climb.
 import type { Climb } from '../calc/climbs.ts'
 import { footOf, gridOf, namesIn, whereIs, type Grid, type Heights, type Name, type Shapes, type Where } from '../calc/land.ts'
-import { lngAt, latAt, metersOf, readPng, readTile, tilesIn, zoomFor, type Area, type Ring } from '../calc/tiles.ts'
+import { lngAt, latAt, metersOf, readPng, readTile, tilesIn, tileY, zoomFor, type Area, type Ring } from '../calc/tiles.ts'
 import { h } from './dom.ts'
 import { distance, height } from './format.ts'
 import { settings } from './settings.ts'
@@ -58,11 +58,12 @@ const USE: Record<string, string> = { residential: 'rgba(238,232,220,.42)', subu
 /** Width in meters, and the smallest width in pixels, of each kind of road. */
 const ROAD: Record<string, [meters: number, least: number]> = { motorway: [18, 4.5], trunk: [20, 4.5], primary: [17, 4], secondary: [14, 3.4], tertiary: [12, 3], minor: [8, 2], service: [5, 1.1], track: [4, 1], path: [3, .8] }
 /** The map without its background: woods, water, roads and buildings, with clear parts in between, so that the colors of the elevation show through. */
-export function paintMap(land: Land, long: number): HTMLCanvasElement {
+/** With `flat`, the picture runs evenly from north to south like the tiles do, and not by degrees. */
+export function paintMap(land: { grid: { area: Area }; tiles: readonly Shapes[] }, long: number, flat = false): HTMLCanvasElement {
   const { area } = land.grid, k = Math.cos((area.south + area.north) / 2 * Math.PI / 180), w = (area.east - area.west) * k, t = area.north - area.south, W = Math.round(long * Math.min(1, w / t)), H = Math.round(long * Math.min(1, t / w)), canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H
   const g = canvas.getContext('2d')!, meters = t * 111195 / H, fine = long / 2048; g.lineJoin = g.lineCap = 'round'
   const each = (f: (layer: (name: string) => { type: number; kind: string; tags: Record<string, unknown>; path: Path2D }[]) => void) => { for (const tile of land.tiles) {
-    const x0 = (lngAt(tile.x, tile.z) - area.west) / (area.east - area.west) * W, x1 = (lngAt(tile.x + 1, tile.z) - area.west) / (area.east - area.west) * W, y0 = (area.north - latAt(tile.y, tile.z)) / t * H, y1 = (area.north - latAt(tile.y + 1, tile.z)) / t * H
+    const x0 = (lngAt(tile.x, tile.z) - area.west) / (area.east - area.west) * W, x1 = (lngAt(tile.x + 1, tile.z) - area.west) / (area.east - area.west) * W, down = (y: number) => flat ? (y - tileY(area.north, tile.z)) / (tileY(area.south, tile.z) - tileY(area.north, tile.z)) * H : (area.north - latAt(y, tile.z)) / t * H, y0 = down(tile.y), y1 = down(tile.y + 1)
     g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip()
     f(name => { const l = tile.layers[name]; return l ? l.features.filter(v => v.type > 1).map(v => ({ type: v.type, kind: String(v.tags.class ?? ''), tags: v.tags, path: trace(v.rings, v.type === 3, x0, y0, (x1 - x0) / l.extent, (y1 - y0) / l.extent) })) : [] }); g.restore()
   } }

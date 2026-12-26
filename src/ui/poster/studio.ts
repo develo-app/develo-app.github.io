@@ -13,14 +13,14 @@ import { NoGraphics, palOf, Scene, swung, type Camera, type Look, type Metric, t
 import SERIF from './serif.woff2?url'
 
 const TONES: Record<string, Tone> = {
-  ivory: { name: 'Ivory', ramp: ['#2f3a4a', '#56606d', '#8f9295', '#c8c2b7', '#ebe4d8', '#fbf7ef'], paper: '#faf7f0', ink: '#2b313a', track: '#c8321f', wood: '#c9d3b4', water: '#8db0c0', way: '#8b7a66' },
-  dawn: { name: 'Dawn', ramp: ['#33304f', '#665a7c', '#a5808f', '#dba996', '#f5d3b3', '#fff0dc'], paper: '#fdf3e6', ink: '#3a3350', track: '#b3263a', wood: '#d9c6cf', water: '#7f8fc0', way: '#7a5a78' },
-  pine: { name: 'Pine', ramp: ['#1d3230', '#3d5650', '#708376', '#a9b39b', '#d9dabf', '#f5f2dc'], paper: '#f6f3e2', ink: '#1f3431', track: '#d9541e', wood: '#b4cda6', water: '#74aab0', way: '#8a6f4a' },
-  slate: { name: 'Slate', ramp: ['#10161f', '#1d2833', '#35434f', '#5d6b75', '#93a0a6', '#ccd4d5'], paper: '#e4e7e6', ink: '#1d2833', track: '#e8a020', wood: '#9db0a8', water: '#5d8fae', way: '#d8d2c0' },
-  clay: { name: 'Clay', ramp: ['#3b1f1a', '#6d382b', '#a45c43', '#cf8d6c', '#ecc3a0', '#fbe8d0'], paper: '#fbf0e0', ink: '#432620', track: '#1f4e6b', wood: '#d3c39c', water: '#6f9fae', way: '#7a4534' },
-  night: { name: 'Night', ramp: ['#070b14', '#101828', '#1e2a40', '#38475f', '#5f7088', '#94a5b8'], paper: '#0c121e', ink: '#ece6d8', track: '#ffb52e', wood: '#86a89c', water: '#2f6690', way: '#a8b4c4' },
-  graphite: { name: 'Graphite', ramp: ['#1b1b1c', '#444446', '#7d7d7e', '#b8b8b7', '#e2e2e0', '#f8f8f6'], paper: '#f7f7f5', ink: '#1f1f20', track: '#e0301e', wood: '#d2d2d0', water: '#a9b4bb', way: '#6a6a6a' },
-  sea: { name: 'Sea', ramp: ['#10304a', '#2d5670', '#5f8798', '#9db9bd', '#d3dfd9', '#f3f4ea'], paper: '#f3f5ec', ink: '#143650', track: '#e2492b', wood: '#b9d4bd', water: '#3f86a8', way: '#5d7480' },
+  ivory: { name: 'Ivory', ramp: ['#2f3a4a', '#56606d', '#8f9295', '#c8c2b7', '#ebe4d8', '#fbf7ef'], paper: '#faf7f0', ink: '#2b313a', track: '#c8321f', line: '#8b7a66' },
+  dawn: { name: 'Dawn', ramp: ['#33304f', '#665a7c', '#a5808f', '#dba996', '#f5d3b3', '#fff0dc'], paper: '#fdf3e6', ink: '#3a3350', track: '#b3263a', line: '#7a5a78' },
+  pine: { name: 'Pine', ramp: ['#1d3230', '#3d5650', '#708376', '#a9b39b', '#d9dabf', '#f5f2dc'], paper: '#f6f3e2', ink: '#1f3431', track: '#d9541e', line: '#8a6f4a' },
+  slate: { name: 'Slate', ramp: ['#10161f', '#1d2833', '#35434f', '#5d6b75', '#93a0a6', '#ccd4d5'], paper: '#e4e7e6', ink: '#1d2833', track: '#e8a020', line: '#d8d2c0' },
+  clay: { name: 'Clay', ramp: ['#3b1f1a', '#6d382b', '#a45c43', '#cf8d6c', '#ecc3a0', '#fbe8d0'], paper: '#fbf0e0', ink: '#432620', track: '#1f4e6b', line: '#7a4534' },
+  night: { name: 'Night', ramp: ['#070b14', '#101828', '#1e2a40', '#38475f', '#5f7088', '#94a5b8'], paper: '#0c121e', ink: '#ece6d8', track: '#ffb52e', line: '#a8b4c4' },
+  graphite: { name: 'Graphite', ramp: ['#1b1b1c', '#444446', '#7d7d7e', '#b8b8b7', '#e2e2e0', '#f8f8f6'], paper: '#f7f7f5', ink: '#1f1f20', track: '#e0301e', line: '#6a6a6a' },
+  sea: { name: 'Sea', ramp: ['#10304a', '#2d5670', '#5f8798', '#9db9bd', '#d3dfd9', '#f3f4ea'], paper: '#f3f5ec', ink: '#143650', track: '#e2492b', line: '#5d7480' },
 }
 type Layout = 'above' | 'below' | 'none'
 interface Choice { view: View; tone: string; sun: number; wall: 'none' | Metric; map: 'none' | 'names' | 'map'; contours: boolean; track: { style: Style; color: string; width: number; edge: boolean; ends: boolean }; marks: 'none' | 'distance' | 'time'; moments: boolean; key: boolean; profile: boolean; layout: Layout; font: 'PosterSerif' | 'Archivo Variable'; title: string; place: string; details: string; message: string }
@@ -291,7 +291,7 @@ export function studio(box: HTMLElement, roads: readonly Road[], hills: Readonly
   function thumbs() {
     if (!alive() || busy) return; const o = open!, c = o.choice
     group(views, o.views.map(([n, v]) => [small({ view: v }), n, near(v), () => { c.view = { ...v }; all() }]))
-    group(tones, Object.entries(TONES).map(([k, t]) => [small({ tone: k, track: { ...c.track, color: own(c) ? t.track : c.track.color } }), t.name, k === c.tone, () => { if (own(c)) c.track.color = t.track; c.tone = k; all() }]))
+    group(tones, Object.entries(TONES).map(([k, t]) => [small({ tone: k, ...(c.map === 'map' ? { layout: 'below' as const } : {}), track: { ...c.track, color: own(c) ? t.track : c.track.color } }), t.name, k === c.tone, () => { if (own(c)) c.track.color = t.track; c.tone = k; all() }]))
     group(shots, o.shots.map((v, i) => [() => h('img', { src: v.picture, alt: '' }), `Shot ${o.shots.length - i}`, false, () => { o.choice = structuredClone(v.choice); panel(); all(); void charted() }]))
   }
   const all = () => { show(); thumbs(); marks.forEach(f => f()) }
@@ -334,7 +334,7 @@ export function studio(box: HTMLElement, roads: readonly Road[], hills: Readonly
     side.replaceChildren(h('div', { class: 'poster-pick' }, h('label', {}, 'Climb', climb), h('label', {}, 'Ride', ride)),
       h('section', {}, h('h2', {}, 'View'), views, h('button', { type: 'button', class: 'button poster-snap', click: () => { o.shots.unshift({ choice: structuredClone(o.choice), picture: sheet(o, o.choice, 210, 280, 2).toDataURL('image/jpeg', .85) }); o.shots.length = Math.min(o.shots.length, 8); all(); say('Shot taken. It stays here while this page is open.') } }, 'Take the shot'), shots),
       h('section', {}, h('h2', {}, 'Colors'), tones),
-      h('section', {}, h('h2', {}, 'Map'), choices<Choice['map']>('Show', [['none', 'Land only'], ['names', 'Names'], ['map', 'Full map']], () => c.map, v => { c.map = v; void charted() }), h('div', { class: 'poster-checks' }, check('Contour lines', () => c.contours, v => { c.contours = v })), h('p', { class: 'note' }, 'Names shows nearby towns, peaks, and rivers. The full map adds woods, water, and roads.')), h('section', {}, h('h2', {}, 'Track'), choices<Style>('Colored by', [...named, ['solid', 'One color'], ['outline', 'Outline']], () => c.track.style, v => { c.track.style = v })),
+      h('section', {}, h('h2', {}, 'Map'), choices<Choice['map']>('Show', [['none', 'Land only'], ['names', 'Names'], ['map', 'Full map']], () => c.map, v => { c.map = v; void charted() }), h('div', { class: 'poster-checks' }, check('Contour lines', () => c.contours, v => { c.contours = v })), h('p', { class: 'note' }, 'Names shows nearby towns, peaks, and rivers. The full map is the one of the 3-D view, with its colors.')), h('section', {}, h('h2', {}, 'Track'), choices<Style>('Colored by', [...named, ['solid', 'One color'], ['outline', 'Outline']], () => c.track.style, v => { c.track.style = v })),
       h('section', {}, h('h2', {}, 'Words'), field('Title', 'title', 40)[0], field('Place', 'place', 60)[0], details, h('div', { class: 'poster-facts' }, ...shown.map(([k]) => check(k, () => facts.has(k), v => { facts = new Set(facts); if (v) facts.add(k); else facts.delete(k); c.details = line.value = factLine(o, facts) }))), field('Message', 'message', 80, 'For someone, or about the day')[0]), fold,
       h('section', {}, h('h2', {}, 'Save or share'), h('div', { class: 'poster-save' }, send, ...save), h('p', { class: 'note' }, 'The files for print are 18 by 24 inches. To post a picture, save it first and add it to the new post.'), h('p', { class: 'share-to' }, ...socialLinks({ text: 'A poster of my climb, made with Develo.', title: 'A poster of my climb, made with Develo', subject: 'A poster of my climb' }, () => countStep('poster')))))
     marks.forEach(f => f()); void nameHills(climb)
