@@ -37,7 +37,8 @@ function similar(r: RideSummary, v: RideSummary) {
     a.blocks.every((k, i) => k.reps === b.blocks[i]!.reps && Math.abs(k.secs - b.blocks[i]!.secs) <= k.secs * 0.1)
 }
 
-function steadyHeart(r: RideSummary, earlier: RideSummary[]) {
+/** `earlier` are rides before this one, in the same setting. */
+export function steadyHeart(r: RideSummary, earlier: readonly RideSummary[]) {
   const windows = (v: RideSummary) => v.windows.filter(w => Number.isFinite(w.w) && w.w > 0 && Number.isFinite(w.hr) && w.hr > 0)
   const mine = windows(r)
   if (mine.length < 3) return null

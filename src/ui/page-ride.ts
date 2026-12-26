@@ -10,6 +10,7 @@ import { h } from './dom.ts'
 import { gradeKey, profile } from './draw-climb.ts'
 import type { Curve } from './draw-power.ts'
 import { curve, powerCurve } from './draw-power.ts'
+import { rideLead } from './ride-lead.ts'
 import { rideReview } from './ride-review.ts'
 import { rideWeek } from './ride-week.ts'
 import type { RideControl, Stretch } from './draw-ride.ts'
@@ -76,7 +77,8 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
   if (model) stretches.push({ ...model, kind: 'best', name: `Best ${short(model.secs)}`, hr: NaN })
   if (after) stretches.push({ ...after, kind: 'best', workKj: work, hr: NaN, name: `${short(span)} after ${work.toLocaleString('en-US')} kJ` })
   const linked = stretches.find(k => k.kind === 'best' && (after ? k.workKj === work : k.secs === duration))
-  const won = [...known.filter(k => k.times.length > 1 && k.c.secs <= Math.min(...k.times)).slice(0, 2).map(k => `Fastest of ${k.times.length} on ${k.road!.name}`), ...(near.length >= 5 ? beat.filter(p => p.secs >= 60).slice(-2).map(p => `Best ${short(p.secs)} in 90 days, ${watts(p.watts)}`) : [])]
+  // Attempts are listed newest first, and laps of this ride count too.
+  const lead = rideLead(r, rides, timed ? known.map(k => { const all = timesOf(k.road!), at = all.findIndex(t => t.climb === k.c); return { name: k.road!.name, secs: k.c.secs, earlier: all.slice(at + 1).map(t => t.climb.secs) } }) : [])
   const noun = `${r.indoor ? 'indoor' : 'outdoor'} ${{ race: 'race', workout: 'workout', easy: 'ride' }[kind]}`, alike = earlier.filter(v => kindOf(v) === kind && v.indoor === r.indoor && !isMinor(v) && daysBetween(v.date, r.date) <= 365)
   const zoned = alike.filter(v => v.ftp > 0)
   const usual = r.ftp > 0 && zoned.length >= 5 ? (all => all[0]!.map((_, i) => median(all.map(z => z[i]!))))(zoned.map(v => zoneShares(v.facts!, v.ftp))) : null
@@ -117,8 +119,8 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
   // The same measure as on the rides page, so a ride sits at the same place in both pictures.
   const close = alike.filter(v => shareOf(v) > 0), own = shareOf(r)
   if (f && own > 0 && close.length >= 3) parts.push(['Similar rides', part(`Earlier ${noun}s`, h('p', {}, `The intensity was ${Math.round(100 * own)}% of your FTP, higher than in ${close.filter(v => shareOf(v) < own).length} of your ${plural(close.length, noun)} from the year before. This ride was longer than ${close.filter(v => v.facts!.secs < f.secs).length} of them.`), amongChart(close.map(v => ({ minutes: v.facts!.secs / 60, share: shareOf(v), href: go(`ride/${v.id}`), title: v.name, note: `${day(v.date, true)}, ${hours(v.facts!.secs / 60)}. ${Math.round(100 * shareOf(v))}% of FTP, ${watts(v.facts!.np)}.` })), { minutes: f.secs / 60, share: own }, width), note(`${INTENSITY} Hard stretches count for more in normalized power. Select a dot to open that ride.`))])
-  const intro = (!!won.length || !f) && h('div', { class: 'ride-first' },
-    won.length > 0 && h('ul', { class: 'ride-won', 'aria-label': 'What stood out' }, ...won.map(t => h('li', {}, t))),
+  const intro = (!!lead || !f) && h('div', { class: 'ride-first' },
+    lead && h('p', { class: 'ride-lead-line' }, lead.lead), !!lead?.rest.length && h('p', {}, lead.rest.join(' ')),
     !f && h('p', {}, `There is no power data for this ride.${timed ? '' : ' It was not saved every second, so times along the way and on climbs are left out.'}`))
   const body: Kid[] = [intro, parts.length > 1 && jumps(parts), ...(pair ? parts.flatMap(([name, el], i) => name === 'Power zones' ? [h('div', { class: 'ride-pair' }, el, parts[i + 1]![1])] : name === 'Best power' ? [] : [el]) : parts.map(p => p[1])),
     f && row && against && h('p', { class: 'note' }, row.counted ? `The steady parts of this ride averaged ${watts(r.watts)} at ${bpm(r.hr)} and are part of the past-year comparison of steady-ride power. ` : canCount(row, against) ? `This ride can count in the past-year comparison of steady-ride power from the update on ${canCount(row, against)}. ` : `This ride is not in the past-year comparison of steady-ride power. Reason: ${whyNot(row, against).replace(/^./, c => c.toLowerCase())}. `, h('a', { href: go('better') }, 'See the comparison')), ends]
