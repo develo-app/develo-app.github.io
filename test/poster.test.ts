@@ -5,7 +5,7 @@ import type { Climb } from '../src/calc/climbs.ts'
 import type { RideSummary } from '../src/calc/evaluate.ts'
 import { summarize } from '../src/calc/evaluate.ts'
 import { hillsOf } from '../src/ui/poster/hills.ts'
-import { even, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
+import { even, mend, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
 import { Scene, swung, type View } from '../src/ui/poster/scene.ts'
 import { postersAllowed, setPosters } from '../src/ui/settings.ts'
 import { along, canPoster, firstFor, inFrance, lineOf, scaled, type Time } from '../src/ui/poster/ride.ts'
@@ -36,6 +36,10 @@ test('the sun stands in the south at noon, high in June and low in December', ()
 test('heights come out of the picture format of the survey', () => {
   const b = new ArrayBuffer(8 + 2 + 6 * 12 + 4 + 16), v = new DataView(b), tags: [number, number, number, number][] = [[256, 3, 1, 2], [257, 3, 1, 2], [258, 3, 1, 32], [259, 3, 1, 1], [273, 4, 1, 86], [278, 3, 1, 2]]; v.setUint16(0, 0x4949, true); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, 6, true)
   tags.forEach(([t, k, n, x], i) => { const o = 10 + i * 12; v.setUint16(o, t, true); v.setUint16(o + 2, k, true); v.setUint32(o + 4, n, true); if (k === 3) v.setUint16(o + 8, x, true); else v.setUint32(o + 8, x, true) }); [1.5, 2.5, -3, 400].forEach((x, i) => v.setFloat32(86 + i * 4, x, true)); assert.deepEqual([...tiff(b).z], [1.5, 2.5, -3, 400])
+})
+test('heights that a browser changed are put right, and real slopes are kept', () => {
+  const w = 40, real = Float32Array.from({ length: w * w }, (_, i) => 700 + (i % w) * 9 + Math.floor(i / w) * 4), got = real.slice(); for (const i of [0, 39, 45, 820, 1599]) got[i]! += i % 2 ? 256 : -256
+  assert.deepEqual([...mend(got, w, w)], [...real])
 })
 test('every map service of the posters is allowed by the page and named on the privacy page', () => {
   const policy = readFileSync('vite.config.ts', 'utf8'), privacy = readFileSync('privacy.html', 'utf8'), used = new Set([...readFileSync('src/ui/poster/land.ts', 'utf8').matchAll(/https:\/\/([\w.]+)\//g)].map(m => m[1]!)); assert.equal(used.size, 3); for (const host of used) assert.ok(policy.includes(host), host); for (const name of ['Geological Survey', 'Mapterhorn', 'OpenFreeMap']) assert.ok(privacy.includes(name), name)

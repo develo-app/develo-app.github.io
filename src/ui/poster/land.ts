@@ -29,9 +29,12 @@ const usgs=async(b:V)=>{const r=await bytes(`https://elevation.nationalmap.gov/a
 /** Weights of four neighbors for a smooth surface through a grid. They add up to 6. */
 const cub=(t:number):[number,number,number,number]=>[((-t+3)*t-3)*t+1,((3*t-6)*t)*t+4,((-3*t+3)*t+3)*t+1,t*t*t]
 const zoomTo=17,wide=(z:number,lat:number)=>2*Math.PI*RE*Math.cos(lat*RAD)/512/2**z
+/** Some browsers, such as Brave, change the last bit of a few colors when a page reads a picture, so that it cannot recognize the visitor. In a height the
+ * last bit of red is 256 meters, which would stand on the land as a spike. Such heights are moved back by whole steps to those around them. */
+export function mend(o:Float32Array,w:number,h:number){const a=o.slice(),v=new Float32Array(9);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let n=0;for(let j=Math.max(0,y-1);j<=Math.min(h-1,y+1);j++)for(let i=Math.max(0,x-1);i<=Math.min(w-1,x+1);i++)v[n++]=a[j*w+i]!;const m=v.subarray(0,n).sort()[n>>1]!,k=y*w+x;o[k]=a[k]!-256*Math.round((a[k]!-m)/256)}return o}
 /** One square of the open height tiles. Where the detailed surveys end, it is made from the coarser square around it. `kept` holds those. */
 async function square(z:number,x:number,y:number,kept:Map<string,Promise<Float32Array|null>>):Promise<Float32Array|null>{const n=2**z,r=await bytes(`https://tiles.mapterhorn.com/${z}/${(x%n+n)%n}/${y}.webp`),o=new Float32Array(512*512)
- if(r){const b=await createImageBitmap(new Blob([r]),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=new OffscreenCanvas(512,512).getContext('2d',{willReadFrequently:true})!;c.drawImage(b,0,0);b.close();const d=c.getImageData(0,0,512,512).data;for(let i=0;i<o.length;i++)o[i]=d[i*4]!*256+d[i*4+1]!+d[i*4+2]!/256-32768;return o}
+ if(r){const b=await createImageBitmap(new Blob([r]),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),c=new OffscreenCanvas(512,512).getContext('2d',{willReadFrequently:true})!;c.drawImage(b,0,0);b.close();const d=c.getImageData(0,0,512,512).data;for(let i=0;i<o.length;i++)o[i]=d[i*4]!*256+d[i*4+1]!+d[i*4+2]!/256-32768;return mend(o,512,512)}
  if(z<=8)return null;const k=`${z-1}/${x>>1}/${y>>1}`;if(!kept.has(k))kept.set(k,square(z-1,x>>1,y>>1,kept));const p=await kept.get(k)!;if(!p)return null;for(let j=0;j<512;j++)for(let i=0;i<512;i++)o[j*512+i]=near(p,512,512,(i+.5)/2-.5+(x&1)*256,(j+.5)/2-.5+(y&1)*256);return o}
 /** The finest zoom that the open height tiles have at a place. The coarse heights of the whole world end at 12. */
 async function finest(lat:number,lng:number){for(let z=zoomTo;z>12;z--){const n=2**z;if(await bytes(`https://tiles.mapterhorn.com/${z}/${Math.floor((lng+180)/360*n)}/${Math.floor((.5-my(lat)/(2*Math.PI*RE))*n)}.webp`))return z}return 12}

@@ -165,13 +165,16 @@ function words(g: CanvasRenderingContext2D, o: Open, c: Choice, W: number, H: nu
     road(); g.lineTo(x + w, top + t); g.lineTo(x, top + t); g.closePath(); g.fillStyle = ink; g.globalAlpha = .2; g.fill(); g.globalAlpha = 1; road(); g.strokeStyle = ink; g.lineWidth = 2.8 * u; g.stroke()
   }
   if (c.layout !== 'none') { const t = a.h * (c.layout === 'above' ? .3 : .1), f = g.createLinearGradient(0, a.y, 0, a.y + t); for (const [q, v] of (c.layout === 'above' ? [[0, 'ff'], [.45, 'd8'], [.7, '80'], [.88, '2a'], [1, '00']] : [[0, 'ff'], [.5, '70'], [1, '00']]) as [number, string][]) f.addColorStop(q, T.paper + v); g.fillStyle = f; g.fillRect(a.x - 1, a.y - 1, a.w + 2, t + 1) }
+  // Letters such as p reach down to the line below the title, so there the two stand further apart.
+  const tail = serif && /[gjpqyçQ]/.test(c.title)
   if (c.layout === 'below') {
-    const side = c.profile ? a.w * .36 : 0, room = a.w - (side ? side + 34 * u : 0), named = !c.profile && key && c.key ? a.w * .6 : room; title(L - 3 * u, end + 100 * u, (serif ? 110 : 70) * u, room, 'left'); if (c.place) caps(c.place, L, end + 130 * u, 12 * u, 'left', named)
-    if (c.profile) { profile(R - side, end + 34 * u, side, 66 * u); scale(R, end + 130 * u, 'right') } else if (key && c.key) scale(R, end + 130 * u, 'right')
-    rule(end + 153 * u); columns(end + 183 * u, a.w); if (c.message) line(c.message, L, end + 246 * u, 15 * u, a.w, 'left', true)
+    const up = tail ? 6 * u : 0, sub = end + (tail ? 142 : 130) * u
+    const side = c.profile ? a.w * .36 : 0, room = a.w - (side ? side + 34 * u : 0), named = !c.profile && key && c.key ? a.w * .6 : room; title(L - 3 * u, end + 100 * u - up, (serif ? 110 : 70) * u, room, 'left'); if (c.place) caps(c.place, L, sub, 12 * u, 'left', named)
+    if (c.profile) { profile(R - side, end + 34 * u - up, side, 66 * u); scale(R, sub, 'right') } else if (key && c.key) scale(R, sub, 'right')
+    rule(end + (tail ? 159 : 153) * u); columns(end + 183 * u, a.w); if (c.message) line(c.message, L, end + 246 * u, 15 * u, a.w, 'left', true)
   }
   if (c.layout === 'above') {
-    title(W / 2, a.y + 92 * u, (serif ? 112 : 74) * u, a.w * .96, 'center'); let y = a.y + 126 * u; if (c.place) { caps(c.place, W / 2, y, 12.5 * u, 'center', a.w * .8); y += 26 * u } if (c.message) line(c.message, W / 2, y + 3 * u, 15 * u, a.w * .8, 'center', true)
+    title(W / 2, a.y + 92 * u, (serif ? 112 : 74) * u, a.w * .96, 'center'); let y = a.y + (tail ? 139 : 126) * u; if (c.place) { caps(c.place, W / 2, y, 12.5 * u, 'center', a.w * .8); y += 26 * u } if (c.message) line(c.message, W / 2, y + 3 * u, 15 * u, a.w * .8, 'center', true)
     columns(end + 40 * u, key && c.key ? a.w * .66 : a.w); scale(R, end + 67 * u, 'right')
   }
   if (c.layout === 'none') { if (key && c.key) { g.save(); const w = 330 * u, x = 30 * u, y = H - 58 * u; g.fillStyle = T.paper; g.globalAlpha = .86; g.beginPath(); g.roundRect(x, y, w, 30 * u, 4 * u); g.fill(); g.globalAlpha = 1; scale(x + 12 * u, y + 19 * u, 'left'); g.restore() } }
