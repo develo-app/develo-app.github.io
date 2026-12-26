@@ -2,7 +2,7 @@
 // allow the address. vite.config.ts reads this file too.
 
 /** The code of the site on goatcounter.com, such as 'develo' for develo.goatcounter.com. It counts visits without cookies. */
-export const COUNTER = ''
+export const COUNTER = 'develo-app'
 /** The username of the newsletter on buttondown.com. */
 export const NEWS = ''
 export const SITE = 'https://develo-app.github.io/'

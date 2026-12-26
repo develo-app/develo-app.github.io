@@ -2,6 +2,8 @@
 import { clock, bpm, distance, height, inUnits, measure, speed, watts } from '../format.ts'
 import { countStep } from '../count.ts'
 import { h } from '../dom.ts'
+import { suggestedName } from '../../calc/land.ts'
+import { language, whereFor } from '../land.ts'
 import { SHARE_LINK, socialLinks } from '../share.ts'
 import type { Road } from '../state.ts'
 import { build, sunAt, Trouble, type Pack } from './land.ts'
@@ -29,6 +31,8 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 
 let fonts: Promise<unknown> | undefined
 const ready = () => fonts ??= Promise.all([new FontFace('PosterSerif', `url(${SERIF})`).load().then(f => document.fonts.add(f)), document.fonts.load('700 40px "Archivo Variable"')]).catch(() => { fonts = undefined })
+/** The names of the roads of short hills, by the link of the hill. */
+const streets = new Map<string, string>()
 /** The last climbs that were built. Going back to one of them, or to another ride on it, then takes no time. */
 const packs = new Map<string, Promise<Pack>>()
 
@@ -222,7 +226,7 @@ async function prepare(road: Road, time: Time, mine: number, say: (text: string)
 }
 
 /** Puts the studio into `box`. `moved` keeps the address of the page in step with the chosen climb and ride. */
-export function studio(box: HTMLElement, roads: readonly Road[], road: Road, time: Time, moved: (r: Road, t: Time) => void): void {
+export function studio(box: HTMLElement, roads: readonly Road[], hills: ReadonlySet<Road>, road: Road, time: Time, moved: (r: Road, t: Time) => void): void {
   const said = h('p', { class: 'poster-said', role: 'status' }), say = (t: string) => { said.textContent = t }, stage = h('canvas', { class: 'poster-stage', tabindex: 0, role: 'application', 'aria-label': 'The poster. Arrow keys turn and tilt it, plus and minus zoom.' }), side = h('div', { class: 'poster-side' }), tip = h('p', { class: 'note poster-tip' }, 'Drag to turn and tilt it. Scroll or pinch to zoom.')
   const wall = h('div', { class: 'poster-wall' }, stage, tip); let busy = false, frame = 0, settle: ReturnType<typeof setTimeout> | undefined
   const alive = () => box.isConnected && !!open
@@ -259,10 +263,16 @@ export function studio(box: HTMLElement, roads: readonly Road[], road: Road, tim
   }
   const check = (text: string, now: () => boolean, set: (v: boolean) => void) => { const i = h('input', { type: 'checkbox', change: () => { set(i.checked); all() } }); i.checked = now(); return h('label', { class: 'poster-check' }, i, text) }
   const field = (name: string, k: 'title' | 'place' | 'details' | 'message', long: number, hint = '') => { const i = h('input', { type: 'text', maxlength: long, value: open!.choice[k], placeholder: hint, input: () => { open!.choice[k] = i.value; show() } }); return [h('label', { class: 'poster-field' }, name, i), i] as const }
+  const optionText = (r: Road) => { const up = height(r.climb.gain), name = streets.get(r.id) ?? r.name, often = hills.has(r) && r.times.length > 1 ? `, ridden ${r.times.length} times` : ''; return `${name}${name.includes(up) ? '' : `, ${up}`}${often}` }
+  /** A hill is hard to find by its height alone, so the names of the roads are looked up, one after the other. */
+  async function nameHills(list: HTMLSelectElement) {
+    for (const r of hills) { if (!list.isConnected) return; if (streets.has(r.id)) continue
+      const name = await whereFor(r.climb).then(w => suggestedName(w, language()), () => ''); if (!name) continue; streets.set(r.id, name); const o = [...list.options].find(v => v.value === r.id); if (o) o.textContent = optionText(r) }
+  }
   let more = false
   function panel() {
     const o = open!, c = o.choice, has = ORDER.filter(k => metricOf(o, k)), named = has.map(k => [k, METRICS[k].name] as [Metric, string]), can = (() => { try { return navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }) === true } catch { return false } })(); marks = []
-    const climb = h('select', { id: 'poster-climb', change: () => { const r = roads.find(v => v.id === climb.value)!; void load(r, r.times.reduce((a, t) => t.climb.secs < a.climb.secs ? t : a)) } }, ...roads.map(r => h('option', { value: r.id, selected: r.id === o.road.id }, r.name.includes(height(r.climb.gain)) ? r.name : `${r.name}, ${height(r.climb.gain)}`)))
+    const climb = h('select', { id: 'poster-climb', change: () => { const r = roads.find(v => v.id === climb.value)!; void load(r, r.times.reduce((a, t) => t.climb.secs < a.climb.secs ? t : a)) } }, ...(['Climbs', 'Short hills'] as const).map((name, k) => { const some = roads.filter(r => hills.has(r) === !!k); return some.length ? h('optgroup', { label: name }, ...some.map(r => h('option', { value: r.id, selected: r.id === o.road.id }, optionText(r)))) : null }))
     const best = o.road.times.reduce((a, t) => t.climb.secs < a.climb.secs ? t : a), ride = h('select', { id: 'poster-ride', change: () => void load(o.road, o.road.times.find(t => t.id === ride.value)!) }, ...o.road.times.map(t => h('option', { value: t.id, selected: t.id === o.time.id }, `${clock(t.climb.secs)}, ${longDay(t.ride.date)}${t === best && o.road.times.length > 1 ? ' (best)' : ''}`)))
     const [details, line] = field('Details', 'details', 80), width = h('input', { type: 'range', min: 3, max: 22, step: .5, value: c.track.width, input: () => { c.track.width = +width.value; show(true) } })
     const save = (Object.keys(FILES) as Kind[]).map(k => h('button', { type: 'button', class: k === 'pdf' ? 'button' : 'button quiet', click: () => void file(k).then(f => { if (!f) return; const url = URL.createObjectURL(f); h('a', { href: url, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 9000); say('The poster is in your downloads.') }) }, FILES[k][0]))
@@ -279,7 +289,7 @@ export function studio(box: HTMLElement, roads: readonly Road[], road: Road, tim
       h('section', {}, h('h2', {}, 'Colors'), tones), h('section', {}, h('h2', {}, 'Track'), choices<Style>('Colored by', [...named, ['solid', 'One color'], ['outline', 'Outline']], () => c.track.style, v => { c.track.style = v })),
       h('section', {}, h('h2', {}, 'Words'), field('Title', 'title', 40)[0], field('Place', 'place', 60)[0], details, h('div', { class: 'poster-facts' }, ...shown.map(([k]) => check(k, () => facts.has(k), v => { facts = new Set(facts); if (v) facts.add(k); else facts.delete(k); c.details = line.value = factLine(o, facts) }))), field('Message', 'message', 80, 'For someone, or about the day')[0]), fold,
       h('section', {}, h('h2', {}, 'Save or share'), h('div', { class: 'poster-save' }, send, ...save), h('p', { class: 'note' }, 'The files for print are 18 by 24 inches. To post a picture, save it first and add it to the new post.'), h('p', { class: 'share-to' }, ...socialLinks({ text: 'A poster of my climb, made with Develo.', title: 'A poster of my climb, made with Develo', subject: 'A poster of my climb' }, () => countStep('poster')))))
-    marks.forEach(f => f())
+    marks.forEach(f => f()); void nameHills(climb)
   }
   async function file(k: Kind): Promise<File | null> {
     if (busy || !open) return null; busy = true; const o = open, b = [...side.querySelectorAll<HTMLButtonElement>('.poster-save button')]; b.forEach(v => { v.disabled = true })

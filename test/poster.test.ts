@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Climb } from '../src/calc/climbs.ts'
+import type { RideSummary } from '../src/calc/evaluate.ts'
+import { summarize } from '../src/calc/evaluate.ts'
+import { hillsOf } from '../src/ui/poster/hills.ts'
 import { even, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
 import { Scene, swung, type View } from '../src/ui/poster/scene.ts'
 import { postersAllowed, setPosters } from '../src/ui/settings.ts'
@@ -40,7 +43,7 @@ test('every map service of the posters is allowed by the page and named on the p
 test('riders who agreed to other map services are asked again', () => {
   const kept = new Map([['develo.settings', JSON.stringify({ posters: true })]])
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v) }, removeItem: (k: string) => { kept.delete(k) } } })
-  assert.equal(postersAllowed(), false); setPosters(true); assert.equal(postersAllowed(), true); setPosters(false); assert.equal(postersAllowed(), false)
+  assert.equal(postersAllowed(), false); kept.set('develo.settings', JSON.stringify({ posters: 2 })); assert.equal(postersAllowed(), false); setPosters(true); assert.equal(postersAllowed(), true); setPosters(false); assert.equal(postersAllowed(), false)
 })
 test('the near side of a poster follows the hand', () => {
   const s = Object.assign(Object.create(Scene.prototype) as Scene, { center: [0, 0, 0], height: () => -1e6 })
@@ -49,4 +52,14 @@ test('the near side of a poster follows the hand', () => {
     assert.ok(at(swung(v, 10, 0))[0] > was[0], `right from ${look}`); assert.ok(at(swung(v, -10, 0))[0] < was[0], `left from ${look}`); assert.ok(at(swung(v, 0, 8))[1] > was[1], `down from ${look}`)
   }
   assert.equal(swung({ look: 358, down: 20 } as View, 5, 90).look, 3); assert.equal(swung({ look: 0, down: 20 } as View, 0, 90).down, 62)
+})
+/** A ride with one short hill of 40 m over 700 m, ridden at the given watts, between two flat parts. */
+function hillRide(id: string, date: string, watts: number, lng = -93.1): RideSummary {
+  const n = 900, m = Array.from({ length: n }, (_, i) => i * 5), up = m.map(d => 200 + 40 * Math.min(1, Math.max(0, (d - 1500) / 700)))
+  return summarize({ id, date, start: `${date}T09:00:00`, name: 'Ride', indoor: false, minutes: 15, ftp: 250, stream: { watts: m.map(() => watts), hr: m.map(() => 150), cadence: m.map(() => 90), meters: m, altitude: up, lat: m.map(d => 44.9 + d / 111195), lng: m.map(() => lng) } } as unknown as Parameters<typeof summarize>[0])
+}
+test('short hills are found from the way of the ride, and every time up one counts', () => {
+  const rides = [hillRide('c', '2026-07-03', 320), hillRide('b', '2026-07-02', 300), hillRide('a', '2026-07-01', 280), hillRide('z', '2026-06-01', 200, -93.5)]; assert.ok(rides.every(r => r.climbs.length === 1 && !r.climbs[0]!.detail))
+  const all = hillsOf(rides); assert.deepEqual(all.map(r => r.times.length), [3, 1]); const best = all[0]!; assert.ok(canPoster(best)); assert.equal(best.id, best.times.at(-1)!.id); assert.deepEqual(best.times.map(t => Math.round(t.climb.watts)), [320, 300, 280]); assert.ok(Math.abs(best.climb.detail!.road[0]![0] - 44.9 - 1500 / 111195) < .0012)
+  assert.ok(best.times.every(t => t.climb.detail!.secs.every((s, i, v) => !i || s >= v[i - 1]!))); assert.deepEqual(hillsOf(rides.map(r => ({ ...r, indoor: true }))), [])
 })

@@ -21,7 +21,7 @@ export function addressFor(what: { page: string; own: boolean } | { step: Step }
 }
 let first = true, last = ''
 function send(what: Parameters<typeof addressFor>[0]) {
-  if (!COUNTER) return
+  if (!COUNTER || typeof document === 'undefined') return   // the tests run without a page
   const to = addressFor(what, first ? { from: document.referrer, search: location.search, screen: `${screen.width},${screen.height},1` } : {}); if (!to) return
   first = false; void fetch(to, { mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true, cache: 'no-store' }).catch(() => undefined)
 }

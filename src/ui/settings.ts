@@ -14,9 +14,9 @@ export interface Threshold { watts: number; from: string }
 export interface RiderSettings { threshold: Threshold | null; meter: string | null; meterScope?: MeterScope; /** Work in kJ after which an effort counts as late. */ late?: number; /** Body weight in kg, for rides that come without one. */ weight?: number }
 export type Units = 'miles' | 'kilometers'
 /** `units` is missing until the rider chooses. */
-/** 2: the U.S. Geological Survey, Mapterhorn, and OpenFreeMap. */
-const SERVICES = 2
-export interface Settings { theme: Theme; units?: Units; /** Whether climbs may load real maps. Missing until the rider answers. */ maps?: boolean; /** The set of map services that posters may load from. A new number asks the rider again. */ posters?: typeof SERVICES; riders: Record<string, RiderSettings> }
+/** 3: the U.S. Geological Survey, Mapterhorn, and OpenFreeMap, also for the road names of short hills in the list. 2 was without those names. */
+const SERVICES = 3
+export interface Settings { theme: Theme; units?: Units; /** Whether climbs may load real maps. Missing until the rider answers. */ maps?: boolean; /** The map services that posters may load from, and for what. A new number asks the rider again. */ posters?: typeof SERVICES; riders: Record<string, RiderSettings> }
 export interface Named { climb: Pick<Climb, 'meters' | 'gain' | 'shape'> & { detail: { from: [number, number] | null; to: [number, number] | null } }; name: string }
 
 export const WATTS = [50, 600] as const, SINCE = '2000-01-01'
