@@ -25,12 +25,14 @@ const GROUND_F=HEAD+CAM+TONE+`in vec2 f;out vec4 o;uniform sampler2D Z,L,Q,Zf,Lf
 float inside(vec2 p,vec4 b){vec2 a=min(p-b.xy,b.zw-p);return min(a.x,a.y);}
 float hq(vec2 p){float e=inside(p,box);float i=textureLod(Z,(p-box.xy)/(box.zw-box.xy),0.).r;if(!hasFar||e>80.)return i*ex;float g=textureLod(Zf,(p-boxF.xy)/(boxF.zw-boxF.xy),0.).r;return mix(g,i,smoothstep(4.,80.,e))*ex;}
 vec4 cubic(sampler2D s,vec2 uv,vec2 n,float lod){vec2 q=uv*n-.5,g=fract(q);q-=g;vec2 w0=g*(-.5+g*(1.-.5*g))*0.+(1.-g)*(1.-g)*(1.-g)/6.,w1=(4.-6.*g*g+3.*g*g*g)/6.,w2=(1.+3.*g+3.*g*g-3.*g*g*g)/6.,w3=g*g*g/6.;vec2 a=w0+w1,b=w2+w3,A=(q-.5+w1/a+0.)/n,B=(q+1.5+w3/b)/n;return (textureLod(s,vec2(A.x,A.y),lod)*a.x+textureLod(s,vec2(B.x,A.y),lod)*b.x)*a.y+(textureLod(s,vec2(A.x,B.y),lod)*a.x+textureLod(s,vec2(B.x,B.y),lod)*b.x)*b.y;}
+// the light between two sizes of its picture, without the squares that a plain look-up shows
+vec4 soft(vec2 uv,float lod){float i=floor(lod);return mix(cubic(L,uv,vec2(textureSize(L,int(i))),i),cubic(L,uv,vec2(textureSize(L,int(i)+1)),i+1.),lod-i);}
 void main(){float s=(f.x-cx)/k,sl=(f.y-mid)/(k*asp)+tanD;vec2 d=F+Rt*s;float t=nearT,pt=t;bool hit=false;float dt=0.;
  for(int i=0;i<4000;i++){vec2 p=eye.xy+d*t;float ray=eye.z-t*sl;if(ray<hq(p)){hit=true;break;}if(sl<0.&&ray>hi)break;pt=t;t+=max(res*.5,t*stepK);if(t>farT)break;}
  if(!hit){o=vec4(paper,1.);gl_FragDepth=1.;return;}
  float a=pt,b=t;for(int i=0;i<9;i++){float m=(a+b)*.5;if(eye.z-m*sl<hq(eye.xy+d*m))b=m;else a=m;}t=b;vec2 p=eye.xy+d*t;
  float e=inside(p,box);float g=max(res*4.,t*px*1.5);float hx=hq(p+vec2(g,0.))-hq(p-vec2(g,0.)),hy=hq(p+vec2(0.,g))-hq(p-vec2(0.,g));float steep=length(vec2(hx,hy))/(2.*g);
- float lod=max(log2(max(1.,t*px/res)),4.4*smoothstep(1.2,2.8,steep));vec2 uv=(p-box.xy)/(box.zw-box.xy);vec4 c=lod<1.?mix(cubic(L,uv,sz,0.),textureLod(L,uv,1.),lod):textureLod(L,uv,lod);
+ float lod=max(log2(max(1.,t*px/res)),2.*smoothstep(1.2,2.8,steep));vec2 uv=(p-box.xy)/(box.zw-box.xy);vec4 c=soft(uv,lod);
  if(hasFar&&e<80.)c=mix(textureLod(Lf,(p-boxF.xy)/(boxF.zw-boxF.xy),0.),c,smoothstep(4.,80.,e));c*=1.02;
  float v=light(c.r,dot(c,sun));vec3 col=tone(v);
  if(e>0.&&shade>0.){float r=cubic(Q,(p-box.xy)/(box.zw-box.xy),sz,0.).r*64.;float w=shadeW*pow(eye.w_(t),0.);col=mix(col,ramp[0],shade*(1.-smoothstep(w*.7,w*2.4,r)));}
@@ -67,6 +69,8 @@ export class Scene{
  constructor(){const c=this.canvas=new OffscreenCanvas(4,4),g=c.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});if(!g)throw new NoGraphics('This browser cannot draw the poster, because it has no WebGL 2.');this.g=g;g.getExtension('OES_texture_float_linear')||(()=>{throw new NoGraphics('The graphics chip of this device cannot draw the poster.')})();g.getExtension('EXT_color_buffer_float')
   const prog=(v:string,f:string):Program=>{const p=g.createProgram();for(const [k,s] of [[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]] as const){const h=g.createShader(k)!;g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(h)??'shader');g.attachShader(p,h)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(p)??'program');const u:Program['u']={},n=g.getProgramParameter(p,g.ACTIVE_UNIFORMS) as number;for(let i=0;i<n;i++){const a=g.getActiveUniform(p,i)!.name;u[a.replace('[0]','')]=g.getUniformLocation(p,a)!}return {p,u}}
   this.ground=prog(GROUND_V,GROUND_F);this.mesh=prog(MESH_V,MESH_F);this.line=prog(LINE_V,LINE_F);this.wall=prog(WALL_V,WALL_F);this.copy=prog(FULL_V,COPY_F);this.top=prog(TOP_V,TOP_F);this.half=prog(FULL_V,HALF_F);this.amb=prog(FULL_V,AMB_F);this.sunP=prog(FULL_V,SUN_F);this.empty=g.createVertexArray()}
+ /** Waits until everything asked for so far is drawn, so that work never piles up on the graphics chip. */
+ settled(){const g=this.g;g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))}
  /** Gives the memory of the graphics chip back. */
  free(){this.g.getExtension('WEBGL_lose_context')?.loseContext()}
  wipe(){for(const x of this.textures)this.g.deleteTexture(x);this.textures=[]}

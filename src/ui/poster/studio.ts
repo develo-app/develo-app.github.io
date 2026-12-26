@@ -174,7 +174,7 @@ function words(g: CanvasRenderingContext2D, o: Open, c: Choice, W: number, H: nu
   const credit = `Map © OpenStreetMap contributors, OpenMapTiles, OpenFreeMap. Elevation: ${o.pack.source}.`, y = H - (c.layout === 'none' ? 10 : 20) * u; sans(6.2 * u, 450); g.textAlign = c.layout === 'none' ? 'right' : 'left'; g.fillStyle = T.ink; g.globalAlpha = .6; if (c.layout === 'none') { g.lineWidth = 2 * u; g.strokeStyle = T.paper; g.strokeText(credit, W - 30 * u, y) } g.fillText(credit, c.layout === 'none' ? W - 30 * u : L, y); g.globalAlpha = 1
 }
 const page = (W: number, H: number) => { const c = h('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; return [c, g] as const }
-/** The poster in one piece, for the screen. */
+/** The poster in one piece, for small pictures and while it moves. */
 function sheet(o: Open, c: Choice, W: number, H: number, samples: number): HTMLCanvasElement {
   sync(o, c); const [canvas, g] = page(W, H), a = artOf(c.layout, W, H), asp = a.w / a.h; g.fillStyle = TONES[c.tone]!.paper; g.fillRect(0, 0, W, H); o.scene.draw(looks(c, asp), a.w * samples, a.h * samples, { asp, fine: .004 }); g.drawImage(o.scene.canvas, a.x, a.y, a.w, a.h); words(g, o, c, W, H); return canvas
 }
@@ -183,7 +183,7 @@ async function printed(o: Open, c: Choice, W: number, H: number, tick: (share: n
   sync(o, c); const [canvas, g] = page(W, H), a = artOf(c.layout, W, H), asp = a.w / a.h, N = 600, all = Math.ceil(a.w / N) * Math.ceil(a.h / N); let n = 0; g.fillStyle = TONES[c.tone]!.paper; g.fillRect(0, 0, W, H)
   for (let y = 0; y < a.h; y += N) for (let x = 0; x < a.w; x += N) {
     const w = Math.min(N, a.w - x), t = Math.min(N, a.h - y); o.scene.draw(looks(c, asp), w * samples, t * samples, { asp, tile: [x / a.w, y / a.h, (x + w) / a.w, (y + t) / a.h], fine: .0012, full: a.w * samples }); g.drawImage(o.scene.canvas, 0, 0, w * samples, t * samples, a.x + x, a.y + y, w, t)
-    tick(++n / all); if (n % 3 === 0) await new Promise(r => setTimeout(r))
+    tick(++n / all); if (n % 3 === 0 || n === all) { o.scene.settled(); await new Promise(r => setTimeout(r)) }
   }
   words(g, o, c, W, H); return canvas
 }
@@ -228,12 +228,22 @@ export function studio(box: HTMLElement, roads: readonly Road[], road: Road, tim
   const alive = () => box.isConnected && !!open
   box.replaceChildren(h('div', { class: 'poster' }, wall, side), said); stage.width = 600; stage.height = 800; wall.classList.add('waiting')
 
+  // While it moves, the poster is drawn at half the size. At rest it is drawn like the print, piece by piece, and given up when something changes.
+  let ask = 0, soft = false, slow = false, drawing = false
   function show(quick = false) {
-    frame ||= requestAnimationFrame(() => { frame = 0; if (!alive() || busy) return; if (open!.scene.g.isContextLost()) { void load(open!.road, open!.time); return } const d = Math.min(2, devicePixelRatio || 1), W = Math.round((stage.getBoundingClientRect().width || 600) * (quick ? d * .5 : d)), H = Math.round(W * 4 / 3), c = sheet(open!, open!.choice, W, H, quick || d > 1 ? 1 : 2); stage.width = W; stage.height = H; stage.getContext('2d')!.drawImage(c, 0, 0) })
+    ask++; soft = quick
+    frame ||= requestAnimationFrame(() => {
+      frame = 0; if (!alive() || busy) return; const o = open!; if (o.scene.g.isContextLost()) { void load(o.road, o.time); return }
+      const d = Math.min(2, devicePixelRatio || 1), wide = (k: number) => Math.round((stage.getBoundingClientRect().width || 600) * d * k), put = (c: HTMLCanvasElement) => { stage.width = c.width; stage.height = c.height; stage.getContext('2d')!.drawImage(c, 0, 0) }
+      if (soft || slow || drawing) { const W = wide(.5); put(sheet(o, o.choice, W, Math.round(W * 4 / 3), slow ? 1 : 2)) }
+      if (soft) return
+      const mine = ask, W = wide(1), t0 = performance.now(), still = () => { if (mine !== ask || open !== o || !alive()) throw new Late() }; drawing = true
+      void printed(o, structuredClone(o.choice), W, Math.round(W * 4 / 3), still, d > 1 ? 2 : 3).then(c => { still(); put(c); drawing = false; slow = performance.now() - t0 > 700 }).catch(e => { if (!(e instanceof Late)) { drawing = false; throw e } })
+    })
     clearTimeout(settle); if (quick) settle = setTimeout(() => { show(); thumbs() }, 220)
   }
   const views = h('div', { class: 'poster-thumbs' }), tones = h('div', { class: 'poster-thumbs' }), shots = h('div', { class: 'poster-thumbs' }), group = (box: HTMLElement, all: [() => Node, string, boolean, () => void][]) => { const at = [...box.children].indexOf(document.activeElement!); box.replaceChildren(...all.map(([make, name, on, go]) => h('button', { type: 'button', 'aria-pressed': String(on), click: go }, make(), h('span', {}, name)))); (box.children[at] as HTMLElement | undefined)?.focus() }
-  const near = (v: View) => (Object.keys(v) as (keyof View)[]).every(k => Math.abs(v[k] - open!.choice.view[k]) < .01), small = (c: Partial<Choice>) => () => sheet(open!, { ...open!.choice, layout: 'none', key: false, moments: false, marks: 'none', ...c }, 150, 200, 2)
+  const near = (v: View) => (Object.keys(v) as (keyof View)[]).every(k => Math.abs(v[k] - open!.choice.view[k]) < .01), small = (c: Partial<Choice>) => () => sheet(open!, { ...open!.choice, layout: 'none', key: false, moments: false, marks: 'none', ...c }, 150, 200, 3)
   const own = (c: Choice) => c.track.color === TONES[c.tone]!.track
   function thumbs() {
     if (!alive() || busy) return; const o = open!, c = o.choice
