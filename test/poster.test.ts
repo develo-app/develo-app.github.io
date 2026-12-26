@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Climb } from '../src/calc/climbs.ts'
 import { even, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
+import { Scene, swung, type View } from '../src/ui/poster/scene.ts'
 import { along, canPoster, firstFor, inFrance, lineOf, scaled, type Time } from '../src/ui/poster/ride.ts'
 
 const road = (lat: number, lng: number, n = 61) => Array.from({ length: n }, (_, i): [number, number, number] => [lat + i * 1e-4, lng, i * 2])
@@ -34,4 +35,12 @@ test('heights come out of the picture format of the survey', () => {
 })
 test('every map service of the posters is allowed by the page and named on the privacy page', () => {
   const policy = readFileSync('vite.config.ts', 'utf8'), privacy = readFileSync('privacy.html', 'utf8'), used = new Set([...readFileSync('src/ui/poster/land.ts', 'utf8').matchAll(/https:\/\/([\w.]+)\//g)].map(m => m[1]!)); assert.equal(used.size, 4); for (const host of used) assert.ok(policy.includes(host), host); for (const name of ['Geological Survey', 'IGN', 'OpenFreeMap', 'Amazon Web Services']) assert.ok(privacy.includes(name), name)
+})
+test('the near side of a poster follows the hand', () => {
+  const s = Object.assign(Object.create(Scene.prototype) as Scene, { center: [0, 0, 0], height: () => -1e6 })
+  for (const look of [0, 75, 190, 355]) {
+    const v: View = { look, down: 20, back: 1000, zoom: 1, mid: .5, cx: .5 }, f = s.camera(v, .75).f, near = [-200 * f[0]!, -200 * f[1]!, 0], at = (w: View) => s.project(s.camera(w, .75), near), was = at(v)
+    assert.ok(at(swung(v, 10, 0))[0] > was[0], `right from ${look}`); assert.ok(at(swung(v, -10, 0))[0] < was[0], `left from ${look}`); assert.ok(at(swung(v, 0, 8))[1] > was[1], `down from ${look}`)
+  }
+  assert.equal(swung({ look: 358, down: 20 } as View, 5, 90).look, 3); assert.equal(swung({ look: 0, down: 20 } as View, 0, 90).down, 62)
 })

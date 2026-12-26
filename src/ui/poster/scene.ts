@@ -10,6 +10,8 @@ export interface Camera { f: number[]; r: number[]; eye: number[]; k: number; cx
 interface Program { p: WebGLProgram; u: Record<string, WebGLUniformLocation> }
 type V = number[]
 export class NoGraphics extends Error {}
+/** Turns the view with the hand: the near side goes right with a positive `dx` and down with a positive `dy`. In degrees. */
+export const swung = (v: View, dx: number, dy: number): View => ({ ...v, look: (v.look + dx + 360) % 360, down: Math.min(62, Math.max(6, v.down + dy)) })
 const CAM=`uniform vec3 eye;uniform vec2 F,Rt;uniform float k,cx,mid,asp,tanD,nearT,farT;uniform vec4 tile;
 vec2 toFrame(vec3 p,out float t){vec2 d=p.xy-eye.xy;t=dot(d,F);return vec2(cx+k*dot(d,Rt)/t,mid+k*asp*((eye.z-p.z)/t-tanD));}
 float depthOf(float t){return (1./nearT-1./t)/(1./nearT-1./farT);}
