@@ -26,6 +26,7 @@ import { historyPage } from './page-history.ts'
 import { nowPage } from './page-now.ts'
 import { ownPage } from './page-own.ts'
 import { planPage } from './page-plan.ts'
+import { posterPage } from './page-poster.ts'
 import { ridePage } from './page-ride.ts'
 import { ridesPage } from './page-rides.ts'
 import { gear, settingsPage } from './page-settings.ts'
@@ -109,14 +110,14 @@ function linkedClimb(width: number, ...parts: string[]) {
 }
 
 /** Pages that show one thing the rider chose to look at. New rides wait until the rider leaves them. */
-const LEFT_ALONE = ['ride', 'climb', 'replay', 'settings', 'welcome']
+const LEFT_ALONE = ['ride', 'climb', 'poster', 'replay', 'settings', 'welcome']
 const pageNow = () => location.hash.split('/')[1] ?? ''
 /** Set until the kept rides have been read. */
 let opening: { rides: number } | null = { rides: 0 }
 
 function showRider(s: Source) {
   first = false; unopened = null; pickRider(s)
-  const list = { ride: 'rides', climb: 'climbs' }[pageNow()]; if (list) location.hash = `/${list}`; else render()
+  const list = { ride: 'rides', climb: 'climbs', poster: 'climbs' }[pageNow()]; if (list) location.hash = `/${list}`; else render()
 }
 /** The choice of a rider, with the way to the rider's own rides at its end. */
 function riderMenu() {
@@ -202,8 +203,8 @@ function draw(navigating: boolean) {
   }
   if (page !== 'welcome' && page !== 'your-rides' && page !== 'video' && unread(state.source)) return readFirst(page)
   toRead = null; if (navigating) closeHelp()
-  const width = Math.max(270, Math.min(app.clientWidth, 1360) - 40), here = page === 'replay' ? 'plan' : page === 'ride' ? 'rides' : page === 'climb' ? 'climbs' : page
-  const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width) : page === 'video' ? videoPage() : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(idsOf(plain(id))[0]!, width, render, a === 'profile' ? b : undefined) : page === 'climb' ? linkedClimb(width, id, a, b) : page === 'settings' ? settingsPage() : found[2](width)
+  const width = Math.max(270, Math.min(app.clientWidth, 1360) - 40), here = page === 'replay' ? 'plan' : page === 'ride' ? 'rides' : page === 'climb' || page === 'poster' ? 'climbs' : page
+  const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width) : page === 'video' ? videoPage() : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(idsOf(plain(id))[0]!, width, render, a === 'profile' ? b : undefined) : page === 'poster' ? posterPage(plain(id), plain(a)) : page === 'climb' ? linkedClimb(width, id, a, b) : page === 'settings' ? settingsPage() : found[2](width)
   document.title = `${view.title ?? view.hero.querySelector('h1')!.textContent} | Develo`
   shownPage = page; shownPart = id; countPage(page, state.source.own)
   const menu = navigation(here), about = !['welcome', 'your-rides', 'settings', 'ride', 'video'].includes(page) && state.source.own && own.shown.length > 0

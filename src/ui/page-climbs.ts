@@ -13,6 +13,8 @@ import { rememberReplay, replayFor } from './replay-settings.ts'
 import { climbMap } from './climb-map.ts'
 import { average, rise, shareClimb } from './climb-picture.ts'
 import { shareIcon } from './share.ts'
+import { posterLink } from './page-poster.ts'
+import { canPoster, firstFor } from './poster/ride.ts'
 import { landCredits, landLine, placeLine } from './climb-land.ts'
 import { player, type Attempt as Played } from './climb-play.ts'
 import { climb3d } from './climb3d.ts'
@@ -101,7 +103,7 @@ export function climbsPage(width: number, render: () => void): Page {
     more.replaceChildren(...found.length > shown.length ? [h('button', { type: 'button', class: 'button quiet', click: () => { const next = found[SOME]!; pick.all = true; update(); card(next).querySelector('a')!.focus({ preventScroll: true }) } }, `Show all ${found.length}`)] : [])
   }
   const field = (label: string, id: string, ...kids: Node[]) => h('div', { class: 'climbs-field' }, id ? h('label', { for: id }, label) : h('span', {}, label), ...kids)
-  track.append(lo, hi); const page: Page = { hero: hero('ink climbs-band', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, 'Your biggest climb is ', h('a', { href: climbLink(big) }, titleOf(big)), `, ${Math.round(gain(big) * u.high).toLocaleString('en-US')} ${u.upLong} of climbing.`)), body: [places,
+  track.append(lo, hi); const page: Page = { hero: hero('ink climbs-band', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, 'Your biggest climb is ', h('a', { href: climbLink(big) }, titleOf(big)), `, ${Math.round(gain(big) * u.high).toLocaleString('en-US')} ${u.upLong} of climbing.`), state.source.own && firstFor(roads) && h('p', { class: 'climbs-to-poster' }, h('a', { class: 'button', href: go('poster') }, 'Make a poster'))), body: [places,
     h('div', { class: 'climbs-filters', role: 'group', 'aria-label': 'Filters' }, field('Search', 'climbs-search', search), h('div', { class: 'climbs-field climbs-gain' }, h('span', {}, 'Elevation gain: ', amount), track), field('Times ridden', '', often), field('Sort by', 'climbs-sort', sort)),
     top, h('div', { class: 'climbs-count' }, count, reset, gradeKey()), grid, more, note(`Climbs that took 5 minutes or longer, or that rise ${least} or more, are listed here. The lines behind each profile mark the height in ${u.upLong}. A longer climb fills more of the width, and climbs under ${smallestFrame()} all share one scale.`), ...landCredits()] }
   update(); return page
@@ -370,8 +372,8 @@ export function climbPage(id: string, width: number, render: () => void, first =
         replay.view = k; save(); road()
         picture.querySelector<HTMLElement>('.pills [aria-pressed=true]')?.focus({ preventScroll: true })
       })
-      const send = h('button', { type: 'button', class: 'climbs-enlarge climbs-send', 'aria-label': 'Share', click: () => shareClimb(r!, find(duel.a)!) }, shareIcon(), h('span', {}, 'Share'))
-      tools.append(unavailable ? h('span', { class: 'note' }, 'Map view · 3D unavailable') : toggle, ...(space ? space.tools : []), send, expand)
+      const send = h('button', { type: 'button', class: 'climbs-enlarge climbs-send', 'aria-label': 'Share', click: () => shareClimb(r!, find(duel.a)!) }, shareIcon(), h('span', {}, 'Share')), poster = state.source.own && canPoster(r!) && h('a', { class: 'climbs-enlarge climbs-poster', href: posterLink(r!, find(duel.a)!) }, 'Make a poster')
+      tools.append(unavailable ? h('span', { class: 'note' }, 'Map view · 3D unavailable') : toggle, ...(space ? space.tools : []), ...(poster ? [poster] : []), send, expand)
       picture.replaceChildren(...(land ? [land] : []), tools, h('div', { class: 'climbs-space' }, space || above!.el), ...(land ? landCredits() : []), ...impact)
     }
     road()

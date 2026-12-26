@@ -16,6 +16,7 @@
     "fixtures": "Rscript check/make_fixtures.R"
   },
   "devDependencies": {
+    "@types/earcut": "^3.0.0",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "fake-indexeddb": "^6.2.9",
@@ -24,6 +25,7 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
+    "earcut": "^3.3.0",
     "three": "^0.187.0"
   }
 }

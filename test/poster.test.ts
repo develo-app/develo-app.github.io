@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import type { Climb } from '../src/calc/climbs.ts'
+import { even, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
+import { along, canPoster, firstFor, inFrance, lineOf, scaled, type Time } from '../src/ui/poster/ride.ts'
+
+const road = (lat: number, lng: number, n = 61) => Array.from({ length: n }, (_, i): [number, number, number] => [lat + i * 1e-4, lng, i * 2])
+const climb = (o: Partial<Climb> & { at?: [number, number]; n?: number } = {}): Climb => { const r = road(...(o.at ?? [44.9, -93.1]), o.n); return { start: 100, end: 400, secs: 300, meters: 1000, gain: 80, watts: 250, hr: 150, shape: [.25, .5, .75], detail: { from: [r[0]![0], r[0]![1]], to: [r.at(-1)![0], r.at(-1)![1]], path: [], meters: Array.from({ length: 61 }, (_, i) => i * 1.3), watts: Array(61).fill(250), hr: Array(61).fill(150), secs: Array.from({ length: 61 }, (_, i) => i * 5), road: r }, ...o } }
+test('a climb outdoors gets a poster, and one that exists only in Zwift does not', () => {
+  assert.ok(canPoster({ climb: climb(), indoor: false })); assert.ok(!canPoster({ climb: climb({ n: 5 }), indoor: false }))
+  assert.ok(!canPoster({ climb: climb({ at: [-11.65, 166.94] }), indoor: true })); assert.ok(canPoster({ climb: climb({ at: [-11.68, 166.92], meters: 12200, gain: 1036 }), indoor: true })); assert.ok(canPoster({ climb: climb({ at: [47.24, 11.41] }), indoor: true }))
+  const small = { climb: climb(), indoor: false }, big = { climb: climb({ gain: 400 }), indoor: false }, sea = { climb: climb({ at: [-11.65, 166.94], gain: 900 }), indoor: true }; assert.equal(firstFor([small, sea, big]), big); assert.equal(firstFor([sea]), undefined)
+})
+test('Alpe du Zwift lies on the road up Alpe d’Huez, and the line ends where the ride did', () => {
+  const [lat, lng] = inFrance([-11.68574, 166.923698]); assert.ok(Math.abs(lat - 45.0637) < .0009 && Math.abs(lng - 6.0385) < .0013, `${lat} ${lng}`)
+  const c = climb({ at: [-11.68, 166.92], meters: 12200, gain: 1036 }); c.detail!.to = [-11.6724, 166.9549]; const l = lineOf(c); assert.ok(l.copied); assert.ok(l.at.length > 300); assert.equal(lineOf(climb()).copied, false)
+})
+test('the numbers of a ride follow the road', () => {
+  const t = { id: 'a', climb: climb(), ride: { facts: null } } as unknown as Time, a = along(t, 101); assert.equal(a.secs[0], 0); assert.equal(Math.round(a.secs[50]!), 150); assert.equal(a.secs.at(-1), 300); assert.equal(a.power![40], 250); assert.ok(Math.abs(a.speed![50]! - 1000 / 300) < .01)
+  const none = climb(); none.detail!.hr = Array(61).fill(NaN); none.detail!.watts = Array(61).fill(NaN); const b = along({ ...t, climb: none }, 50); assert.equal(b.hr, null); assert.equal(b.power, null)
+  const s = scaled([100, 200, 300, NaN], 40); assert.ok(s.v.every(v => v >= 0 && v <= 1)); assert.equal(s.v[3], 0); const flat = scaled([200, 200, 200], 40); assert.equal(flat.hi - flat.lo, 40)
+})
+test('a line next to a road is moved onto it, and one far away stays', () => {
+  const p = Array.from({ length: 80 }, (_, i) => [i * 4, 7]), on = snap(p, [{ rings: [[[-50, 0], [400, 0]]] }]); assert.ok(on.snapped); assert.ok(Math.abs(on.p[40]![1]!) < .5)
+  const off = snap(p, [{ rings: [[[-50, 200], [400, 200]]] }]); assert.equal(off.snapped, false); assert.equal(off.p[40]![1], 7); assert.deepEqual(even([0, 10], [0, 100], 5, 3), [0, 50, 100])
+})
+test('the sun stands in the south at noon, high in June and low in December', () => {
+  const [az, up] = sunAt(Date.parse('2026-06-21T18:15:00Z'), 44.95, -93.1); assert.ok(Math.abs(az - 180) < 8, `${az}`); assert.ok(Math.abs(up - 68.5) < 1, `${up}`); assert.ok(Math.abs(sunAt(Date.parse('2026-12-21T18:11:00Z'), 44.95, -93.1)[1] - 21.6) < 1); assert.ok(sunAt(Date.parse('2026-06-21T06:00:00Z'), 44.95, -93.1)[1] < 0)
+})
+test('heights come out of the picture format of the survey', () => {
+  const b = new ArrayBuffer(8 + 2 + 6 * 12 + 4 + 16), v = new DataView(b), tags: [number, number, number, number][] = [[256, 3, 1, 2], [257, 3, 1, 2], [258, 3, 1, 32], [259, 3, 1, 1], [273, 4, 1, 86], [278, 3, 1, 2]]; v.setUint16(0, 0x4949, true); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, 6, true)
+  tags.forEach(([t, k, n, x], i) => { const o = 10 + i * 12; v.setUint16(o, t, true); v.setUint16(o + 2, k, true); v.setUint32(o + 4, n, true); if (k === 3) v.setUint16(o + 8, x, true); else v.setUint32(o + 8, x, true) }); [1.5, 2.5, -3, 400].forEach((x, i) => v.setFloat32(86 + i * 4, x, true)); assert.deepEqual([...tiff(b).z], [1.5, 2.5, -3, 400])
+})
+test('every map service of the posters is allowed by the page and named on the privacy page', () => {
+  const policy = readFileSync('vite.config.ts', 'utf8'), privacy = readFileSync('privacy.html', 'utf8'), used = new Set([...readFileSync('src/ui/poster/land.ts', 'utf8').matchAll(/https:\/\/([\w.]+)\//g)].map(m => m[1]!)); assert.equal(used.size, 4); for (const host of used) assert.ok(policy.includes(host), host); for (const name of ['Geological Survey', 'IGN', 'OpenFreeMap', 'Amazon Web Services']) assert.ok(privacy.includes(name), name)
+})
