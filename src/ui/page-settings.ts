@@ -83,7 +83,7 @@ export function settingsPage(): Page {
   const display = () => section('Display', 'For every rider on this screen.', APPEARANCE && row('Appearance', '', ['Light or dark colors.'], choice('Appearance', settings().theme, THEMES, setTheme)),
     row('Units', '', ['For distance, height, speed, and temperature.'], choice('Units', units(), UNITS, setUnits)),
     row('Real terrain', '', ['Shows climbs you rode outdoors on a map with hills, towns, and roads. OpenFreeMap and Amazon Web Services then see your IP address and the area around each outdoor climb you open or see in the list. ', ...mapCredits()], choice('Real terrain', settings().maps ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], v => setMaps(v === 'on'))),
-    row('Towns and roads on your map', '', ['Shows towns and roads behind the map of all your rides. OpenFreeMap then sees your IP address and the areas you look at, which may include where you live.'], choice('Towns and roads on your map', settings().wide ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], v => setWide(v === 'on'))))
+    row('Towns and roads on your maps', '', ['Shows a dark map or a street map behind your rides and routes. OpenFreeMap then sees your IP address and the areas you look at, which may include where you live.'], choice('Towns and roads on your maps', settings().wide ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], v => setWide(v === 'on'))))
 
   function names() {
     const { mine, others } = givenNames(), more = others > 0 && h('p', { class: 'note' }, `${plural(others, 'more name')} ${others === 1 ? 'belongs' : 'belong'} to climbs this rider has not ridden.`)

@@ -20,6 +20,8 @@ export interface RideControl {
   changed?: (stretch: Stretch | undefined, zoomed: boolean) => void
   band?: [number, number]
   setBand?: (band?: [number, number]) => void
+  /** What the chart shows: a moment in seconds of riding, or none, the selected part, and whether the replay is running. */
+  moment?: (second: number | null, part: { start: number; secs: number } | null, moving: boolean) => void
 }
 /** An interval, climb or a selected part of the recording. */
 export interface Stretch { kind: 'block' | 'climb' | 'best'; name: string; start: number; secs: number; watts: number; hr: number; /** Prior work for the profile comparison. */ workKj?: number; /** Meters gained. */ gain?: number; /** Average steepness in percent. */ grade?: number; /** What its power is, when that is not the plain average. */ label?: string }
@@ -168,6 +170,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
       for (const e of dim) e.classList.toggle('preview', !!held?.stretch && !view)
       o.review?.changed?.(held?.stretch, !!view)
       for (const b of buttons) b.el.setAttribute('aria-pressed', String(b.k ? b.k === held?.stretch : !held))
+      if (!o.untimed) o.review?.moment?.(null, held, false)
       if (!held) return say('Whole ride', o.untimed ? '' : clock(secs), o.whole?.watts ?? average(fine), o.whole?.hr ?? average(hr), hasFeet ? [heightOfFeet(recorded), 'highest point'] : null, averages(0, secs))
       const [i, j] = cells(held.start, held.start + held.secs), k = held.stretch, rise = feet[j]! - feet[i]!
       say(k?.name ?? 'Selected part', o.untimed ? '' : !view && k ? `${clock(held.start)} to ${clock(held.start + held.secs)}` : `${clock(held.start)} to ${clock(held.start + held.secs)}, ${clock(held.secs)} long`, Number.isFinite(k?.watts) ? k!.watts : worked(held.start, held.start + held.secs), Number.isFinite(k?.hr) ? k!.hr : average(between(hr, held.start, held.start + held.secs)), k?.gain ? [height(k.gain), k.grade ? `climbed, at ${k.grade.toFixed(1)}%` : 'climbed'] : Math.round(fromFeet(rise)) === 0 ? [height(0), 'change in height'] : Number.isFinite(rise) ? [heightOfFeet(Math.abs(rise)), rise < 0 ? 'lower at the end' : 'higher at the end'] : null, averages(held.start, held.start + held.secs, k), k?.label)
@@ -175,6 +178,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
     // The cursor moves over the drawn points of the finest line.
     const size = hasPower ? grid : t.step, last = Math.min((hasPower ? gn : n) - 1, Math.ceil(v1 / size) - 1), begin = Math.floor(v0 / size)
     function point(i: number) {
+      if (!o.untimed && !play?.playing()) o.review?.moment?.((i + 0.5) * size, held, false)
       at = i; const sec = (i + 0.5) * size, c = Math.min(n - 1, Math.floor(sec / t.step)), watt = hasPower ? power[i]! : NaN, x = X(sec); line.setAttribute('x1', String(x)); line.setAttribute('x2', String(x)); line.setAttribute('visibility', 'visible')
       for (const [e, v, Y] of [[onPower, watt, W], [onHr, hr[c]!, B]] as const) { const ok = Number.isFinite(v); e.setAttribute('visibility', ok ? 'visible' : 'hidden'); if (ok) { e.setAttribute('cx', String(x)); e.setAttribute('cy', String(Y(v))) } }
       const now = added.map((p): [string, string] => { const v = p.y[c]!, ok = Number.isFinite(v), text = ok ? p.look.text(v) : p.k === 'cadence' && !(num(t.watts[c]) > 60) ? 'Not pedaling' : 'Not known'; p.value.textContent = text; p.dot.setAttribute('visibility', ok ? 'visible' : 'hidden'); if (ok) { p.dot.setAttribute('cx', String(x)); p.dot.setAttribute('cy', String(p.Y(v))) } return [text, p.look.name] })
@@ -183,7 +187,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
     }
     const hold = (a: number, b: number) => { const start = Math.min(a, b) * size, stop = Math.min(secs, (Math.max(a, b) + 1) * size); held = { start, secs: stop - start }; rest() }
     const cell = (e: PointerEvent) => { const b = svg.getBoundingClientRect(); return Math.min(last, Math.max(begin, Math.floor((v0 + (e.clientX - b.left - m.l) / wide * span) / size))) }
-    const play = o.review && !o.untimed && last > begin ? ridePlay(begin, last, size, out, point, rest) : null
+    const play = o.review && !o.untimed && last > begin ? ridePlay(begin, last, size, out, point, rest, i => o.review!.moment?.((i + 0.5) * size, held, true)) : null
     const restore = () => { if (play) play.restore(); else rest() }
     function select(stretch?: Stretch, focus = '') {
       if (!stretch) { look(null, focus); return }

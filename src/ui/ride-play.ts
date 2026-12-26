@@ -2,8 +2,9 @@ import { h } from './dom.ts'
 import { clock } from './format.ts'
 
 /** Play the visible samples. Scrubbing and hovering use the chart's existing
- * cursor and values, including gaps in any of the recorded channels. */
-export function ridePlay(first: number, last: number, step: number, out: HTMLElement, point: (i: number) => void, rest: () => void) {
+ * cursor and values, including gaps in any of the recorded channels. `move` is
+ * called in every frame with the exact position, for pictures that move evenly. */
+export function ridePlay(first: number, last: number, step: number, out: HTMLElement, point: (i: number) => void, rest: () => void, move?: (i: number) => void) {
   let frame = 0, position = first, saved = -1, previous = 0
   const rates = [1, 5, 10, 30, 60, 120, 240, 480]
   const speed = h('select', { 'aria-label': 'Replay speed' }, ...rates.map(v =>
@@ -29,6 +30,7 @@ export function ridePlay(first: number, last: number, step: number, out: HTMLEle
     position = i
     const j = Math.floor(i)
     if (j !== saved) { saved = j; bar.valueAsNumber = j; label(j); point(j) }
+    move?.(i)
   }
   function tick(time: number) {
     if (!el.isConnected || document.hidden) return pause()
@@ -43,5 +45,5 @@ export function ridePlay(first: number, last: number, step: number, out: HTMLEle
     show(position >= last ? first : position)
     previous = performance.now(); frame = requestAnimationFrame(tick)
   }
-  return { el, pause, clear, playing: () => !!frame, restore: () => saved < 0 ? rest() : point(saved) }
+  return { el, pause, clear, seek: (i: number) => { pause(); show(Math.max(first, Math.min(last, i))) }, playing: () => !!frame, restore: () => saved < 0 ? rest() : point(saved) }
 }

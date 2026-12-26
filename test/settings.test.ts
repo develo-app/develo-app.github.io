@@ -8,7 +8,7 @@ import { roundEven } from '../src/calc/stats.ts'
 import { zoneShares } from '../src/ui/draw-ride.ts'
 import { shareOf } from '../src/ui/page-rides.ts'
 import { cleanPlan, comingWeek, readKept, saveKept, targetOf, workoutOn } from '../src/ui/plan-choices.ts'
-import { checkFile, cleanLines, climbNames, contents, eraseAll, isDate, meterOf, meterScopeOf, restore, rideLines, riderSettings, saveRideLines, setRider, settings, settingsFile, setTheme, snapshot } from '../src/ui/settings.ts'
+import { checkFile, cleanLines, climbNames, contents, eraseAll, isDate, meterOf, meterScopeOf, restore, rideLines, riderSettings, mapLook, saveRideLines, setLook, setRider, settings, settingsFile, setTheme, setWide, snapshot } from '../src/ui/settings.ts'
 import { choose, givenNames, loaded, makeSource, markRace, nameClimb, refresh, sources, state } from '../src/ui/state.ts'
 
 const box = new Map<string, string>(); let full = false
@@ -132,4 +132,10 @@ test('a ride can be marked as a race, which counts as a hard day, and the mark c
   assert.match(contents(snapshot(), label).join(), /Your race marks on 1 ride\b/); assert.ok(markRace(easy.id, false)); assert.equal(same().race, false); assert.equal(contents(snapshot(), label).length, 0)
   const race = loaded().rides.find(r => r.race)!; markRace(race.id, false); assert.equal(loaded().rides.find(r => r.id === race.id)!.race, false); full = true; assert.equal(markRace(race.id, true), false); full = false
   const got = checkFile(file({ races: { new: { 'a-1': true, 'b 2': true, c: 'yes' }, '../x': { a: true } } }), cleanPlan); assert.ok('kept' in got); assert.equal(got.partly, true); assert.deepEqual(JSON.parse(got.kept['develo.races']!), { new: { 'a-1': true } })
+})
+test('maps of rides load nothing until the rider allows it, and never for a made-up rider', () => {
+  box.clear(); assert.equal(mapLook(true), 'rides'); setLook('street'); assert.equal(mapLook(true), 'rides')
+  setWide(true); assert.equal(mapLook(true), 'street'); assert.equal(mapLook(false), 'rides'); setLook('rides'); assert.equal(mapLook(true), 'rides')
+  setWide(false); setWide(true); assert.equal(mapLook(true), 'dark'); setWide(false); assert.equal(mapLook(true), 'rides')
+  box.set('develo.settings', JSON.stringify({ wide: true, look: 'other' })); assert.equal(mapLook(true), 'dark')
 })

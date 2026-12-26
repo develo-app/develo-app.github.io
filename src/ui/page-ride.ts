@@ -13,6 +13,7 @@ import { curve, powerCurve } from './draw-power.ts'
 import { rideLead } from './ride-lead.ts'
 import { roadFacts, routePart } from './routes.ts'
 import { rideReview } from './ride-review.ts'
+import { rideMap } from './ride-map.ts'
 import { rideWeek } from './ride-week.ts'
 import type { RideControl, Stretch } from './draw-ride.ts'
 import { amongChart, blockStretches, INTENSITY, rideChart, zoneChart, zoneShares } from './draw-ride.ts'
@@ -93,10 +94,11 @@ export function ridePage(id: string, width: number, redraw: () => void, profileE
   const control: RideControl = {}, side = rideReview(r, rides, stretches, control)
   const rail = side && width >= 930 ? Math.max(320, Math.round(width * .29)) : 0
   const chartWidth = rail ? width - rail - 32 : width
+  const map = timed ? rideMap(r, chartWidth, control) : null
   const chart = rideChart(ride.trace, ride.secs, chartWidth, [], { review: control, stretches, untimed: !timed, whole: f ? { watts: f.watts, hr: f.hr } : undefined, ftp: r.ftp > 0 ? r.ftp : undefined })
   if (linked) control.select?.(linked)
   const layout = h('div', { class: 'ride-review', style: rail ? `grid-template-columns:minmax(0,1fr) ${rail}px` : undefined },
-    h('div', {}, chart, ride.trace.feet.some(v => Number.isFinite(v)) && h('p', { class: 'note' }, `${f ? 'Drag across the chart to zoom in on a part of the ride. ' : ''}The filled shape is the elevation.${climbs.length ? ' Climbs are colored by how steep they are on average, and everything between them is green, downhill included.' : ''}${f && !ride.trace.sharp ? ' A light band behind the power line reaches from the lowest to the highest 5 seconds around each point.' : ''}`), climbs.length > 0 && gradeKey()), side)
+    h('div', {}, map, chart, ride.trace.feet.some(v => Number.isFinite(v)) && h('p', { class: 'note' }, `${f ? 'Drag across the chart to zoom in on a part of the ride. ' : ''}The filled shape is the elevation.${climbs.length ? ' Climbs are colored by how steep they are on average, and everything between them is green, downhill included.' : ''}${map ? ' The dot on the map is the place under the cursor, also while the replay runs.' : ''}${f && !ride.trace.sharp ? ' A light band behind the power line reaches from the lowest to the highest 5 seconds around each point.' : ''}`), climbs.length > 0 && gradeKey()), side)
   layout.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !(e.target instanceof HTMLButtonElement) || !e.target.matches('.ride-parts button, .review-row, .ride-unzoom')) return
     e.preventDefault()
