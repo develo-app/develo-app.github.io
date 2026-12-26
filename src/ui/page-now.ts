@@ -6,6 +6,7 @@ import { weekOf } from '../calc/answer.ts'
 import { groupBy, sum } from '../calc/stats.ts'
 import { workoutPower } from '../calc/workouts.ts'
 import { day } from '../words.ts'
+import { beatableRoads, beatCard, gainOf } from './beat.ts'
 import { climbLink } from './climb-links.ts'
 import { h } from './dom.ts'
 import { DAYS, firstWeeks, kindCount, strip, time, trend, weekChart, weekSoFar, type WeekSoFar } from './draw-now.ts'
@@ -40,9 +41,16 @@ export function nowPage(width: number): Page {
       progress(result, panel)),
     result && !old && soFar(rides, result, width),
     first ? h('div', { class: 'now-pair' }, section('Highlight', others.length ? [] : more, highlight(first, panel - 36)), lately) : lately,
+    toBeat(cols),
     h('div', { class: 'now-pair now-review' }, section('Hours this week', [['Plan', 'plan']], weekFigures(week), weekChart(week, panel), week.earlier.length > 1 && note(`A usual week is the average of your last ${week.earlier.length}.`)), lastWorkout(rides, today, panel)),
     bestPower(rides, today, width),
     others.length > 0 && section('More highlights', more, h('div', { class: 'now-cards', style: `grid-template-columns: repeat(${cols}, minmax(0, 1fr))` }, ...others.map(f => highlight(f, (width - (cols - 1) * 18) / cols - 36))))] }
+}
+
+/** Up to three climbs whose best time may fall now, the biggest gain first. */
+function toBeat(cols: number) {
+  const all = [...beatableRoads()].sort((a, b) => gainOf(b[1]) - gainOf(a[1])), some = all.slice(0, Math.max(2, cols)); if (!all.length) return null
+  return section('Times you could beat now', [[all.length > some.length ? `All ${all.length}` : 'Climbs', 'climbs/beat']], h('div', { class: 'now-cards', style: `grid-template-columns: repeat(${cols}, minmax(0, 1fr))` }, ...some.map(([r, b]) => beatCard(r, b))))
 }
 
 /** The hours so far, next to what is usual by this day. */

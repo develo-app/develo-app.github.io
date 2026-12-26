@@ -5,6 +5,7 @@ import { climbSection } from '../calc/climb-section.ts'
 import { climbSections } from '../calc/climb-splits.ts'
 import type { Climb } from '../calc/climbs.ts'
 import './css/climb-pacing.css'
+import { beatableRoads, beatLink, beatTime, beatWhy, gainOf } from './beat.ts'
 import { initialPace, pacingPanel, usableForPacing, type Scenario } from './climb-pacing.ts'
 import { splits } from './climb-splits.ts'
 import { along } from './climb3d-road.ts'
@@ -44,12 +45,13 @@ function strip(r: Road) {
 }
 
 export function climbCard(r: Road, wide = false, named?: () => void) {
-  const best = fastest(r), last = r.times[0]!, again = r.times.length > 1, isBest = last === best, fresh = again && isBest && daysBetween(last.ride.date, state.source.today) <= 30, title = titleOf(r)
+  const best = fastest(r), last = r.times[0]!, again = r.times.length > 1, isBest = last === best, fresh = again && isBest && daysBetween(last.ride.date, state.source.today) <= 30, title = titleOf(r), ready = beatableRoads().get(r)
   const top = h('div', { class: 'climbs-name' }, h('a', { class: 'climbs-link', href: climbLink(r) }, title), state.source.own && !r.indoor && placeLine(r.climb), h('span', {}, whereOf(r)))
   const card = h('article', { class: `climbs-card${wide ? ' climbs-wide' : ''}` }, framed(r.climb), h('div', { class: 'climbs-text' }, h('div', { class: 'climbs-row' }, top, roadMap(r.climb, 64)?.svg),
     h('div', { class: 'climbs-facts' }, ...[[height(r.climb.gain), 'climbing'], [long(r), 'long'], [`${average(r).toFixed(1)}%`, 'average'], [`${Math.round(steepest(r.climb))}%`, 'steepest']].map(([v, k]) => h('span', {}, h('b', {}, v), k))),
     again && strip(r),
     h('div', { class: 'climbs-times' }, h('span', {}, h('b', {}, clock(best.climb.secs)), again ? ` best of ${r.times.length}` : `, ${day(last.ride.date, true)}`), fresh ? h('span', { class: 'climbs-fresh' }, `New best, ${day(last.ride.date)}`) : again && h('span', {}, isBest ? `Latest was best, ${day(last.ride.date, true)}` : `Latest ${clock(last.climb.secs - best.climb.secs)} slower, ${day(last.ride.date, true)}`)),
+    ready && h('div', { class: 'climbs-ready' }, h('span', { class: 'climbs-fresh' }, 'Could be beaten'), ` ${beatTime(ready)}`),
     named && h('button', { type: 'button', class: `climbs-rename${r.named ? ' climbs-quiet' : ''}`, 'aria-label': `${r.named ? 'Rename' : 'Name'} ${title}`, click: () => { const f = namer(r, named, () => { f.replaceWith(top); card.querySelector<HTMLElement>('.climbs-rename')?.focus() }); top.replaceWith(f); f.querySelector('input')!.focus() } }, r.named ? 'Rename' : 'Name this climb')))
   return card
 }
@@ -60,12 +62,13 @@ function namer(r: Road, done: () => void, cancel: () => void) {
 }
 
 // The choices on the Climbs page stay while the same rider is on screen.
-type Where = 'all' | 'in' | 'out'; type Often = 'any' | 'again' | 'once'; type Sort = 'gain' | 'steep' | 'long' | 'often' | 'recent' | 'close'
+type Where = 'all' | 'in' | 'out'; type Often = 'any' | 'again' | 'once'; type Sort = 'gain' | 'steep' | 'long' | 'often' | 'recent' | 'close' | 'beat'
 /** Stops of the range of elevation gain. Each has about the same height in both units, so a chosen range means the same after the units change. */
 const IN_FEET = [0, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000], IN_METERS = [0, 50, 60, 75, 90, 120, 150, 225, 300, 450, 600, 900, 1500], TOP = IN_FEET.length - 1, START = { where: 'all' as Where, lo: 0, hi: TOP, often: 'any' as Often, words: '' }
 const SORTS: Record<Sort, [string, (a: Road, b: Road) => number]> = {
   gain: ['Most climbing', (a, b) => gain(b) - gain(a)], steep: ['Steepest average', (a, b) => average(b) - average(a)], long: ['Longest', (a, b) => b.climb.meters - a.climb.meters], often: ['Most times ridden', (a, b) => b.times.length - a.times.length || gain(b) - gain(a)],
   recent: ['Most recent', (a, b) => b.times[0]!.ride.date.localeCompare(a.times[0]!.ride.date) || gain(b) - gain(a)], close: ['Latest closest to best', (a, b) => Number(a.times.length < 2) - Number(b.times.length < 2) || behind(a) - behind(b) || gain(b) - gain(a)],
+  beat: ['Could be beaten now', (a, b) => { const all = beatableRoads(), v = (r: Road) => { const x = all.get(r); return x ? gainOf(x) : -1 }; return v(b) - v(a) || gain(b) - gain(a) }],
 }
 const SOME = 24
 /** The named climb that this one is the first part of. */
@@ -74,8 +77,10 @@ const wholeOf = (r: Road) => r.part ? loaded().roads.find(v => v.named && v.indo
 let pick = { ...START, source: null as unknown, sort: 'gain' as Sort, all: false }, came = '', spot = -1
 addEventListener('hashchange', e => { came = new URL(e.oldURL).hash })
 
-export function climbsPage(width: number, render: () => void): Page {
+/** `first` is the order that a link asked for. */
+export function climbsPage(width: number, render: () => void, first = ''): Page {
   const u = measure(), STOPS = inUnits(IN_FEET, IN_METERS), least = `${inUnits(200, 60)} ${u.upLong}`, { roads } = loaded(); if (pick.source !== state.source) { pick = { ...START, source: state.source, sort: 'gain', all: false }; spot = -1 }
+  if (first === 'beat') Object.assign(pick, START, { sort: 'beat', all: false })
   if (!roads.length) return { hero: hero('ink', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, `No climbs of 5 minutes or ${least} have been found yet.`)), body: [] }
   if (spot >= 0 && came.startsWith('#/climb/')) { const y = spot; queueMicrotask(() => scrollTo(0, y)) }
   spot = -1
@@ -87,7 +92,7 @@ export function climbsPage(width: number, render: () => void): Page {
   const search = h('input', { id: 'climbs-search', type: 'search', value: pick.words, placeholder: 'Climb, ride, or world', autocomplete: 'off', input: () => { pick.words = search.value; update() } })
   const ends = (name: string, value: number) => h('input', { type: 'range', min: 0, max: TOP, step: 1, value, 'aria-label': name }), lo = ends('Minimum elevation gain', pick.lo), hi = ends('Maximum elevation gain', pick.hi), slide = () => { pick.lo = +lo.value; pick.hi = +hi.value; update() }
   lo.addEventListener('input', () => { if (+lo.value >= +hi.value) lo.value = String(+hi.value - 1); slide() }); hi.addEventListener('input', () => { if (+hi.value <= +lo.value) hi.value = String(+lo.value + 1); slide() })
-  const sort = h('select', { id: 'climbs-sort', change: () => { pick.sort = sort.value as Sort; update() } }, ...Object.entries(SORTS).map(([k, v]) => h('option', { value: k, selected: k === pick.sort }, v[0])))
+  const sort = h('select', { id: 'climbs-sort', change: () => { pick.sort = sort.value as Sort; update() } }, ...Object.entries(SORTS).filter(([k]) => k !== 'beat' || beatableRoads().size > 0 || pick.sort === 'beat').map(([k, v]) => h('option', { value: k, selected: k === pick.sort }, v[0])))
   // The buttons are made once and only marked again, so the keyboard stays where it was.
   const group = <K extends string>(box: HTMLElement, label: string, all: [K, string][], now: () => K, set: (k: K) => void) => { box.append(pills(label, now(), all, k => { set(k); update() })); const b = [...box.querySelectorAll('button')]; return () => b.forEach((el, i) => el.setAttribute('aria-pressed', String(all[i]![0] === now()))) }
   const marks = [group<Where>(places, 'Where', [['all', `All ${roads.length}`], ['in', `Indoors ${inside}`], ['out', `Outdoors ${roads.length - inside}`]], () => pick.where, k => { pick.where = k }), group<Often>(often, 'How often', [['any', 'Any'], ['again', 'Repeated'], ['once', 'Once']], () => pick.often, k => { pick.often = k })]
@@ -158,7 +163,8 @@ export function climbPage(id: string, width: number, render: () => void, first =
     if (!rememberReplay(rider, replay) && !warning.textContent) warning.textContent = 'This browser could not save the replay position. The page link still opens the selected rides.'
   }
   // Keep the recorded comparison intact while a scenario or a short section occupies the player.
-  const view = openView(rider, r.id, a, b)
+  const view = openView(rider, r.id, a, b), ready = beatableRoads().get(r)
+  if (first === 'beat' && ready) view.pace = { ...initialPace(ready.best), values: { watts: ready.more } }
   const focus = h('div', { class: 'replay-focus' })
   const top = () => {
     const el = view.section === null ? picture : focus
@@ -390,7 +396,7 @@ export function climbPage(id: string, width: number, render: () => void, first =
   }
   show()
   const dw = Math.round(best.climb.watts - last.climb.watts)
-  return { hero: hero('ink climbs-band climbs-one', h('p', { class: 'climbs-where' }, back, h('span', {}, whereOf(r)), h('a', { href: go(`plan/climb/${encodeURIComponent(r.id)}`) }, 'Plan for this climb'), whole && h('a', { href: climbLink(whole) }, `Whole climb: ${whole.name}`)), h('div', { class: 'climbs-head' }, title, figures([long(r), 'long'], [height(c.gain - rise(r) > 15 ? c.gain : rise(r)), c.gain - rise(r) > 15 ? 'climbing' : 'start to top'], ...(c.gain - rise(r) > 15 ? [[height(rise(r)), 'start to top'] as [string, string]] : []), [`${average(r).toFixed(1)}%`, 'average'], [percent(steepest(c)), 'steepest'], [clock(best.climb.secs), again ? 'your best' : 'your time'], ...(again ? [[String(r.times.length), 'times'] as [string, string]] : [])))), body: [focus, panel, analysis,
+  return { hero: hero('ink climbs-band climbs-one', h('p', { class: 'climbs-where' }, back, h('span', {}, whereOf(r)), h('a', { href: go(`plan/climb/${encodeURIComponent(r.id)}`) }, 'Plan for this climb'), whole && h('a', { href: climbLink(whole) }, `Whole climb: ${whole.name}`)), h('div', { class: 'climbs-head' }, title, figures([long(r), 'long'], [height(c.gain - rise(r) > 15 ? c.gain : rise(r)), c.gain - rise(r) > 15 ? 'climbing' : 'start to top'], ...(c.gain - rise(r) > 15 ? [[height(rise(r)), 'start to top'] as [string, string]] : []), [`${average(r).toFixed(1)}%`, 'average'], [percent(steepest(c)), 'steepest'], [clock(best.climb.secs), again ? 'your best' : 'your time'], ...(again ? [[String(r.times.length), 'times'] as [string, string]] : [])))), body: [ready && !view.pace && h('p', { class: 'climbs-beat' }, h('b', {}, `You could beat your best now: ${beatTime(ready)}. `), beatWhy(ready), ' ', h('a', { href: beatLink(r) }, 'Try it in pacing')), focus, panel, analysis,
     again ? h('div', { class: 'climbs-two' }, climbHistory(r), split) : split,
     again && part('Every attempt', h('p', {}, last === best ? 'Your latest time is your best.' : `Your latest was ${clock(last.climb.secs - best.climb.secs)} slower than your best. ${!Number.isFinite(dw) ? '' : !dw ? 'Average power was the same.' : `It averaged ${Math.abs(dw)} W ${dw > 0 ? 'less' : 'more'}.`}`),
       c.detail!.road.length > 0 && note('Every attempt is timed between the same two points, and stops count.'), list)] }

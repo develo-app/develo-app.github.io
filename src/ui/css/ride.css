@@ -5,7 +5,7 @@ nav.ride-steps { mask: none; -webkit-mask: none; flex: none; gap: 20px; margin: 
 @media (max-width: 520px) { .ride-band-row > :first-child { flex-basis: 100% } .ride-band-row .figures { gap: 8px 24px } .ride-band-row .figures b { font-size: 1.4rem } .ride-band-row .figures span { font-size: .85rem } }
 .ride-race { margin: 6px 0 0 } .ride-race label { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; cursor: pointer; font-weight: 600 } .ride-race input { width: 19px; height: 19px; margin: 0; accent-color: var(--gold) } .ride-race span { margin-left: 12px }
 .ride-first { display: grid; gap: 6px; margin: -4px 0 24px; max-width: 46em } .ride-first p { margin: 0 }
-.ride-lead-line { font-size: clamp(20px, 2.4vw, 26px); font-weight: 680; line-height: 1.25; text-wrap: balance }
+.ride-lead-line { font-size: clamp(20px, 2.4vw, 26px); font-weight: 680; line-height: 1.25; text-wrap: pretty }
 
 .ride-jumps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 8px 0; background: var(--page) } .ride-jumps button { border: 0; background: var(--wash); border-radius: 99px; min-height: 40px; padding: 5px 15px; font-weight: 600; font-size: .95rem; cursor: pointer } .ride-jumps button:hover { outline: 2px solid var(--ink) } .ride-jumps [aria-current] { background: var(--ink); color: var(--page) }
 @media (min-width: 761px) { .ride-readout { top: 56px } .ride-jumps { position: sticky; top: 0; z-index: 3 } } .ride-part { scroll-margin-top: 14px } .ride-part h2:focus { outline: none }
