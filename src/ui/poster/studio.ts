@@ -25,7 +25,7 @@ const TONES: Record<string, Tone> = {
 type Layout = 'above' | 'below' | 'none'
 interface Choice { view: View; tone: string; sun: number; wall: 'none' | Metric; map: 'none' | 'names' | 'map'; contours: boolean; track: { style: Style; color: string; width: number; edge: boolean; ends: boolean }; marks: 'none' | 'distance' | 'time'; moments: boolean; key: boolean; profile: boolean; layout: Layout; font: 'PosterSerif' | 'Archivo Variable'; title: string; place: string; details: string; message: string }
 const METRICS: Record<Metric, { name: string; least: number; show: (v: number) => string }> = {
-  power: { name: 'Power', least: 40, show: watts }, hr: { name: 'Heart rate', least: 8, show: bpm }, speed: { name: 'Speed', least: .8, show: v => speed(v * 3600 / measure().per) }, steep: { name: 'Steepness', least: 6, show: v => `${Math.round(v)}%` },
+  power: { name: 'Power', least: 40, show: watts }, hr: { name: 'Heart rate', least: 8, show: bpm }, speed: { name: 'Speed', least: .8, show: v => speed(v * 3600 / measure().per) }, steep: { name: 'Gradient', least: 6, show: v => `${Math.round(v)}%` },
 }
 const ORDER: Metric[] = ['power', 'hr', 'speed', 'steep'], COLORS = ['#c8321f', '#e8641b', '#f0a81e', '#1f4e6b', '#1f7a5c', '#22262d', '#ffffff']
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
