@@ -14,7 +14,7 @@ export function gainText(r: Result, inWatts: boolean): Gain | null {
   return a.verdict === 'same' ? { big: 'Steady', line: 'Power at the same heart rate', under: `About the same ${id === 'year' ? 'as in the past year' : 'as two years ago'}` } : { big: `${sign}${amount}`, line: 'Power at the same heart rate', under: `${a.change > 0 ? 'Higher' : 'Lower'} ${when}` }
 }
 export function shareFitness(r: Result): void {
-  pictureDialog({ name: 'Share your fitness', file: 'develo-fitness.png', step: 'fitness picture', about: 'The picture is made in your browser. It never shows your heart rate.', options: [{ id: 'watts', text: 'Watts', on: true, note: 'Without them, the picture shows percent' }],
+  pictureDialog({ name: 'Share your fitness', file: 'develo-fitness.png', step: 'fitness picture', post: 'How my cycling fitness has changed, made with Develo.', about: 'The picture is made in your browser. It never shows your heart rate.', options: [{ id: 'watts', text: 'Watts', on: true, note: 'Without them, the picture shows percent' }],
     async draw(canvas, v: Choices) {
       const g = canvas.getContext('2d')!, W = canvas.width, H = canvas.height, wide = W > H, { top, bottom, side } = sheet(g, W, H, !state.source.own), t = gainText(r, !!v.on.watts)!, { answer: a, rule } = clearest(r)
       let y = top + (wide ? 100 : H > 1500 ? 380 : 170); letters(g, wide ? 112 : H > 1500 ? 210 : 176, 850, true); g.fillStyle = INK.gold; g.fillText(t.big, side - 6, y); y += wide ? 44 : 66; letters(g, wide ? 28 : 40, 750); g.fillStyle = INK.white; g.fillText(lines(g, t.line, W - 2 * side, 1)[0]!, side, y); y += wide ? 34 : 48; letters(g, wide ? 24 : 34, 550); g.fillStyle = INK.soft; g.fillText(t.under, side, y)

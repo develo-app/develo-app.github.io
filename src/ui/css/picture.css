@@ -9,3 +9,4 @@
 @media (max-width: 760px) { .picture-in { grid-template-columns: 1fr; gap: 14px; padding: 14px } .picture-canvas { max-height: 44dvh } .picture-show { min-height: 200px } }
 .climbs-send { display: inline-flex; align-items: center; gap: 7px }
 @media (max-width: 760px) { .climbs-tools .climbs-send { min-width: 40px; justify-content: center } .climbs-send span { display: none } }
+.picture-post { margin-top: 16px } .picture-post h3 { margin: 0 0 4px; font-size: 1rem } .picture-post .note { margin: 0 } .picture-post .share-to { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0 }

@@ -58,5 +58,7 @@ function ownRides() {
     h('div', { class: 'welcome-ways' }, connectButton(), h('a', { class: 'button quiet', href: go('your-rides') }, 'Open ride files')),
     h('dl', {}, h('dt', {}, 'Power meter'), h('dd', {}, 'Needed for almost everything, on the road or on a trainer.'),
       h('dt', {}, 'Heart rate'), h('dd', {}, 'Needed for the fitness comparison.'),
+      h('dt', {}, 'Past rides'), h('dd', {}, 'About five months of them for a first fitness answer. Climbs, workouts, and best power work from the first rides.'),
+      h('dt', {}, 'Strava'), h('dd', {}, 'Rides that reached intervals.icu through Strava cannot be read there. Open those as files.'),
       h('dt', {}, 'Privacy'), h('dd', {}, 'Rides stay in your browser. ', h('a', { href: './privacy.html' }, 'Privacy page'))))
 }

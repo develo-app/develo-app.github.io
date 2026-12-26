@@ -1,9 +1,9 @@
 // Pictures to share. The rider sees the finished picture first and chooses what is on it. It is made in the browser and goes nowhere by itself.
 import { countStep, type Step } from './count.ts'
 import { h } from './dom.ts'
-import { SHARE_LINK } from './share.ts'
+import { SHARE_LINK, socialLinks } from './share.ts'
 
-export const SHAPES = { square: ['Square', 1080, 1080], tall: ['Tall', 1080, 1920], wide: ['Wide', 1200, 630] } as const
+export const SHAPES = { square: ['Square', 1080, 1080], post: ['Instagram post', 1080, 1350], tall: ['Story', 1080, 1920], wide: ['Wide', 1200, 630] } as const
 export type Shape = keyof typeof SHAPES
 export const INK = { page: '#12142b', white: '#ffffff', soft: '#c9cdea', gold: '#fac849', blue: '#7390f3', gray: '#6c7190', line: '#ffffff24' }
 export type Pen = CanvasRenderingContext2D
@@ -28,7 +28,7 @@ export function foot(g: Pen, W: number, H: number, small = '') { const side = W 
 export interface Choices { shape: Shape; title: string; on: Record<string, boolean>; pick: string }
 export interface Plan {
   name: string; file: string; step: Step; about: string; /** What stands in the field for the title at first. Without it there is no field. */ title?: string; picks?: { label: string; all: [id: string, text: string][] }; /** What can be shown. `off` ones start hidden. */ options: { id: string; text: string; on: boolean; note?: string }[]
-  draw(canvas: HTMLCanvasElement, c: Choices): Promise<void>; /** Runs when a choice changes, before the picture is drawn. It may give another title. */ changed?: (c: Choices, touched: boolean) => Promise<string | undefined>
+  draw(canvas: HTMLCanvasElement, c: Choices): Promise<void>; /** The text of a new post. It names no place, time or power. */ post: string; /** Runs when a choice changes, before the picture is drawn. It may give another title. */ changed?: (c: Choices, touched: boolean) => Promise<string | undefined>
 }
 export function pictureDialog(p: Plan): void {
   const c: Choices = { shape: 'square', title: p.title ?? '', on: Object.fromEntries(p.options.map(o => [o.id, o.on])), pick: p.picks?.all[0]?.[0] ?? '' }; let turn = 0, touched = false, ready: File | null = null, timer: ReturnType<typeof setTimeout> | undefined
@@ -53,6 +53,7 @@ export function pictureDialog(p: Plan): void {
   const box = h('dialog', { class: 'picture-box', 'aria-labelledby': 'picture-name', close: () => { turn++; clearTimeout(timer); box.remove() }, click: (e: Event) => { if (e.target === box) box.close() } }, h('div', { class: 'picture-in' }, h('div', { class: 'picture-show' }, canvas),
     h('div', { class: 'picture-side' }, h('h2', { id: 'picture-name' }, p.name), h('p', { class: 'note' }, p.about), ...(p.title !== undefined ? [h('label', { class: 'picture-field' }, 'Title', title)] : []), ...(pick ? [h('label', { class: 'picture-field' }, p.picks!.label, pick)] : []), shape,
       p.options.length > 0 && h('fieldset', { class: 'picture-options' }, h('legend', {}, 'Show'), ...p.options.map(o => h('label', {}, h('input', { type: 'checkbox', checked: o.on, id: `picture-${o.id}`, change: (e: Event) => { c.on[o.id] = (e.target as HTMLInputElement).checked; void redraw(true) } }), h('span', {}, o.text, o.note && h('small', {}, o.note))))),
-      h('div', { class: 'picture-do' }, send, save, copy, h('button', { type: 'button', class: 'more', click: () => box.close() }, 'Close')), said)))
+      h('div', { class: 'picture-do' }, send, save, copy, h('button', { type: 'button', class: 'more', click: () => box.close() }, 'Close')), said,
+      h('div', { class: 'picture-post' }, h('h3', {}, 'Post it'), h('p', { class: 'note' }, `Save or copy the picture first, then add it to the new post. For Instagram, ${can ? 'choose Share, or ' : ''}save the picture and add it in the app.`), h('p', { class: 'share-to' }, ...socialLinks({ text: p.post, title: p.post, subject: p.name.replace('Share', 'Develo:') }, () => countStep(p.step)))))))
   document.body.append(box); box.showModal(); void redraw()
 }

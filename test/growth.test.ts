@@ -18,3 +18,6 @@ test('the names of the services fit an address, the headline is the same everywh
   assert.match(COUNTER, /^[a-z0-9-]*$/); assert.match(NEWS, /^[\w-]*$/); const page = readFileSync('index.html', 'utf8'), privacy = readFileSync('privacy.html', 'utf8'); assert.equal(page.split(HEADLINE).length - 1, 2)
   assert.equal(privacy.match(/<!--if (COUNTER|NEWS)-->/g)?.length, 3); assert.equal(privacy.match(/<!--end-->/g)?.length, 3)
 })
+test('the text of a post about a picture names no place, time, power or heart rate', () => {
+  for (const file of ['climb-picture', 'fitness-picture']) { const post = /post: '([^']+)'/.exec(readFileSync(`src/ui/${file}.ts`, 'utf8'))?.[1]; assert.ok(post, file); assert.doesNotMatch(post, /\d (?:W|bpm|%)|\$\{/) }
+})
