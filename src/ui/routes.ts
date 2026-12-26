@@ -38,7 +38,7 @@ export function routePart(r: RideSummary, width: number): HTMLElement | null {
   const lead = rank === 1 ? `Your fastest of ${n} times, by ${clock(movingOf(next) - movingOf(r))}.` : `Your ${rank === n ? 'slowest' : `${nth(rank)} fastest`} of ${n} times, ${clock(gap)} slower than your best on ${day(best.date, true)}.`
   const rows = ranked.slice(0, 5); if (!rows.includes(r)) rows.push(r)
   const line = (v: RideSummary) => { const d = v.facts ?? v.basics, name = day(v.date, true); return [v === r ? h('b', {}, `${name}, this ride`) : h('a', { href: go(`ride/${v.id}`) }, name), h('b', {}, clock(movingOf(v))), d && d.miles > 0 ? speed(fromMiles(d.miles) / (movingOf(v) / 3600)) : 'None', v.facts ? watts(v.facts.watts) : 'None', d ? bpm(d.hr) : 'None'] }
-  return part('This route', h('p', {}, h('b', {}, lead), ` The route is ${distance(route.meters)} long.`),
+  return part('This route', h('p', {}, h('b', {}, lead), ` The route is ${distance(route.meters)} long.`), h('p', {}, h('a', { class: 'button', href: go(`route/${r.id}`) }, 'Race these rides on the map')),
     strip(route.rides.map(v => ({ date: v.date, y: movingOf(v) / 60, title: `${clock(movingOf(v))}, ${day(v.date, true)}`, mark: v === r })), 'climb', Math.min(width, 760), `Every time on this route. ${lead}`, rank === 1, 'Minutes', [0.5, 1, 2, 5, 10, 20, 30, 60]),
     table(['Ride', 'Riding time', 'Speed', 'Power', 'Heart rate'], rows.map(line)),
     note('Stops do not count. Wind and group riding change the speed from day to day, so compare the power as well.'))
@@ -48,9 +48,9 @@ export function routePart(r: RideSummary, width: number): HTMLElement | null {
 export function routeCards(width: number, most = 12): HTMLElement | null {
   const all = knownRoutes().routes.filter(r => r.rides.length > 2); if (!all.length) return null
   const cols = width > 1000 ? 3 : width > 640 ? 2 : 1
-  return part('Routes you ride again and again', h('div', { class: 'route-cards', style: `grid-template-columns: repeat(${cols}, minmax(0, 1fr))` }, ...all.slice(0, most).map(r => {
+  return part('Routes you ride again and again', h('p', {}, 'Open a route to race your rides on it against each other.'), h('div', { class: 'route-cards', style: `grid-template-columns: repeat(${cols}, minmax(0, 1fr))` }, ...all.slice(0, most).map(r => {
     const best = quickest(r), last = r.rides[0]!, gap = Math.round(movingOf(last) - movingOf(best))
-    return h('a', { class: 'route-card', href: go(`ride/${last.id}`) }, routeShape(best, 76), h('span', {}, h('b', {}, routeName(r)), h('span', {}, `${distance(r.meters)}, ${plural(r.rides.length, 'time')}`), h('span', {}, `Best ${clock(movingOf(best))}, ${day(best.date, true)}`), h('span', {}, gap ? `Latest ${clock(gap)} slower, ${day(last.date, true)}` : 'Your latest was your best')))
+    return h('a', { class: 'route-card', href: go(`route/${last.id}`) }, routeShape(best, 76), h('span', {}, h('b', {}, routeName(r)), h('span', {}, `${distance(r.meters)}, ${plural(r.rides.length, 'time')}`), h('span', {}, `Best ${clock(movingOf(best))}, ${day(best.date, true)}`), h('span', {}, gap ? `Latest ${clock(gap)} slower, ${day(last.date, true)}` : 'Your latest was your best')))
   })))
 }
 /** What the summary of a ride may say about its roads. */
