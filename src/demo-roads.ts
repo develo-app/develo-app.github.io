@@ -7,7 +7,7 @@ const AT: Record<string, P> = {
 }
 /** The first letters are the same within a name, up to where its climbs are, so a climb is always the same road. */
 const LOOPS: Record<string, string[]> = {
-  'River loop': ['HABCDFGIAH', 'HABCDFGIJKH', 'HABCDFGVUJH', 'HABCDEFGVUJKH', 'HABCDFGVUWLKH'],
+  'River loop': ['HABCDFGIAH', 'HABCDFGIJKH', 'HABCDFGVUJH', 'HABCDFGVUJKH', 'HABCDFGVUWLKH'],
   'Lake loop': ['HQRSTbCBAH', 'HQRYaTbCAH', 'HQPZYaTCBAH', 'HQPZYaTbCBAH', 'HRSaTbDGIAH'],
   'Out and back': ['HKLMNOPQH', 'HKLMNOPQRH', 'HKLMNOPZQH', 'HKLMNOPZYRH', 'HKLMNOPZYaSRH']
 }

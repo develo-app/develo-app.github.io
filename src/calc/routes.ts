@@ -1,6 +1,8 @@
 // What the kept tracks say together: which rides went the same way, and which roads a ride was the first on.
 import type { RideSummary } from './evaluate.ts'
-import { wayOf, type Way } from './track.ts'
+import type { Point } from './climbs.ts'
+import { FINE as SECONDS } from './lines.ts'
+import { feetIndex, PASS, passesOver, wayOf, type Way } from './track.ts'
 
 export const trackOf = (r: RideSummary) => (r.facts ?? r.basics)?.trace.track
 export const wayOfRide = (r: RideSummary): Way | null => { const t = r.indoor ? undefined : trackOf(r); return t ? wayOf(t) : null }
@@ -33,6 +35,12 @@ function together(a: Line, b: Line): boolean {
     if (!near && ++missed > most) return false
   }
   return true
+}
+/** Whether a ride went over the whole of a road from its start to its end, at any point of the ride, and the seconds of riding it took. */
+export function timeOver(r: RideSummary, lat: readonly number[], lng: readonly number[], meters: number): number | null {
+  const w = wayOfRide(r); if (!w || (w.far.at(-1) ?? 0) < meters * PASS.short) return null
+  const n = Math.min(60, Math.max(PASS.checks, Math.round(meters / 200))), places = Array.from({ length: n + 1 }, (_, k): Point => { const i = Math.round(k / n * (lat.length - 1)); return [lat[i]!, lng[i]!] }), near = feetIndex([places[0]!])(w).get(0); if (!near) return null
+  const secs = passesOver(w, places, meters, near).map(p => (p.at.at(-1)! - p.at[0]!) * SECONDS); return secs.length ? Math.min(...secs) : null
 }
 /** Rides that went the same way, newest first. Every one of them agrees with the first ride of the group, so a route does not slowly turn into another. */
 export interface Route { rides: RideSummary[]; meters: number }

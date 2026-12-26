@@ -81,7 +81,7 @@ addEventListener('hashchange', e => { came = new URL(e.oldURL).hash })
 export function climbsPage(width: number, render: () => void, first = ''): Page {
   const u = measure(), STOPS = inUnits(IN_FEET, IN_METERS), least = `${inUnits(200, 60)} ${u.upLong}`, { roads } = loaded(); if (pick.source !== state.source) { pick = { ...START, source: state.source, sort: 'gain', all: false }; spot = -1 }
   if (first === 'beat') Object.assign(pick, START, { sort: 'beat', all: false })
-  if (!roads.length) return { hero: hero('ink', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, `No climbs of 5 minutes or ${least} have been found yet.`)), body: [] }
+  if (!roads.length) return { hero: hero('ink', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, `No climbs of 5 minutes or ${least} have been found yet.`)), body: [h('p', {}, h('a', { class: 'button', href: go('any-climb') }, 'How fast would you ride Alpe d’Huez?'))] }
   if (spot >= 0 && came.startsWith('#/climb/')) { const y = spot; queueMicrotask(() => scrollTo(0, y)) }
   spot = -1
   const inside = roads.filter(r => r.indoor).length, big = [...roads].sort(SORTS.gain[1])[0]!, cards = new Map<Road, HTMLElement>(), text = new Map(roads.map(r => [r, [titleOf(r), r.where, ...r.times.map(t => t.ride.name)].join(' ').toLowerCase()]))
@@ -108,7 +108,7 @@ export function climbsPage(width: number, render: () => void, first = ''): Page 
     more.replaceChildren(...found.length > shown.length ? [h('button', { type: 'button', class: 'button quiet', click: () => { const next = found[SOME]!; pick.all = true; update(); card(next).querySelector('a')!.focus({ preventScroll: true }) } }, `Show all ${found.length}`)] : [])
   }
   const field = (label: string, id: string, ...kids: Node[]) => h('div', { class: 'climbs-field' }, id ? h('label', { for: id }, label) : h('span', {}, label), ...kids)
-  track.append(lo, hi); const page: Page = { hero: hero('ink climbs-band', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, 'Your biggest climb is ', h('a', { href: climbLink(big) }, titleOf(big)), `, ${Math.round(gain(big) * u.high).toLocaleString('en-US')} ${u.upLong} of climbing.`), state.source.own && (firstFor(roads) || roads.some(r => !r.indoor)) && h('p', { class: 'climbs-to-poster' }, h('a', { class: 'button', href: go('poster') }, 'Make a poster'))), body: [places,
+  track.append(lo, hi); const page: Page = { hero: hero('ink climbs-band', h('h1', {}, 'Climbs'), h('p', { class: 'lead' }, 'Your biggest climb is ', h('a', { href: climbLink(big) }, titleOf(big)), `, ${Math.round(gain(big) * u.high).toLocaleString('en-US')} ${u.upLong} of climbing.`), h('p', { class: 'climbs-to-poster' }, h('a', { class: 'button', href: go('any-climb') }, 'How fast would you ride Alpe d’Huez?'), state.source.own && (firstFor(roads) || roads.some(r => !r.indoor)) && h('a', { class: 'button quiet', href: go('poster') }, 'Make a poster'))), body: [places,
     h('div', { class: 'climbs-filters', role: 'group', 'aria-label': 'Filters' }, field('Search', 'climbs-search', search), h('div', { class: 'climbs-field climbs-gain' }, h('span', {}, 'Elevation gain: ', amount), track), field('Times ridden', '', often), field('Sort by', 'climbs-sort', sort)),
     top, h('div', { class: 'climbs-count' }, count, reset, gradeKey()), grid, more, note(`Climbs that took 5 minutes or longer, or that rise ${least} or more, are listed here. The lines behind each profile mark the height in ${u.upLong}. A longer climb fills more of the width, and climbs under ${smallestFrame()} all share one scale.`), ...landCredits()] }
   update(); return page
@@ -409,7 +409,7 @@ const within = (v: number[], k: number) => { const n = v.length - 1, x = v.slice
 const stretch = (c: Time['climb'], k: number, full = false) => { const u = measure(), far = c.meters / u.per; return `${(far * k / 4).toFixed(1)} to ${(far * (k + 1) / 4).toFixed(1)} ${full ? u.farLong : u.far}` }
 
 /** One attempt quarter by quarter. */
-function quarters(t: Time) {
+export function quarters(t: Pick<Time, 'climb'>) {
   const c = t.climb, d = c.detail!, n = d.secs.length - 1, power = Number.isFinite(c.watts), hr = Number.isFinite(c.hr)
   return part('Each quarter of the climb', h('table', { class: 'climbs-table' }, h('thead', {}, h('tr', {}, ...['Part', 'Gradient', 'Time', power && 'Power', hr && 'Heart rate'].filter(v => v).map(v => h('th', { scope: 'col' }, v as string)))), h('tbody', {}, ...QUARTERS.map(k => { const i = k * n / 4, j = i + n / 4
     return h('tr', {}, h('td', {}, stretch(c, k)), h('td', {}, `${(400 * (d.meters[j]! - d.meters[i]!) / c.meters).toFixed(1)}%`), h('td', {}, clock(d.secs[j]! - d.secs[i]!)), power && h('td', {}, watts(within(d.watts, k))), hr && h('td', {}, bpm(within(d.hr, k)))) }))))

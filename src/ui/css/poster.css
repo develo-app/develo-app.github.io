@@ -15,4 +15,4 @@
 .poster-swatches { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px } .poster-swatches[hidden] { display: none } .poster-swatches button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); padding: 0; cursor: pointer } .poster-swatches [aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 2px }
 .poster-more summary { font-weight: 700; min-height: 40px; display: flex; align-items: center; cursor: pointer } .poster-save { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px } .poster-side .share-to { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0 }
 @media (max-width: 860px) { .poster { grid-template-columns: minmax(0, 1fr) } .poster-wall { position: static; padding: 16px 12px 10px } .poster-stage { width: min(100%, 460px) } }
-.climbs-poster { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink) } .climbs-to-poster { margin: 12px 0 0 }
+.climbs-poster { display: inline-flex; align-items: center; text-decoration: none; color: var(--ink) } .climbs-to-poster { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 0 }

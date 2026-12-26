@@ -1,5 +1,6 @@
 // Everything kept in this browser: reading it, checking it, saving it, and moving it to and from a file. Anything damaged
 // counts as not there. The plan's own choices are read and checked in plan-choices.ts.
+import { cleanCourses, COURSES } from './courses.ts'
 import { isWork } from '../calc/durability.ts'
 import type { MeterScope } from '../calc/endurance-progress.ts'
 import type { Climb } from '../calc/climbs.ts'
@@ -130,7 +131,7 @@ export const eraseAll = () => restore({})
 export function contents(v: Kept, label: (id: string) => string | undefined): string[] {
   const s = cleanSettings(parse(v[SETTINGS] ?? null)), who = (ids: string[]) => { const known = ids.map(label).filter(x => x !== undefined), other = ids.length - known.length; return [...known, ...(other ? [`${other} other ${other === 1 ? 'rider' : 'riders'}`] : [])].join(', ') }, names = cleanNames(parse(v[NAMES] ?? null)).length, races = Object.values(cleanRaces(parse(v[RACES] ?? null))).reduce((n, m) => n + new Set(Object.keys(m).map(id => idsOf(id)[0])).size, 0)
   const power = Object.keys(s.riders).filter(k => s.riders[k]!.threshold), meter = Object.keys(s.riders).filter(k => s.riders[k]!.meter), plans = Object.keys(v).filter(k => k.startsWith(PLAN)).map(k => k.slice(PLAN.length))
-  return [power.length > 0 && `Your own FTP (${who(power)})`, meter.length > 0 && `The date of a new power meter (${who(meter)})`, plans.length > 0 && `Plan choices: your usual week, hard days, days you marked, including as sick, and the FTP saved in Zwift (${who(plans)})`, Object.keys(v).some(k => k.startsWith(REPLAYS)) && 'Climb comparisons and replay positions', races > 0 && `Your race marks on ${races} ${races === 1 ? 'ride' : 'rides'}`, names > 0 && `${names} climb ${names === 1 ? 'name' : 'names'}`, v[VIEW] !== undefined && 'The picture you chose on Rides and races', v[DEMO] !== undefined && 'The made-up rider you chose, who is shown when Develo opens', v[RIDE_LINES] !== undefined && 'The lines you chose for the ride chart', v[TOUR] !== undefined && 'That the tour was offered', APPEARANCE && s.theme !== 'system' && `The ${s.theme} appearance`, s.units !== undefined && `Your choice of ${s.units === 'miles' ? 'miles and feet' : 'kilometers and meters'}`].filter(x => x !== false)
+  return [power.length > 0 && `Your own FTP (${who(power)})`, meter.length > 0 && `The date of a new power meter (${who(meter)})`, plans.length > 0 && `Plan choices: your usual week, hard days, days you marked, including as sick, and the FTP saved in Zwift (${who(plans)})`, Object.keys(v).some(k => k.startsWith(REPLAYS)) && 'Climb comparisons and replay positions', races > 0 && `Your race marks on ${races} ${races === 1 ? 'ride' : 'rides'}`, cleanCourses(parse(v[COURSES] ?? null)).own.length > 0 && 'Your own routes under Any climb', names > 0 && `${names} climb ${names === 1 ? 'name' : 'names'}`, v[VIEW] !== undefined && 'The picture you chose on Rides and races', v[DEMO] !== undefined && 'The made-up rider you chose, who is shown when Develo opens', v[RIDE_LINES] !== undefined && 'The lines you chose for the ride chart', v[TOUR] !== undefined && 'That the tour was offered', APPEARANCE && s.theme !== 'system' && `The ${s.theme} appearance`, s.units !== undefined && `Your choice of ${s.units === 'miles' ? 'miles and feet' : 'kilometers and meters'}`].filter(x => x !== false)
 }
 
 // ---- the file ----
@@ -151,6 +152,7 @@ export function checkFile(text: string, cleanPlan: (v: unknown) => object): Chec
     if (k === 'settings') take(k, v, cleanSettings(v))
     else if (k === 'climbNames') take(k, v, cleanNames(v))
     else if (k === 'races') take(k, v, cleanRaces(v))
+    else if (k === 'courses') take(k, v, cleanCourses(v))
     else if (k === 'rideLines' && Array.isArray(v)) take(k, v, cleanLines(v))
     else if (k === 'ridesView' && (v === 'length' || v === 'intensity')) kept[VIEW] = v
     else if (k === 'demoRider' && typeof v === 'string' && isRider(v)) kept[DEMO] = v

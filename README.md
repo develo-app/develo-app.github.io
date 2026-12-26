@@ -46,6 +46,8 @@ A detected workout can match the format but have fewer repetitions. Power compar
 
 The replay also shows the steady power assessment available that morning. A separate follow-up compares the 42 days before that morning with the 42 days starting that day. It keeps the original heart rate and uses the median of daily median watts within 3 bpm on endurance rides. Each period needs at least three eligible dates. A recorded power meter change within the comparison prevents a result. This describes the training that actually happened. It cannot establish whether following the replayed plan would have improved fitness.
 
+**Any climb** answers how fast the rider would be on 17 famous climbs, or on a route from a GPX or TCX file. A virtual rider rides it in short steps with power against gravity, rolling, and air. The power is the most held in the last 90 days for as long as the ride takes, or what the FTP allows. Air resistance is fitted to the rider's own outdoor rides, and the page says how far off the model was when it was given the real power of those rides. The virtual rider can be replayed on the real terrain, against a steadier version or the rider's own best time there. The first guess for a road is kept, and shown next to the real time once the rider has been there. The rules are in `src/calc/course.ts`. The roads in `src/famous.json` come from OpenStreetMap (© OpenStreetMap contributors, under the [Open Database License](https://opendatacommons.org/licenses/odbl/)), with elevations from Terrain Tiles on AWS. `node check/make_famous.ts` makes the file again.
+
 **Your map**, from Rides and races, shows every outdoor ride in one picture. Roads ridden more often are brighter and wider. Select a road to see which rides went over it. **Watch it grow** adds the rides one by one in the order they were ridden. Towns and roads come from OpenFreeMap, for the areas on screen, after the rider allows it. The map also counts the distance on different roads. A road counts as ridden within about 55 to 110 m of a track, so that GPS errors do not make it new again.
 
 Rides that follow the same route are found from their tracks: 48 places along one ride have to lie near the other one, at about the same share of the way, with starts and lengths that agree. Such a ride has a **This route** part with its rank, every time, and power. The times leave out stops. The rules are in `src/calc/routes.ts`.
@@ -146,4 +148,4 @@ Develo runs entirely in the browser, and rides and settings are kept there. The 
 
 ## License
 
-MIT
+MIT, except for `src/famous.json`. Its roads come from OpenStreetMap and are under the Open Database License.
