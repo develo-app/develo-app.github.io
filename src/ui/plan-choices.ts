@@ -7,6 +7,7 @@ import type { RideSummary } from '../calc/evaluate.ts'
 import { intervalRide } from '../calc/interval-tags.ts'
 import { LIBRARY, minSeconds, type Physiology } from '../calc/library.ts'
 import { buildUp, levelOf, restedSince, scaleWeek, type BuildUp, type Pace, type Rested, type Target as VolumeTarget } from '../calc/buildup.ts'
+import { longRides, withLongRide } from '../calc/event-rides.ts'
 import { drift, type Drift } from '../calc/drift.ts'
 import { asPlanned, carriedGoal, isSteady } from '../calc/progression.ts'
 import { RETURN, returning, type Returning } from '../calc/returning.ts'
@@ -177,6 +178,12 @@ function plannedDays(days: Done[], rides: RideSummary[], k: Kept, today: string,
 /** Share of the shortest version of a workout that a ride must last to be taken for it. */
 const SAME_LENGTH = 0.8
 
+/** The next event the rider wants the long ride to grow for. */
+export function eventToward(k: Kept, start: number): { date: number; hours: number; priority: Priority } | null {
+  const next = Object.entries(k.marks).filter(([d, m]) => m.what === 'race' && m.build && m.hours && dayOf(d) >= start).sort(([a], [b]) => a.localeCompare(b))[0]
+  return next ? { date: dayOf(next[0]), hours: next[1].hours!, priority: next[1].priority ?? 'C' } : null
+}
+
 /** The next seven days. They start tomorrow when the rider has already ridden today. */
 export function comingWeek(k: Kept, recorded: RideSummary[] = loaded().rides, context: { today: string; ftp: number; guess?: boolean; own?: boolean; id?: string; /** A usual week worked out before. */ suggested?: ReturnType<typeof suggestWeek> } = state.source): Coming {
   const rides = withPlanned(recorded, k, context.today, context.ftp), entered = !!context.id && !!riderSettings(context.id).threshold
@@ -198,7 +205,9 @@ export function comingWeek(k: Kept, recorded: RideSummary[] = loaded().rides, co
   const former = !k.target ? 0 : Math.min(k.target.hours, away ? Math.max(ownWeek.total, levelOf(days, back!.from - back!.size - 1)) : ownWeek.total)
   const ahead = !k.target || !away ? [] : (() => { const x = returning(days, start, causes, 42)!.days, out: number[] = []; for (let w = mondayBefore(start); ; w += 7) { const v = x.filter(d => d.date >= w && d.date < w + 7); if (!v.length) return out; out.push(former * (sum(v.map(d => d.share)) + 7 - v.length) / 7) } })()
   const build = k.target ? buildUp(days, start, k.target, { skip: eased, easier: ahead }) : null
-  const lately = Math.max(0, ...rides.filter(r => !r.commute && dayOf(r.date) >= today - 30 && dayOf(r.date) < start).map(r => r.minutes / 60)), week = build ? scaleWeek(ownWeek, k.target!.hours, away ? former : build.now, away ? 0 : lately, build.pace) : ownWeek
+  const lately = Math.max(0, ...rides.filter(r => !r.commute && dayOf(r.date) >= today - 30 && dayOf(r.date) < start).map(r => r.minutes / 60)), scaled = build ? scaleWeek(ownWeek, k.target!.hours, away ? former : build.now, away ? 0 : lately, build.pace) : ownWeek
+  // The long ride grows toward one event, and not in days that are easier for another reason.
+  const toward = eventToward(k, start), long = toward && !easing.length ? longRides(days, start, toward, build?.pace) : null, week = long ? withLongRide(scaled, start, long.path.filter(p => !eased.has(p.week))) : scaled
   const race = taper(racesOf('A'), isoOf(start), 7, racesOf('B')), easier = easierWeek(days, marks, k.easier, iso, week.total, { tapering: easing.length > 0 || race.days.some(d => mondayBefore(d.date) === mondayBefore(today)), ready, presses })
   const hours = [...week.hours]
   for (let d = start; d < start + 7; d++) hours[dowOf(d)] = Math.min(hours[dowOf(d)]!, (k.minutes[isoOf(d)] ?? Infinity) / 60)

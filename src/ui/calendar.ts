@@ -12,6 +12,8 @@ import { comingWeek, workoutOn, type Coming, type Kept } from './plan-choices.ts
 import { dowName } from './plan-words.ts'
 import { fastest, loaded } from './state.ts'
 import { climbLink, resolveRoad } from './climb-links.ts'
+import { eventAhead } from './event-ahead.ts'
+import { racesToAdd, skipRace } from './calendar-sync.ts'
 import { capacity, changeEvent, moveRide, resetMoves, type CalendarChange } from './calendar-actions.ts'
 
 const dateLabel = (d: number) => `${dowName(d)}, ${day(isoOf(d))}`
@@ -34,7 +36,7 @@ function changes(before: Coming, after: Coming) {
 
 type Commit = (next: Kept, date?: number) => void
 
-export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Commit, refresh: () => void) {
+export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Commit, refresh: () => void, width = 700) {
   const { start, plan } = current
   const dates = Object.keys(k.marks).filter(d => k.marks[d]!.what === 'race' && dayOf(d) >= start).sort()
   function panel(title: string, action: string, onCancel?: () => void) {
@@ -203,14 +205,25 @@ export function calendar(host: HTMLElement, k: Kept, current: Coming, commit: Co
         p.update(resetMoves(k)); p.open()
       }), more('calendar-add', 'Add event', () => event()),
       (rides.length > 0 || dates.length > 0) && more('calendar-download', 'Download calendar', download))
-  const events = dates.length ? h('section', { class: 'calendar-events' }, h('h2', {}, 'Upcoming events'), ...dates.map(date => {
+  /** Shows what the long rides would change before anything is kept. Only one event leads them at a time. */
+  function build(date: string, on: boolean) {
+    const draft = structuredClone(k); for (const m of Object.values(draft.marks)) delete m.build
+    if (on) draft.marks[date]!.build = true
+    const p = panel(on ? `Long rides toward ${k.marks[date]!.name || 'your race'}` : 'Take the long rides out', on ? 'Put them in my plan' : 'Take them out')
+    p.update({ ok: true, kept: draft, after: comingWeek(draft) }, dayOf(date), on ? 'The longest ride of each week follows these steps until the easier days before the event.' : 'Your usual week comes back.'); p.open()
+  }
+  const found = racesToAdd(k, start).map(r => h('div', { class: 'calendar-event calendar-found' }, h('div', {}, h('b', {}, day(r.date, true)), h('span', {}, 'On your Intervals.icu calendar')), h('div', {}, h('b', {}, r.name || 'Race'), h('span', {}, [RACES[r.priority].name, r.hours && planTime(r.hours)].filter(Boolean).join(' · '))),
+    h('div', { class: 'plan-row' }, h('button', { type: 'button', class: 'button small', id: `calendar-found-${r.date}`, click: () => { const change = changeEvent(k, current, { date: r.date, name: r.name, hours: r.hours, priority: r.priority }); if (change.ok) commit(change.kept, dayOf(r.date)) } }, 'Add to plan'), more(`calendar-skip-${r.date}`, 'Not this one', () => { skipRace(r); refresh() }))))
+  const near = dates.find(d => dayOf(d) - current.today >= 14 && k.marks[d]!.hours && k.marks[d]!.priority !== 'C')
+  const events = dates.length || found.length ? h('section', { class: 'calendar-events' }, h('h2', {}, 'Upcoming events'), ...found, ...dates.flatMap(date => {
     const m = k.marks[date]!, d = dayOf(date), left = d - current.today
     const road = m.climb && resolveRoad(loaded().roads, m.climb)
-    const label = m.name || 'Race'
-    return h('div', { class: 'calendar-event' }, h('div', {}, h('b', {}, day(date, true)), h('span', {}, left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : `In ${left} days`)),
+    const label = m.name || 'Race', ahead = eventAhead(date, k, current, width, on => build(date, on))
+    return [h('div', { class: 'calendar-event' }, h('div', {}, h('b', {}, day(date, true)), h('span', {}, left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : left < 21 ? `In ${left} days` : `In ${Math.floor(left / 7)} weeks`)),
       h('div', {}, h('b', {}, label), h('span', {}, [RACES[m.priority ?? 'C'].name, m.hours && planTime(m.hours)].filter(Boolean).join(' · ')),
         road && h('a', { href: climbLink(road) }, `${road.name} · Best ${clock(fastest(road).climb.secs)}`)),
-      more(`calendar-edit-${date}`, 'Edit', () => event(date)))
+      more(`calendar-edit-${date}`, 'Edit', () => event(date))),
+      ...(ahead ? [h('details', { class: 'event-weeks', open: date === near || !!m.build }, h('summary', {}, 'The weeks before it'), ahead)] : [])]
   })) : null
   return { actions, events, event, move, bind, review }
 }

@@ -2,12 +2,12 @@
 import { dayOf, dowOf, isInterval, isoOf, type Interval, type Mark, type UsualWeek } from './plan.ts'
 
 export type Placements = Record<string, { session: Interval | 'Easy' | 'Rest'; hours: number }>
-export type EventInfo = { name?: string; climb?: string }
+export type EventInfo = { name?: string; climb?: string; /** The plan's long ride grows toward this event. */ build?: boolean }
 
 export function eventInfo(v: EventInfo): EventInfo {
   const name = typeof v.name === 'string' ? v.name.trim().slice(0, 100) : ''
   const climb = typeof v.climb === 'string' && v.climb.length <= 512 ? v.climb.trim() : ''
-  return { ...(name && { name }), ...(climb && { climb }) }
+  return { ...(name && { name }), ...(climb && { climb }), ...(v.build === true && { build: true }) }
 }
 
 export function readPlacements(value: unknown) {

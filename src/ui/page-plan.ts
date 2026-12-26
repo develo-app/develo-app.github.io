@@ -73,7 +73,7 @@ export function planPage(width: number, render: () => void, requested?: string):
       asking = 0; save(); refresh()
       const focus = document.getElementById(`calendar-edit-${date === undefined ? '' : isoOf(date)}`) ?? document.getElementById(`plan-day-${chosen || start}`)
       focus?.focus({ preventScroll: true }); focus?.scrollIntoView({ block: 'nearest' })
-    }, refresh)
+    }, refresh, width)
     if (editor) {
       const action = editor
       editor = ''

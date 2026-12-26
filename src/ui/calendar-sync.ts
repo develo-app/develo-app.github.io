@@ -1,7 +1,7 @@
 // The plan on the rider's intervals.icu calendar: what is sent, the choice to turn it on, and keeping it up to date while Develo is open.
 import { icuText } from '../calc/icu-workout.ts'
 import { dayOf, isoOf } from '../calc/plan.ts'
-import { idOf, printOf, syncCalendar, type CalendarProblem, type Entry, type Written } from '../connect/calendar.ts'
+import { idOf, printOf, syncCalendar, type CalendarProblem, type Entry, type FoundRace, type Written } from '../connect/calendar.ts'
 import { day } from '../words.ts'
 import { countStep } from './count.ts'
 import { h } from './dom.ts'
@@ -15,9 +15,9 @@ import { go } from './shared.ts'
 import { state } from './state.ts'
 
 const KEY = 'develo.calendarSync', AGAIN = 12 * 36e5, WAIT = 4000
-interface Sync { on: boolean; written: Written; /** What was wanted at the last success. */ last: string; at: number; theirs: string[]; problem: CalendarProblem | null }
-const EMPTY: Sync = { on: false, written: {}, last: '', at: 0, theirs: [], problem: null }
-function read(): Sync { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return v && typeof v === 'object' ? { ...EMPTY, ...v, written: v.written && typeof v.written === 'object' ? v.written : {}, theirs: Array.isArray(v.theirs) ? v.theirs : [] } : EMPTY } catch { return EMPTY } }
+interface Sync { on: boolean; written: Written; /** What was wanted at the last success. */ last: string; at: number; theirs: string[]; problem: CalendarProblem | null; /** Races found on the calendar, and those the rider does not want here. */ races: FoundRace[]; skipped: string[] }
+const EMPTY: Sync = { on: false, written: {}, last: '', at: 0, theirs: [], problem: null, races: [], skipped: [] }
+function read(): Sync { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return v && typeof v === 'object' ? { ...EMPTY, ...v, written: v.written && typeof v.written === 'object' ? v.written : {}, theirs: Array.isArray(v.theirs) ? v.theirs : [], races: Array.isArray(v.races) ? v.races.filter((r: any) => typeof r?.date === 'string' && 'ABC'.includes(r.priority)) : [], skipped: Array.isArray(v.skipped) ? v.skipped : [] } : EMPTY } catch { return EMPTY } }
 const save = (s: Sync) => { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* then it is sent again next time */ } }
 export const calendarOn = () => read().on
 
@@ -44,7 +44,7 @@ async function send(want: Entry[], from: string): Promise<void> {
   const work = async () => {
     const access = await calendarAccess(), done = !access ? { ok: false as const, why: 'notConnected' as const } : !access.may ? { ok: false as const, why: 'noPermission' as const } : await syncCalendar({ token: access.token, from, to: isoOf(dayOf(from) + 365), want, written: read().written })
     const now = read(); if (!now.on) return
-    if (done.ok) save({ ...now, written: done.written, last: wanted(want), at: Date.now(), theirs: done.theirs, problem: null })
+    if (done.ok) save({ ...now, written: done.written, last: wanted(want), at: Date.now(), theirs: done.theirs, problem: null, races: done.races })
     else save({ ...now, problem: done.why, at: done.why === 'noPermission' ? 0 : Date.now(), on: done.why !== 'noPermission' })
   }
   // Two open tabs take turns, so that they do not both write.
@@ -62,6 +62,13 @@ async function stop(remove: boolean, c: Coming) {
   if (access?.may) await syncCalendar({ token: access.token, from: isoOf(c.start), to: isoOf(c.start + 365), want: [], written: s.written })
   save(EMPTY); tell()
 }
+
+const nameOf = (r: FoundRace) => `${r.date} ${r.name}`
+/** Races from the rider's own calendar that the plan does not know yet. */
+export function racesToAdd(k: Kept, from: number): FoundRace[] {
+  const s = read(); return s.on && state.source.own ? s.races.filter(r => dayOf(r.date) >= from && dayOf(r.date) <= from + 365 && !k.marks[r.date] && !s.skipped.includes(nameOf(r))) : []
+}
+export const skipRace = (r: FoundRace) => { const s = read(); save({ ...s, skipped: [...s.skipped, nameOf(r)].slice(-60) }) }
 
 const clock = (at: number) => new Date(at).toLocaleString('en-US', { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { month: 'short', day: 'numeric' }), hour: 'numeric', minute: '2-digit' })
 /** One line below the week, once syncing is on or had a problem. */
@@ -84,7 +91,7 @@ export function calendarButton(host: HTMLElement, c: Coming, k: Kept): HTMLEleme
     const modal = h('dialog', { class: 'calendar-dialog', 'aria-labelledby': 'sync-heading', close: () => { modal.remove(); button.textContent = label() } }, h('h2', { id: 'sync-heading' }, 'Your plan on Intervals.icu'),
       h('p', {}, s.on ? 'Develo keeps your planned rides on your Intervals.icu calendar up to date.' : 'Develo can put your planned rides and races on your Intervals.icu calendar and keep them up to date.'),
       !s.on && h('div', { class: 'sync-list' }, h('h3', {}, 'What is sent now'), ...want.slice(0, 9).map(e => h('div', {}, h('b', {}, day(e.date)), h('span', {}, `${e.name} · ${planTime(e.secs / 3600)}${e.category === 'WORKOUT' ? '' : ` · ${RACES[e.category.slice(-1) as 'A' | 'B' | 'C'].name}`}`))), want.length > 9 && h('p', { class: 'note' }, `And ${want.length - 9} more.`)),
-      h('ul', { class: 'sync-rules' }, h('li', {}, 'Develo changes only the entries it made. Everything else on your calendar stays as it is.'), h('li', {}, 'If you move, edit, or delete one of them on Intervals.icu, Develo leaves it the way you want it.'), h('li', {}, 'Changes are sent while Develo is open in this browser.'), h('li', {}, 'Intervals.icu can pass planned workouts on to a bike computer or a training app, if you have set that up there.')),
+      h('ul', { class: 'sync-rules' }, h('li', {}, 'Develo changes only the entries it made. Everything else on your calendar stays as it is.'), h('li', {}, 'If you move, edit, or delete one of them on Intervals.icu, Develo leaves it the way you want it.'), h('li', {}, 'Bike races that you added on Intervals.icu are offered under Upcoming events.'), h('li', {}, 'Changes are sent while Develo is open in this browser.'), h('li', {}, 'Intervals.icu can pass planned workouts on to a bike computer or a training app, if you have set that up there.')),
       !own ? h('p', {}, h('b', {}, 'This rider is made up. '), 'To use this, ', h('a', { href: go('your-rides'), click: close }, 'connect your own Intervals.icu account'), '.') : !ready && h('p', {}, 'Connect your Intervals.icu account first, under ', h('a', { href: go('your-rides'), click: close }, 'Your rides'), '.'),
       ready && !s.on && h('p', { class: 'note' }, 'If Develo does not have permission for your calendar yet, Intervals.icu asks you for it first.'),
       h('div', { class: 'plan-row' }, ...(s.on ? [h('button', { type: 'button', class: 'button', id: 'sync-now', click: () => { const v = read(); save({ ...v, written: Object.fromEntries(Object.entries(v.written).filter(([, x]) => x !== 'gone')), last: '', problem: null }); close(); void send(want, isoOf(c.start)) } }, 'Send now'), quiet('sync-stop', 'Stop and leave the entries', () => { void stop(false, c); close() }), quiet('sync-remove', 'Stop and remove upcoming entries', () => { void stop(true, c); close() })]

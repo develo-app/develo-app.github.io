@@ -129,6 +129,18 @@ A rider can enter the weekly hours they want. The plan then goes there in steps.
 
 **No trial has tested a rate for this in cyclists.** In 532 new runners, a plan with steps of 10 percent a week led to about as many injuries as a standard one (20.8 and 20.3 percent) [11]. In 5,205 runners, injuries were more common when one run was much longer than the longest of the past 30 days, and the change from week to week showed no such link [12]. That is why the longest ride has its own limit. It is also not shown that trained people regain fitness faster than others gain it. The larger steps rest on what the rider has handled before, which is a judgment.
 
+### Long rides toward an event (practice)
+
+For an event of at least an hour and a half, the Plan page shows how the longest ride of each week can grow toward it. The plan follows these rides only when the rider turns that on, for one event at a time.
+
+- The ride to reach is 80 percent of the length of the event, and 5 hours at most.
+- It starts from the longest ride of the last 30 days. No step is larger than the steps of the weekly hours. With more time the steps are smaller, so that the longest ride comes in the last week.
+- It ends 14 days before an A race and 7 days before a B or C race.
+- When the steps cannot reach that length in time, the page says how far they get.
+- The longest day of the usual week changes, and the others stay. The week gets longer by the difference. In easier weeks, before a race, and after a break or being sick, the easier days come first.
+
+**No trial has tested these numbers in cyclists.** Taking the longest ride of the last 30 days as the start follows the study of 5,205 runners above [12].
+
 ### Heart rate at the same easy power (reasoned, checked in simulation)
 
 When the last three or more comparable easy rides within 14 days were all above the rider's usual heart rate at the same power, by 4 bpm on average or more, the page asks how the rider feels. For a rider whose heart rate varies more, the limit is higher. Indoor and outdoor rides are not mixed, and outdoor rides in much warmer weather are left out.

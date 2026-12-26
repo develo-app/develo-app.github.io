@@ -67,7 +67,7 @@ export interface PlannedEvent extends EventInfo { date: string; priority: Priori
 
 /** All events count as hard days, including a timed attempt on a climb. */
 export function changeEvent(k: Kept, c: Coming, event: PlannedEvent | null, previous?: string): CalendarChange {
-  const draft = structuredClone(k)
+  const draft = structuredClone(k), build = event?.build ?? (previous ? draft.marks[previous]?.build : undefined)
   if (previous && draft.marks[previous]?.what === 'race') delete draft.marks[previous]
   if (!event) return preview(draft)
   const { date, hours, priority, focus } = event, d = dayOf(date)
@@ -76,7 +76,7 @@ export function changeEvent(k: Kept, c: Coming, event: PlannedEvent | null, prev
   if (draft.marks[date] || k.tired.some(v => v.date === date)) return no('This date already has an event or a restriction. Choose a different date.')
   if (hours !== null && (!Number.isFinite(hours) || hours < LIMITS.race[0] || hours > LIMITS.race[1]))
     return no('Enter an event length between 15 minutes and 24 hours.')
-  draft.marks[date] = { what: 'race', hours, priority, ...eventInfo(event) }
+  draft.marks[date] = { what: 'race', hours, priority, ...eventInfo({ ...event, build }) }
   if (focus && event.climb) {
     draft.training.focus = focus
     draft.training.favorite = null
