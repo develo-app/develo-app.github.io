@@ -1,10 +1,37 @@
 /* Only for the welcome page. Shared rules are in ../style.css, and the headings of the pictures are those of the now page. */
-.welcome-hero { padding: 16px 0 22px }
-.welcome-hero h1 { margin-bottom: 10px }
-.welcome-hero .lead { max-width: 74ch; margin: 0 }
-.welcome-hero + .wrap.body { padding-top: 22px }
+#app:has(.alpe) { --night: #12142b }   /* the color that the land in the picture fades into, in light and dark */
+.welcome-hero { position: relative; overflow: hidden; padding: 0; isolation: isolate }
+.welcome-hero .wrap { min-height: 640px; padding-top: 20px; padding-bottom: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px }
+.welcome-hero h1 { margin-bottom: 12px; font-size: clamp(2.1rem, 4.4vw, 3.5rem) }
+.welcome-hero + .wrap.body { padding-top: 30px }
 header .brand + .header-ways { margin-left: auto }   /* where the choice of a rider is on other pages */
-.welcome-jump { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 18px } .welcome-jump .quiet { box-shadow: inset 0 0 0 2px currentColor }
+.welcome-jump { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 18px }
+.welcome-jump .button.quiet { background: #f2f4fb; color: #12142b }
+.welcome-how { margin: 12px 0 0; font-size: .9rem; opacity: .8; max-width: 60ch }
+
+/* The picture is wider than tall and keeps its shape, so the dot stays on the road. The text side fades out. */
+.alpe { position: absolute; inset: 0; z-index: -1; overflow: hidden; container-type: size }
+.alpe-land { position: absolute; top: 50%; left: 50%; width: clamp(100cqh * 2000 / 940, 100cqw, 2000px); aspect-ratio: 2000 / 940; transform: translate(-50%, -50%); -webkit-mask-image: linear-gradient(90deg, #0002 8%, #0006 30%, #000 52%); mask-image: linear-gradient(90deg, #0002 8%, #0006 30%, #000 52%) }
+.alpe img, .alpe svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+.alpe-road { fill: none; stroke: #a8873e; stroke-width: 2.8; stroke-linejoin: round }
+.alpe-done { fill: none; stroke: var(--gold); stroke-width: 3.6; stroke-linejoin: round; stroke-linecap: butt }
+.alpe-you { fill: var(--gold); stroke: #fff; stroke-width: 2.4 } .alpe-other { fill: #a8caf7; stroke: #12142b; stroke-width: 2 }
+.alpe-tag { position: absolute; transform: translate(18px, 14px); padding: 5px 11px 6px; border-radius: 9px; background: #12142be0; color: #fff; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums } .alpe-tag b { display: block; font-size: 1.12rem; font-weight: 780; font-stretch: 110% } .alpe-tag span { font-size: .8rem; opacity: .85 }
+.alpe-ask { max-width: 560px } .alpe-ask .lead { margin: 0; font-size: 1.08rem }
+.alpe-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 16px; font-size: .78rem; color: #ffffffc7 } .alpe-foot > span { text-shadow: 0 0 6px #12142b, 0 0 2px #12142b }
+.alpe-play { border: 0; border-radius: 99px; background: #12142bd9; color: #fff; font-size: .9rem; font-weight: 650; padding: 8px 16px; min-height: 40px; cursor: pointer; box-shadow: inset 0 0 0 1.5px #ffffff73 }
+.alpe-time { margin: 16px 0 0 } .alpe-time > span { display: block; font-size: .95rem; color: #ffffffd9 } .alpe-time > span:first-child { font-weight: 650; color: #fff } .alpe-time b { display: block; font-size: clamp(3.1rem, 7vw, 4.9rem); font-weight: 850; font-stretch: 114%; letter-spacing: -.03em; line-height: 1.04; white-space: nowrap; font-variant-numeric: tabular-nums }
+.alpe-whats { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; min-height: 44px } .alpe-whats button { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; border: 0; border-radius: 10px; background: #ffffff1f; color: #fff; font-size: .92rem; padding: 8px 13px; min-height: 44px; cursor: pointer; font-variant-numeric: tabular-nums } .alpe-whats b { color: #a8caf7 } .alpe-whats button[aria-pressed=true] { background: #fff; color: #12142b } .alpe-whats button[aria-pressed=true] b { color: #2850dd }
+
+/* FTP and weight, on the welcome page and under Any climb. */
+.numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; margin: 16px 0 0; max-width: 520px }
+.numbers-field label { display: block; font-weight: 650; font-size: .95rem; margin-bottom: 4px } .numbers-box { display: flex; align-items: stretch; border: 2px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink) } .numbers-box:focus-within { border-color: var(--focus) }
+.numbers-box input { flex: 1; border: 0; background: none; padding: 6px 4px 6px 12px; min-height: 44px; font-size: 1.25rem; font-weight: 740; font-variant-numeric: tabular-nums; outline: none; appearance: textfield; -moz-appearance: textfield } .numbers-box input::-webkit-inner-spin-button { display: none } .numbers-box > span { align-self: center; padding: 0 13px; font-weight: 600 } .numbers-box select { flex: none; border: 0; background-color: var(--wash); color: var(--ink); border-radius: 0 8px 8px 0; padding: 0 8px; font-weight: 600; cursor: pointer }
+.numbers-field input[type=range] { display: block; width: 100%; height: 34px; margin: 0; accent-color: var(--gold); cursor: pointer } .numbers-wrong { grid-column: 1 / -1; margin: 0; font-weight: 600 } .numbers-wrong:empty { display: none }
+.hero .numbers-box { border-color: transparent; background: #fff; color: #12142b } .hero .numbers-box:focus-within { border-color: var(--gold) } .hero .numbers-box select { background-color: #e8ebf6; color: #12142b }
+
+.welcome-own > .lead { max-width: 74ch } .welcome-own h3 { margin: 6px 0 0; font-size: 1.12rem; font-weight: 700 }
+.ways .pills { margin: 10px 0 14px } .ways-steps { margin: 0 0 14px; padding-left: 24px; max-width: 66ch } .ways-steps li { margin: 0 0 9px; padding-left: 4px } .ways-steps li::marker { font-weight: 750 } .ways-of p { max-width: 66ch } .ways-of a { overflow-wrap: anywhere } .ways-open { display: block; margin: 8px 0 4px }
 
 .welcome-pictures { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 41%); gap: 0 48px }
 .welcome-pictures section { margin-bottom: 22px }
@@ -20,14 +47,13 @@ header .brand + .header-ways { margin-left: auto }   /* where the choice of a ri
 
 .welcome-start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32%); gap: 0 48px }
 .welcome-start section { margin-bottom: 20px }
-.welcome-start h2:focus { outline: none }
 .welcome-riders > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
-.welcome-riders a { display: flex; flex-direction: column; gap: 6px; padding: 10px 18px 12px; background: var(--wash); border-radius: 14px; border-top: 6px solid var(--gold); text-decoration: none; font-size: .95rem; line-height: 1.4 }
-.welcome-riders a:hover { outline: 3px solid var(--gold) }
-.welcome-riders b { font-size: 1.25rem; font-weight: 750; font-stretch: 108%; line-height: 1.2 }
+.welcome-riders > div a { display: flex; flex-direction: column; gap: 6px; padding: 10px 18px 12px; background: var(--wash); border-radius: 14px; border-top: 6px solid var(--gold); text-decoration: none; font-size: .95rem; line-height: 1.4 }
+.welcome-riders > div a:hover { outline: 3px solid var(--gold) }
+.welcome-riders > div b { font-size: 1.25rem; font-weight: 750; font-stretch: 108%; line-height: 1.2 }
 .welcome-open { margin-top: auto; padding-top: 6px; font-weight: 700 }
 .welcome-open::after { content: '→' / ''; margin-left: 6px }
-.welcome-own dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; margin: 0; font-size: .95rem }
+.welcome-own dl { align-content: start; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; margin: 0; font-size: .95rem }
 .welcome-own dt { font-weight: 700 }
 .welcome-own dd { margin: 0; color: var(--soft) }
 .welcome-own dd a { color: var(--ink) }
@@ -37,10 +63,12 @@ header .brand + .header-ways { margin-left: auto }   /* where the choice of a ri
   .welcome-start section { margin-bottom: 34px }
 }
 @media (max-width: 700px) {
-  .welcome-hero { padding: 16px 0 20px }
+  .welcome-hero .wrap { min-height: 0; padding-top: 16px; padding-bottom: 14px; gap: 0; justify-content: flex-start }
+  /* The picture stands below the numbers and shows the part with the road. */
+  .alpe { position: relative; order: 1; inset: auto; height: 390px; margin: 10px -20px 0 } .alpe-land { left: auto; top: 0; right: -14%; width: auto; height: 100%; transform: none; -webkit-mask-image: none; mask-image: none } .alpe-ask { order: 0 } .alpe-tag.far { transform: translate(calc(-100% - 18px), 14px) } .alpe-foot { order: 2; margin-top: 10px; justify-content: flex-start }
+  .alpe::after { content: ''; position: absolute; inset: 0 0 auto; height: 34px; background: linear-gradient(#12142b, #12142b00) } .numbers { gap: 4px 16px } .alpe-you { r: 9px } .alpe-other { r: 7px } .alpe-done { stroke-width: 5 } .alpe-road { stroke-width: 4 }
   .welcome-riders > div { grid-template-columns: minmax(0, 1fr); gap: 12px }
 }
-.welcome-how { margin: 12px 0 0; font-size: .95rem; opacity: .9; max-width: 80ch }
 .news { background: var(--wash); border-radius: 14px; padding: 18px 22px; margin: 22px 0 } .news h2 { margin: 0 0 4px } .news form { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px } .news input[type=email] { flex: 1 1 240px; max-width: 380px; min-height: 46px; border: 2px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--card); color: var(--ink); font: inherit } .news .note { margin: 0 }
 .demo-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-top: 9px; padding-bottom: 9px } .demo-offer p { margin: 0 } .button.small { min-height: 40px; padding: 7px 16px; font-size: .95rem }
 .share-icon { fill: none; stroke: currentcolor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none } .share-button { display: inline-flex; align-items: center; gap: 7px } button.settings-way { border: 0; background: none; font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer; margin: 0 }
@@ -48,3 +76,5 @@ header .brand + .header-ways { margin-left: auto }   /* where the choice of a ri
 .explore-share { font: inherit; font-weight: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer }
 .settings-way .share-icon, .settings-way .share-icon path { stroke-width: 1.8 }
 @media (max-width: 1180px) { header .share-button { display: none } }
+/* Wider than the picture: both sides fade into the page. */
+@media (min-width: 2000px) { .alpe-land { -webkit-mask-image: linear-gradient(90deg, #0000, #0006 30%, #000 52%, #000 85%, #0000); mask-image: linear-gradient(90deg, #0000, #0006 30%, #000 52%, #000 85%, #0000) } }

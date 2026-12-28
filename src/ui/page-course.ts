@@ -1,5 +1,5 @@
 // "How fast would you ride it?": famous climbs and the rider's own routes, ridden by a virtual rider with the power from the rider's own rides.
-import { climbingOf, climbsOn, courseFrom, DAY, fitRider, guess, MODEL, powerCurve, rangeOf, rideCourse, wholeClimb, type Body, type Course, type Fit, type Ridden } from '../calc/course.ts'
+import { climbingOf, climbsOn, courseFrom, DAY, fitRider, guess, MODEL, powerCurve, rangeOf, rideCourse, wholeClimb, type Course, type Ridden } from '../calc/course.ts'
 import type { Climb } from '../calc/climbs.ts'
 import type { RideSummary } from '../calc/evaluate.ts'
 import { timeOver } from '../calc/routes.ts'
@@ -18,6 +18,8 @@ import { h } from './dom.ts'
 import { climbPlace, explorer, framed, gradeKey, steepest } from './draw-climb.ts'
 import { planTime } from './draw-plan.ts'
 import { clock, distance, height, watts } from './format.ts'
+import { EXAMPLE, keepNumbers, keptNumbers } from './numbers.ts'
+import { numbersForm, riderFrom, typed, type Rider } from './numbers-form.ts'
 import { quarters } from './page-climbs.ts'
 import type { Replay } from './replay-settings.ts'
 import { setRider, units } from './settings.ts'
@@ -31,13 +33,17 @@ let famous: Item[] | null = null, asked = false
 const item = (id: string, name: string, place: string, meters: number, road: readonly [number, number, number][], own: boolean): Item[] => { const course = courseFrom(name, road, meters); return course ? [{ id, name, place, course, own }] : [] }
 /** The roads come in a file of their own, which is only read for these pages. */
 function loadFamous(then: () => void) { if (asked) return; asked = true; void import('../famous.json').then(m => { famous = (m.default as unknown as Famous[]).flatMap(c => item(c.id, c.name, c.place, c.meters, c.road, false)); then() }, () => { asked = false }) }
+/** One of the famous roads, for the welcome page. Null when it could not be read. */
+export function famousCourse(id: string, then: (c: Course | null) => void) { const give = () => then(famous?.find(c => c.id === id)?.course ?? null); if (famous) return give(); void import('../famous.json').then(m => { famous ??= (m.default as unknown as Famous[]).flatMap(c => item(c.id, c.name, c.place, c.meters, c.road, false)); give() }, give) }
 const mine = () => ownCourses().flatMap(c => item(c.id, c.name, 'Your route', c.meters, c.road, true))
 
 // ---- the rider ----
-const weighed = () => riderWeight() ?? loaded().rides.find(r => r.weightKg)?.weightKg
-interface Rider { body: Body; fit: Fit; curve: (secs: number) => number; known: boolean }
+const weighed = () => riderWeight() ?? loaded().rides.find(r => r.weightKg)?.weightKg ?? keptNumbers()?.kg
+/** Whether the times are for the person at the screen: from their own rides, or from the two numbers they entered. */
+const forYou = () => state.source.own || !!typed()
 const riders = new WeakMap<Loaded, Map<string, Rider>>()
 function riderNow(): Rider {
+  const two = typed(); if (two) return riderFrom(two)
   const all = loaded(), kg = weighed(), key = String(kg); let m = riders.get(all); if (!m) riders.set(all, m = new Map())
   let r = m.get(key); if (!r) { const fit = fitRider(all.rides, state.source.today, kg ?? 75); m.set(key, r = { fit, body: { kg: kg ?? 75, kit: MODEL.kit, cda: fit.cda }, curve: powerCurve(all.rides, state.source.today, state.source.ftp), known: kg !== undefined }) }
   return r
@@ -48,7 +54,7 @@ const EFFORTS: Record<Effort, { share: number; text: string; name: string }> = {
 const isClimb = (c: Course) => { const long = c.meters.at(-1)!, rise = c.up.at(-1)! - c.up[0]!; return rise / long > .025 && climbingOf(c) < 1.35 * rise && long < 90_000 }
 const long = (secs: number) => secs >= 3600 ? clock(Math.round(secs / 60) * 60).replace(/:00$/, '') : `${Math.round(secs / 60)} min`
 /** A guess to the minute, or to ten seconds when it is short. */
-const about = (secs: number) => secs < 1500 ? clock(Math.round(secs / 10) * 10) : secs < 3600 ? `${Math.round(secs / 60)} min` : planTime(Math.round(secs / 60) / 60)
+export const about = (secs: number) => secs < 1500 ? clock(Math.round(secs / 10) * 10) : secs < 3600 ? `${Math.round(secs / 60)} min` : planTime(Math.round(secs / 60) / 60)
 
 /** The rider's own fastest time on this road, when they have been there. */
 interface Real { secs: number; ride: RideSummary; climb?: Climb; road?: Road }
@@ -73,15 +79,26 @@ const loader = (render: () => void) => { const input = h('input', { type: 'file'
 
 export function coursesPage(render: () => void): Page {
   loadFamous(render); const r = riderNow(), own = mine(), cards = (all: Item[]) => h('div', { class: 'climbs-grid' }, ...all.map(i => card(i, r)))
-  const small = !loaded().rides.some(v => v.facts)
-  return { title: 'Any climb', hero: hero('ink', h('a', { class: 'back', href: go('climbs') }, 'Climbs'), h('h1', {}, 'How fast would you ride it?'), h('p', { class: 'lead' }, state.source.own ? 'Pick a famous climb or load any route. A virtual you rides it, with the power from your own rides.' : 'Pick a famous climb. This made-up rider rides it with the power from their own rides. With your rides, it is you.')),
+  const small = !typed() && !loaded().rides.some(v => v.facts)
+  return { title: 'Any climb', hero: hero('ink', h('a', { class: 'back', href: go('climbs') }, 'Climbs'), h('h1', {}, 'How fast would you ride it?'), h('p', { class: 'lead' }, state.source.own ? 'Pick a famous climb or load any route. A virtual you rides it, with the power from your own rides.' : typed() ? 'Pick a famous climb or load any route. A virtual you rides it, with the FTP and weight you entered.' : 'Pick a famous climb. This made-up rider rides it with the power from their own rides. Enter your FTP and weight, and it is you.'), numbersPart(render)),
     body: [small && note('There are no rides with power yet, so there is nothing to work the times out from.'), h('div', { class: 'course-load' }, ...loader(render), h('span', { class: 'note' }, 'GPX or TCX, such as a race course or a tour you plan. It stays in this browser.'), problem && h('p', { role: 'alert' }, problem)),
       own.length > 0 && part('Your routes', cards(own)), part('Famous climbs', famous ? cards(famous) : note('Opening the climbs.')), note('Times are for riding as hard as you can, alone, without wind. Roads: © OpenStreetMap contributors, under the Open Database License. Elevations: Terrain Tiles on AWS.')] }
 }
+/** The two numbers, for a visitor whose rides are not here. The page is drawn again when a number stands still, so a slider is not taken from the hand. */
+function numbersPart(render: () => void) {
+  if (state.source.own) return null
+  let wait = 0; const had = typed(), form = numbersForm(had ?? EXAMPLE, n => { keepNumbers(n); clearTimeout(wait); wait = window.setTimeout(() => {
+    if (!form.isConnected) return; const on = document.activeElement, id = on?.closest('.numbers-field')?.querySelector('input')?.id, slides = on instanceof HTMLInputElement && on.type === 'range'
+    if (id) focused = { id, slides }; render(); refocus()
+  }, 450) }); return h('div', { class: 'numbers-part' }, form)
+}
+let focused: { id: string; slides: boolean } | null = null
+function refocus() { if (!focused) return; const box = document.getElementById(focused.id); (focused.slides ? box?.closest('.numbers-field')?.querySelector<HTMLElement>('input[type=range]') : box)?.focus({ preventScroll: true }); focused = null }
+
 function card(i: Item, r: Rider) {
   const g = guess(i.course, r.curve, r.body, 1, r.fit.home), whole = wholeClimb(i.course, g), ok = g.power > 0
   return h('article', { class: 'climbs-card course-card' }, framed(whole), h('div', { class: 'climbs-text' }, h('div', { class: 'climbs-name' }, h('a', { class: 'climbs-link', href: go(`any-climb/${i.id}`) }, i.name), h('span', {}, i.place)),
-    h('div', { class: 'course-time' }, h('b', {}, ok ? about(g.time) : 'Unknown'), h('span', {}, state.source.own ? 'for you now' : 'for this rider')),
+    h('div', { class: 'course-time' }, h('b', {}, ok ? about(g.time) : 'Unknown'), h('span', {}, state.source.own ? 'for you now' : forYou() ? 'for you' : 'for this rider')),
     h('div', { class: 'climbs-facts' }, ...[[distance(whole.meters), 'long'], [height(whole.gain), 'climbing'], [`${(100 * whole.gain / whole.meters).toFixed(1)}%`, 'average']].map(([v, k]) => h('span', {}, h('b', {}, v!), k!)))))
 }
 
@@ -91,7 +108,7 @@ export function coursePage(id: string, width: number, render: () => void): Page 
   if (!i) return { hero: hero('ink', back, h('h1', {}, famous || id.startsWith('my-') ? 'Route not found' : 'Opening the climb'), famous && h('p', { class: 'lead' }, 'Routes that you load stay in the browser where you loaded them.')), body: [] }
   if (shown !== id) { shown = id; effort = 'full'; rival = 'steady'; part3d = -1; at = 0 }
   const c = i.course, r = riderNow(), one = isClimb(c), ride = (e: Effort) => guess(c, r.curve, r.body, EFFORTS[e].share, r.fit.home), g = ride(effort), hard = effort === 'full' ? g : ride('full'), whole = wholeClimb(c, g), real = realTime(i, one ? whole : null), today = state.source.today
-  const meters = c.meters.at(-1)!, climbing = climbingOf(c), top = Math.max(...c.up), [lo, hi] = rangeOf(g.time, r.fit), you = state.source.own ? 'you' : 'this rider'
+  const meters = c.meters.at(-1)!, climbing = climbingOf(c), top = Math.max(...c.up), [lo, hi] = rangeOf(g.time, r.fit), you = forYou() ? 'you' : 'this rider'
   if (rival === effort) rival = effort === 'steady' ? 'full' : 'steady'; if (rival === 'real' && !real?.climb) rival = 'steady'
 
   // ---- the answer ----
@@ -101,7 +118,7 @@ export function coursePage(id: string, width: number, render: () => void): Page 
   const answer = h('div', { class: 'course-answer' }, h('div', { class: 'course-big' }, h('span', {}, `${you === 'you' ? 'You' : 'This rider'}, ${EFFORTS[effort].text.charAt(0).toLowerCase()}${EFFORTS[effort].text.slice(1)}`), h('b', {}, about(g.time)), h('span', {}, `Likely between ${about(lo)} and ${about(hi)}`)),
     h('div', { class: 'course-choices' }, pills<Effort>('How hard', effort, Object.entries(EFFORTS).map(([k, v]): [Effort, string] => [k as Effort, v.text]), k => { effort = k; at = 0; render() }),
       h('div', { class: 'course-power' }, h('span', {}, h('b', {}, watts(g.average)), 'average power'), h('span', {}, h('b', {}, `${(g.average / kg).toFixed(1)} W/kg`), 'for the weight'), h('span', {}, h('b', {}, height(climbing / g.time * 3600)), 'climbed an hour')),
-      h('label', { class: 'course-weight' }, `${you === 'you' ? 'Your' : 'Their'} weight in ${pounds ? 'pounds' : 'kg'}`, weight, wrong), !r.known && h('p', { class: 'note' }, 'Your rides came without your weight. Uphill it matters as much as power, so enter it for a useful time.')))
+      state.source.own && h('label', { class: 'course-weight' }, `Your weight in ${pounds ? 'pounds' : 'kg'}`, weight, wrong), !r.known && h('p', { class: 'note' }, 'Your rides came without your weight. Uphill it matters as much as power, so enter it for a useful time.')))
   // ---- told against what happened ----
   const checks: HTMLElement[] = []
   if (real) {
@@ -111,12 +128,12 @@ export function coursePage(id: string, width: number, render: () => void): Page 
 
   // ---- the ride, on the land ----
   const climbs = one ? [] : climbsOn(c, g); if (part3d < 0 || part3d >= climbs.length) part3d = Math.max(0, climbs.findIndex(v => v.gain === Math.max(...climbs.map(x => x.gain))))
-  const road = one ? whole : climbs[part3d], body: Page['body'] = [answer, checks.length > 0 && h('div', { class: 'course-check' }, ...checks)]
+  const road = one ? whole : climbs[part3d], body: Page['body'] = [numbersPart(render), answer, checks.length > 0 && h('div', { class: 'course-check' }, ...checks)]
   const stops: (() => void)[] = []
   if (!one) body.push(courseChart(c, g, climbs, width), climbs.length > 0 && coursePart(`${plural(climbs.length, 'climb')} on the way`, table(['Climb', 'From the start', 'Length', 'Climbing', 'Time', 'Power', 'Reached after'], climbs.map((v, k) => [h('button', { type: 'button', class: 'more', 'aria-pressed': String(k === part3d), click: () => { part3d = k; at = 0; render(); document.querySelector('.course-ride')?.scrollIntoView({ block: 'start' }) } }, `Climb ${k + 1}`), distance(c.meters[v.start]!), distance(v.meters), height(v.gain), clock(v.secs), watts(v.watts), long(g.secs[v.end]!)]))))
   if (road?.detail && road.detail.road.length > 1) {
     const other = (e: Effort) => { const x = ride(e); return one ? wholeClimb(c, x) : climbsOn(c, x)[part3d] }, against = rival === 'real' ? real?.climb : rival === 'none' ? undefined : other(rival as Effort)
-    const runs: Played[] = [{ climb: road, name: state.source.own ? 'You' : 'Now', css: 'easy' }, ...(against?.detail ? [{ climb: against, name: rival === 'real' ? 'Your best' : EFFORTS[rival as Effort].name, css: 'gold' as const }] : [])]
+    const runs: Played[] = [{ climb: road, name: forYou() ? 'You' : 'Now', css: 'easy' }, ...(against?.detail ? [{ climb: against, name: rival === 'real' ? 'Your best' : EFFORTS[rival as Effort].name, css: 'gold' as const }] : [])]
     const place = climbPlace(at), play = player(runs, at, { id: `${id} ${effort} ${rival} ${part3d} ${kg}`, speed: 1, resume: false }); let own = true
     stops.push(place.listen(v => { if (!own) play.seek(v) })); play.tell = v => { own = true; place.set(v); own = false; at = v }; play.tell(play.place); place.moving = () => play.playing
     const picture = h('div', { class: 'climbs-picture' }), replay: Replay = { road: id, a: '', b: '', at: null, view, terrain: true, overlay: 'gap', speed: 1, large: big }; let close = () => {}, plain = false
@@ -133,8 +150,8 @@ export function coursePage(id: string, width: number, render: () => void): Page 
     watchGone(picture, () => { close(); stops.forEach(s => s()) })
   }
   body.push(h('div', { class: 'plan-row' }, shareLink(i, g.time), i.own && h('button', { type: 'button', class: 'more', click: () => { removeCourse(id); location.hash = '#/any-climb' } }, 'Remove this route')),
-    h('details', { class: 'course-how' }, h('summary', {}, 'How this is worked out, and how far off it can be'), h('p', {}, `The model rides the road in short steps. In each one your power works against gravity, rolling, and air. You push a little more uphill and less downhill, as good riders do. The power is the most you have held in the last 90 days for that long, or what your FTP of ${watts(state.source.ftp)} allows, and it falls as the ride gets longer.`),
-      h('p', {}, r.fit.own ? `Your air resistance comes from your own outdoor rides. On ${plural(r.fit.rides, 'ride')} from the last year, the model was given your real power and had to find the time. Half of the times were within ${(100 * r.fit.error).toFixed(1)}%.` : 'There are too few outdoor rides with power and GPS to fit your air resistance, so a typical value is used. The range is wider for that reason.', ` The range above also allows ${Math.round(100 * DAY)}% for good and bad days.`),
+    h('details', { class: 'course-how' }, h('summary', {}, 'How this is worked out, and how far off it can be'), h('p', {}, `The model rides the road in short steps. In each one your power works against gravity, rolling, and air. You push a little more uphill and less downhill, as good riders do. ${typed() ? `The power comes from the FTP of ${watts(typed()!.watts)} you entered` : `The power is the most you have held in the last 90 days for that long, or what your FTP of ${watts(state.source.ftp)} allows`}, and it falls as the ride gets longer.`),
+      h('p', {}, r.fit.own ? `Your air resistance comes from your own outdoor rides. On ${plural(r.fit.rides, 'ride')} from the last year, the model was given your real power and had to find the time. Half of the times were within ${(100 * r.fit.error).toFixed(1)}%.` : typed() ? 'Without your rides, a typical air resistance is used. With them, it is fitted to you, and the range is usually narrower.' : 'There are too few outdoor rides with power and GPS to fit your air resistance, so a typical value is used. The range is wider for that reason.', ` The range above also allows ${Math.round(100 * DAY)}% for good and bad days.`),
       h('p', {}, `Thin air costs power: 6.3% for every 1,000 m in a study of eight trained athletes in a pressure chamber (`, h('a', { href: 'https://doi.org/10.1007/s00421-005-0081-9', rel: 'noopener' }, 'Wehrlin and Hallén'), `). The bike, clothes, and bottles count as ${MODEL.kit} kg. Wind, drafting, corners, heat, and stops are left out, and so are hours in the saddle before the climb.`)),
     !i.own && note('Road: © OpenStreetMap contributors, under the Open Database License. Elevations: Terrain Tiles on AWS.'))
   return { hero: hero('ink climbs-band climbs-one', h('p', { class: 'climbs-where' }, back, h('span', {}, i.place)), h('div', { class: 'climbs-head' }, h('div', { class: 'climbs-title' }, h('h1', { class: i.name.length > 32 ? 'climbs-long' : '' }, i.name)), figures([distance(meters), 'long'], [height(climbing), 'climbing'], ...(one ? [[`${(100 * climbing / meters).toFixed(1)}%`, 'average'], [`${Math.round(steepest(whole))}%`, 'steepest']] as [string, string][] : []), [height(top), 'highest point']))), body }
@@ -149,7 +166,7 @@ function watchGone(el: HTMLElement, end: () => void) { let seen = false; const l
 function shareLink(i: Item, secs: number) {
   if (i.own) return null
   const button = h('button', { type: 'button', class: 'button', click: async () => {
-    const url = `https://develo-app.github.io/#/any-climb/${i.id}`, text = state.source.own ? `Develo thinks I would ride up ${i.name} in about ${about(secs)}. How fast would you be?` : `How fast would you ride up ${i.name}?`; countStep('course link')
+    const url = `https://develo-app.github.io/#/any-climb/${i.id}`, text = forYou() ? `Develo thinks I would ride up ${i.name} in about ${about(secs)}. How fast would you be?` : `How fast would you ride up ${i.name}?`; countStep('course link')
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); button.textContent = 'Copied. Paste it anywhere.' } } catch { /* the rider closed the window, or the browser does not allow it */ }
   } }, 'Challenge a friend'); return button
 }

@@ -10,6 +10,7 @@ import type { Reading } from './read-rides.ts'
 import { isWatts, riderSettings, WATTS } from './settings.ts'
 import { figures, go, hero, note, plural, type Kid, type Page } from './shared.ts'
 import { choose, sources, state } from './state.ts'
+import { ways } from './ways.ts'
 
 const away = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text)
 const button = (text: string, click: () => void, css = 'button quiet') => h('button', { type: 'button', class: css, click }, text)
@@ -102,7 +103,7 @@ function resultOf(r: Reading): Kid[] {
 }
 let asked = false
 /** Opens the files, and then asks the browser once in this visit to keep the rides. */
-function take(files: File[]) { void addFiles(files).then(askOnce) }
+export function take(files: File[]) { void addFiles(files).then(askOnce) }
 function askOnce() { if (asked || !own.kept.length) return; asked = true; void askToKeep().then(a => keptSafely(a === 'yes')) }
 
 /** Every file in what was dropped, with the folders in it. The entries have to be taken before the first wait. */
@@ -126,12 +127,7 @@ function dropping(box: HTMLElement) {
   return () => control.abort()
 }
 
-function manyFiles() {
-  return h('section', {}, h('h2', {}, 'Where to find many files'), h('dl', { class: 'own-many' },
-    h('dt', {}, 'Garmin Connect'), h('dd', {}, 'Request an export of your data on ', away('https://www.garmin.com/en-US/account/datamanagement/', 'Garmin’s data management page'), ', then open the zip file here as it is.'),
-    h('dt', {}, 'Strava'), h('dd', {}, 'On the Strava website, open Settings, then My Account. Select Get Started under “Download your account,” then Request download. The email with the link can take a few hours. ', away('https://support.strava.com/hc/en-us/articles/216918437-Exporting-your-Data-and-Bulk-Export', 'Strava help')),
-    h('dt', {}, 'Zwift'), h('dd', {}, 'Open the Activities folder. On a Mac it is in Documents, Zwift. On a PC it is in AppData, Local, Zwift, with rides from before February 2026 in Documents, Zwift. ', away('https://support.zwift.com/en_us/locating-your-activity-log-and-workout-files-BykKO63fr', 'Zwift help'))))
-}
+const manyFiles = () => h('section', { class: 'own-many' }, h('h2', {}, 'Where your rides are now'), ways())
 
 // ---- intervals.icu ----
 const clockOf = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })

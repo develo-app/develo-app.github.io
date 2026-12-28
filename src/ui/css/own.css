@@ -29,10 +29,9 @@
 .own-result:not(:empty) { margin-top: 18px } .own-result h3 { font-size: 1.12rem; font-weight: 750 } .own ul { margin: 4px 0 14px; padding-left: 20px; max-width: 68ch } .own li { margin: 3px 0; overflow-wrap: anywhere } .own-failed { font-weight: 600 }
 .own details { margin: 8px 0 } .own details ul { max-height: 280px; overflow-y: auto; font-size: .92rem }
 .own-now { font-size: 1.08rem } .own-account .own-buttons { margin-bottom: 14px } .own-said:empty { display: none } .own-said { margin-top: 12px; font-weight: 600 } .own .button[aria-disabled=true] { opacity: .5; cursor: default }
-.own-many { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; margin: 0 } .own-many dt { font-weight: 700 } .own-many dd { margin: 0; max-width: 62ch }
 .own-kept .figures { margin: 4px 0 8px } .own-month { fill: var(--easy) } .own-month-line { fill: none; stroke: var(--line); stroke-width: 1.5 } .own-months { margin-bottom: 14px } .own-erase { margin-top: 14px }
 @media (hover: none) { .own-mouse { display: none !important } }
 @media (max-width: 900px) { .own-ways, .own-rest { grid-template-columns: minmax(0, 1fr) } }
-@media (max-width: 480px) { .own-many { grid-template-columns: minmax(0, 1fr); gap: 2px } .own-many dd { margin-bottom: 12px } .own-buttons .button { flex: 1 1 auto; text-align: center } }
+@media (max-width: 480px) { .own-buttons .button { flex: 1 1 auto; text-align: center } }
 
 .welcome-ways { display: flex; flex-wrap: wrap; gap: 10px 12px; margin: 0 0 16px }

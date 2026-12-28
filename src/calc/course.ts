@@ -68,6 +68,14 @@ export function guess(c: Course, curve: (secs: number) => number, b: Body, share
   return { ...out!, power }
 }
 
+/** How far up the road a rider is after so many seconds, as a share of it. */
+export function shareAt(c: Course, r: Ridden, secs: number): number {
+  let lo = 0, hi = r.secs.length - 1; if (secs >= r.secs[hi]!) return 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.secs[m]! <= secs) lo = m; else hi = m }
+  return (c.meters[lo]! + (c.meters[hi]! - c.meters[lo]!) * (secs - r.secs[lo]!) / Math.max(1e-6, r.secs[hi]! - r.secs[lo]!)) / c.meters.at(-1)!
+}
+/** Seconds until a rider is at a share of the road. Two riders have the same steps, so the difference is the gap between them there. */
+export function secsAt(r: Ridden, share: number): number { const at = Math.min(1, Math.max(0, share)) * (r.secs.length - 1), i = Math.min(r.secs.length - 2, Math.floor(at)); return r.secs[i]! + (r.secs[i + 1]! - r.secs[i]!) * (at - i) }
+
 // ---- the rider's own rides as a test ----
 export interface Fit { cda: number; /** Rides it comes from. */ rides: number; /** How far the model is off on half of these rides, as a share of the time. */ error: number; own: boolean; /** The height the rider usually rides at. */ home: number }
 interface Read { d: number[]; g: number[]; up: number[]; w: number[]; dt: number; secs: number; low: number }

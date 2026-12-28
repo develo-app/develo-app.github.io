@@ -44,6 +44,7 @@ import { applyTheme } from './settings.ts'
 import { resolveRoad } from './climb-links.ts'
 import { connectButton } from './connect-button.ts'
 import { countPage } from './count.ts'
+import { typed } from './numbers-form.ts'
 import { videoPage } from './page-video.ts'
 import { share, shareButton } from './share.ts'
 import { startTour, stopTour, tourHasFocus, tourKnows, tourOn } from './tour.ts'
@@ -150,7 +151,7 @@ function readFirst(page: string) {
 
 function footerFor(page: string) {
   const p = state.source, about = page === 'welcome' || page === 'video' ? 'The riders on this page and their rides are made up.' : page === 'your-rides' ? 'Your rides are kept in this browser and are not sent to Develo.'
-    : !p.own ? `This rider and their rides are made up. ${p.about}` : own.shown.length ? `Your rides are kept in this browser and are not sent to Develo. ${p.about}` : `These rides were read from files on this computer. ${p.about}`
+    : forNumbers(page) ? 'The FTP and weight you entered are kept in this browser and are not sent to Develo.' : !p.own ? `This rider and their rides are made up. ${p.about}` : own.shown.length ? `Your rides are kept in this browser and are not sent to Develo. ${p.about}` : `These rides were read from files on this computer. ${p.about}`
   return h('footer', {}, h('div', { class: 'wrap' }, h('p', {}, about), h('p', {}, 'This is not medical advice. Develo is not affiliated with or endorsed by intervals.icu, Garmin, Strava or Zwift. ', h('a', { href: '#/welcome' }, 'About Develo'), ' · ', h('button', { type: 'button', class: 'tour-link', click: startTour }, 'Tour'), ' · ', h('a', { href: '#/video' }, 'Help and video'), ' · ', h('button', { type: 'button', class: 'tour-link', click: share }, 'Share'), ' · ', h('a', { href: './privacy.html' }, 'Privacy'))))
 }
 
@@ -168,9 +169,13 @@ function ownLines(page: string, part: string): Kid[] {
 /** One thin line while a made-up rider is on screen. The welcome page and Your rides say it themselves. */
 function demoLines(page: string): Kid[] {
   if (state.source.own || page === 'welcome' || page === 'your-rides' || page === 'video') return []
+  if (forNumbers(page)) return [h('p', { class: 'wrap' }, 'These times come from the FTP and weight you entered. ', h('a', { href: go(sources[0]!.own ? 'now' : 'welcome') }, sources[0]!.own ? 'Show your rides' : 'Use your real rides'))]
   const l = demoLine(first), go2 = connectButton('button small'); if (l.offer && go2) return [h('div', { class: 'wrap demo-offer' }, h('p', {}, l.text, ' ', h('span', {}, 'See your own rides here.')), go2, h('a', { href: '#/your-rides' }, 'Or open ride files'))]
   const has = sources[0]!.own; return [h('p', { class: 'wrap' }, ...withLink(demoLine(first), has ? { click: (e: Event) => { e.preventDefault(); install(); showRider(sources[0]!) } } : {}))]
 }
+
+/** A page whose times come from the two numbers of a visitor, and not from the made-up rider. */
+const forNumbers = (page: string) => page === 'any-climb' && !!typed()
 
 /** The page on screen, and its part, such as the steady rides of Fitness progress. */
 let shownPage = '', shownPart = ''
@@ -204,10 +209,10 @@ function draw(navigating: boolean) {
     const demo = sources.find(v => !v.own && plain(id).startsWith(v.id + '-'))
     if (demo && demo !== state.source) choose(demo)
   }
-  if (page !== 'welcome' && page !== 'your-rides' && page !== 'video' && unread(state.source)) return readFirst(page)
+  if (page !== 'welcome' && page !== 'your-rides' && page !== 'video' && !forNumbers(page) && unread(state.source)) return readFirst(page)
   toRead = null; if (navigating) closeHelp()
   const width = Math.max(270, Math.min(app.clientWidth, 1360) - 40), here = page === 'replay' ? 'plan' : page === 'ride' || page === 'map' || page === 'route' ? 'rides' : page === 'climb' || page === 'poster' || page === 'any-climb' ? 'climbs' : page
-  const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width) : page === 'video' ? videoPage() : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(idsOf(plain(id))[0]!, width, render, a === 'profile' ? b : undefined) : page === 'poster' ? posterPage(plain(id), plain(a)) : page === 'climb' ? linkedClimb(width, id, a, b) : navigating && page === 'climbs' && id ? climbsPage(width, render, id) : page === 'map' ? mapPage(width, render) : page === 'route' ? routePage(plain(id), width) : page === 'any-climb' ? id ? coursePage(plain(id), width, render) : coursesPage(render) : page === 'settings' ? settingsPage() : found[2](width)
+  const found = PAGES.find(v => v[0] === page) ?? PAGES[0]!, view = page === 'welcome' ? welcomePage(width, plain(id)) : page === 'video' ? videoPage() : page === 'your-rides' ? ownPage(width) : page === 'replay' ? historyPage(width, id) : navigating && page === 'plan' ? planPage(width, render, id) : page === 'ride' ? ridePage(idsOf(plain(id))[0]!, width, render, a === 'profile' ? b : undefined) : page === 'poster' ? posterPage(plain(id), plain(a)) : page === 'climb' ? linkedClimb(width, id, a, b) : navigating && page === 'climbs' && id ? climbsPage(width, render, id) : page === 'map' ? mapPage(width, render) : page === 'route' ? routePage(plain(id), width) : page === 'any-climb' ? id ? coursePage(plain(id), width, render) : coursesPage(render) : page === 'settings' ? settingsPage() : found[2](width)
   document.title = `${view.title ?? view.hero.querySelector('h1')!.textContent} | Develo`
   shownPage = page; shownPart = id; countPage(page, state.source.own)
   const menu = navigation(here), about = !['welcome', 'your-rides', 'settings', 'ride', 'video'].includes(page) && state.source.own && own.shown.length > 0
