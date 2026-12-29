@@ -1,8 +1,8 @@
 /* Only for the poster page. Shared rules are in ../style.css. */
 .poster-hero { padding: 10px 0 12px } .poster-hero h1 { margin: 0 }
 .poster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 28px; align-items: start }
-.poster-wall { position: sticky; top: 14px; display: grid; justify-items: center; gap: 10px; background: linear-gradient(#e4e0d8, #cfcac0); border-radius: 14px; padding: 26px 20px 12px } .poster-tip { margin: 0; color: #55524a }
-.poster-stage { display: block; --sheet: .75; width: min(100%, calc((100dvh - 262px) * var(--sheet))); aspect-ratio: var(--sheet); box-shadow: 0 1px 2px #0003, 0 18px 40px #0004; cursor: grab; touch-action: none; background: #faf7f0 } .poster-stage:active { cursor: grabbing } .poster-wall.waiting .poster-stage { opacity: .6; cursor: progress }
+.poster-wall { position: sticky; top: 14px; display: grid; justify-items: center; gap: 10px; background: linear-gradient(#e4e0d8, #cfcac0); border-radius: 14px; padding: 26px 20px 12px } .poster-tip { margin: 0; color: #55524a; text-align: center }
+.poster-stage { display: block; --sheet: .75; width: min(100%, calc((100dvh - 284px) * var(--sheet))); aspect-ratio: var(--sheet); box-shadow: 0 1px 2px #0003, 0 18px 40px #0004; cursor: grab; touch-action: none; background: #faf7f0 } .poster-stage:active { cursor: grabbing } .poster-wall.waiting .poster-stage { opacity: .6; cursor: progress }
 .poster-said { margin: 12px 0 0; min-height: 1.5em; font-weight: 600 } .poster-box:has(.waiting) .poster-said { position: sticky; bottom: 12px }
 .poster-side { display: flex; flex-direction: column; gap: 22px } .poster-side section { margin: 0 } .poster-side h2 { font-size: 1.05rem; margin: 0 0 8px }
 .poster-pick { display: grid; gap: 10px } .poster-pick label, .poster-field { display: grid; gap: 4px; font-size: .9rem; font-weight: 650; color: var(--soft) } .poster-field { grid-template-columns: 74px 1fr; align-items: center; gap: 10px; margin-top: 8px }
