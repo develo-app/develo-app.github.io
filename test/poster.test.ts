@@ -10,6 +10,7 @@ import { even, mend, snap, sunAt, tiff } from '../src/ui/poster/land.ts'
 import { along as waysOn, areaOf } from '../src/ui/poster/map.ts'
 import { Scene, swung, type View } from '../src/ui/poster/scene.ts'
 import { postersAllowed, setPosters } from '../src/ui/settings.ts'
+import { artOf, dotsOf, inUnit, measureOf, postOf, shapeOf, turned, within, wrongSize, type Paper } from '../src/ui/poster/size.ts'
 import { along, canPoster, firstFor, inFrance, lineOf, scaled, type Time } from '../src/ui/poster/ride.ts'
 
 const road = (lat: number, lng: number, n = 61) => Array.from({ length: n }, (_, i): [number, number, number] => [lat + i * 1e-4, lng, i * 2])
@@ -80,4 +81,24 @@ test('short hills are found from the way of the ride, and every time up one coun
   const rides = [hillRide('c', '2026-07-03', 320), hillRide('b', '2026-07-02', 300), hillRide('a', '2026-07-01', 280), hillRide('z', '2026-06-01', 200, -93.5)]; assert.ok(rides.every(r => r.climbs.length === 1 && !r.climbs[0]!.detail))
   const all = hillsOf(rides); assert.deepEqual(all.map(r => r.times.length), [3, 1]); const best = all[0]!; assert.ok(canPoster(best)); assert.equal(best.id, best.times.at(-1)!.id); assert.deepEqual(best.times.map(t => Math.round(t.climb.watts)), [320, 300, 280]); assert.ok(Math.abs(best.climb.detail!.road[0]![0] - 44.9 - 1500 / 111195) < .0012)
   assert.ok(best.times.every(t => t.climb.detail!.secs.every((s, i, v) => !i || s >= v[i - 1]!))); assert.deepEqual(hillsOf(rides.map(r => ({ ...r, indoor: true }))), [])
+})
+const sheetOf = (w: number, t: number, unit: Paper['unit'] = 'in'): Paper => ({ w, t, unit, own: true })
+test('a poster turned on its side keeps its paper and the size of its letters', () => {
+  const p = sheetOf(18, 24), w = turned(p, true); assert.deepEqual([w.w, w.t], [24, 18]); assert.equal(turned(w, true), w); assert.deepEqual(turned(w, false), p); const square = sheetOf(20, 20); assert.equal(turned(square, true), square)
+  assert.ok(Math.abs(measureOf(5400, 7200) - 5400) < 1e-6); assert.ok(Math.abs(measureOf(7200, 5400) - 5400) < 1e-6); assert.equal(measureOf(1000, 3000), 1000)
+})
+test('the picture stays on the sheet and keeps most of it, in every shape', () => {
+  for (const [w, t] of [[5, 5], [18, 24], [24, 18], [12, 36], [36, 12], [48, 40]] as const) for (const l of ['above', 'below', 'none'] as const) { const W = w * 100, H = t * 100, a = artOf(l, W, H); assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H, `${w} by ${t} ${l}`); assert.ok(a.w * a.h > .55 * W * H, `${w} by ${t} ${l}`) }
+  assert.deepEqual(artOf('below', 5400, 7200), { x: 324, y: 324, w: 4752, h: 5299 })
+})
+test('files for print have 300 dots per inch, and fewer on sheets too large for a browser', () => {
+  assert.deepEqual(dotsOf(sheetOf(18, 24)), { px: [5400, 7200], inches: [18, 24], per: 300 }); assert.deepEqual(dotsOf(sheetOf(36, 24)).px, [10800, 7200]); const cm = dotsOf(sheetOf(50, 70, 'cm')); assert.equal(cm.per, 300); assert.ok(Math.abs(cm.inches[0] - 19.685) < .001)
+  for (const s of [sheetOf(48, 48), sheetOf(16, 48), sheetOf(120, 120, 'cm')]) { const { px, per } = dotsOf(s); assert.ok(px[0] * px[1] < 8.1e7, `${px}`); assert.ok(Math.max(...px) < 16384 && per >= 180, `${px} ${per}`) }
+})
+test('a size that cannot be drawn is turned down with a reason, and units change without moving out of range', () => {
+  assert.equal(wrongSize(18, 24, 'in'), ''); assert.equal(wrongSize(12, 36, 'in'), ''); assert.match(wrongSize(12, 37, 'in'), /3 times/); for (const v of [NaN, 0, 4, 49, Infinity]) assert.match(wrongSize(v, 24, 'in'), /5 to 48 inches/); assert.match(wrongSize(4, 24, 'cm'), /13 to 120 centimeters/)
+  for (const [w, t] of [[5, 5], [48, 48], [18, 24], [16, 48]] as const) { const c = inUnit(sheetOf(w, t), 'cm'), back = inUnit(c, 'in'); assert.equal(wrongSize(c.w, c.t, 'cm'), '', `${w} by ${t}`); assert.equal(wrongSize(back.w, back.t, 'in'), ''); assert.ok(Math.abs(back.w - w) < .8 && Math.abs(back.t - t) < .8) }
+})
+test('pictures for posts have the shape of the poster, as far as Instagram takes it', () => {
+  assert.deepEqual(postOf(sheetOf(18, 24)), [1080, 1350]); assert.deepEqual(postOf(sheetOf(24, 18)), [1350, 1013]); assert.deepEqual(postOf(sheetOf(36, 12)), [1350, 707]); assert.deepEqual(within(shapeOf(sheetOf(18, 24)), 900, 1250), [900, 1200]); assert.deepEqual(within(3, 900, 1250), [900, 300])
 })
