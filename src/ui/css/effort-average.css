@@ -1,0 +1,58 @@
+/* Selection coordinates belong to the underlying plot. Keep strokes in screen
+   pixels even on the replay, which has an independently scaled vertical axis. */
+.average-layer { pointer-events: none }
+.average-layer line { vector-effect: non-scaling-stroke; stroke-linecap: round }
+.average-wash { fill: var(--easy); opacity: .075 }
+.average-edge { stroke: var(--ink); stroke-width: 1; opacity: .46 }
+.average-grip { stroke: var(--ink); stroke-width: 5 }
+.average-dash, .average-key { --tone: var(--ink) }
+.average-dash.gold, .average-key.gold { --tone: var(--gold-line) }
+.average-dash.easy, .average-key.easy, .average-dash.power, .average-key.power { --tone: var(--easy) }
+.average-dash.hr, .average-key.hr { --tone: var(--race) }
+.average-rim, .average-dash { stroke-dasharray: 5 11 }
+.average-rim { stroke: var(--page); stroke-width: 5; opacity: .88 }
+.average-dash { stroke: var(--tone); stroke-width: 2.5 }
+.average-controls .average-key { width: 21px; height: 3px; flex: none;
+  background: repeating-linear-gradient(to right, var(--tone) 0 5px, transparent 5px 8px) }
+.average-controls { margin: 10px 0; container-type: inline-size; font-size: .84rem; line-height: 1.3;
+  color: var(--ink); font-variant-numeric: tabular-nums }
+.average-controls [hidden], .average-controls small:empty { display: none }
+.average-tools, .average-output, .average-row, .average-metric { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.average-tools > b { margin-right: 5px }
+.average-tools button { cursor: pointer; background: var(--page); color: var(--ink); font-size: inherit; font-weight: 600;
+  border: 1px solid var(--line); padding: 6px 12px; border-radius: 20px; min-height: 35px; white-space: nowrap }
+.average-tools button:hover { border-color: var(--ink) }
+.average-tools button[aria-pressed=true] { color: var(--page); background: var(--ink); border-color: var(--ink) }
+.average-tools button.average-reset { border-color: transparent; color: var(--soft); background: transparent; text-decoration: underline; text-underline-offset: 3px }
+.average-output { gap: 6px 19px; margin-top: 7px; padding: 10px 13px; border-radius: 10px; background: var(--wash) }
+.average-span { font-weight: 630 }
+.average-row { gap: 4px 7px }
+.average-row b { font-size: 1rem; font-weight: 750; white-space: nowrap }
+.average-row small, .average-source { color: var(--soft); font-size: .76rem }
+.average-source { margin-left: auto }
+.average-name { max-width: 19ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.average-metric { gap: 3px 6px }
+@media (pointer: coarse) { .average-tools button { min-height: 42px } }
+@container (max-width: 540px) {
+  .average-tools { gap: 4px; font-size: .78rem }
+  .average-tools button { padding-inline: 9px }
+  .average-output { gap: 7px 13px }
+  .average-span { flex-basis: 100% }
+  .average-row:has(.average-name) { flex-basis: 100% }
+  .average-name { margin-right: auto }
+  .average-source { margin-left: 0 }
+}
+@container (max-width: 385px) {
+  .average-tools > b { flex-basis: 100%; margin-bottom: 1px }
+  .average-tools button { padding-inline: 8px }
+  .average-row b { font-size: .91rem }
+}
+@container (max-width: 300px) {
+  .average-tools { gap: 3px }
+  .average-tools button { padding-inline: 5px }
+}
+@media (forced-colors: active) {
+  .average-dash, .average-edge, .average-grip { stroke: CanvasText }
+  .average-rim { stroke: Canvas }
+  .average-controls .average-key { border-top: 2px dashed CanvasText }
+}

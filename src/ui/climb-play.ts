@@ -17,6 +17,8 @@ export interface Player {
   selectEffort(value: Effort | null): void
   readonly place: number; readonly time: number; readonly playing: boolean; /** Whether it plays and the picture is on the screen. */ readonly running: boolean
   readonly duo: boolean; readonly finish: number; readonly following: number
+  /** Increments on a deliberate scrub, never on a playback frame or hover. */
+  readonly scrubs: number
   readonly chosen: boolean; readonly speed: number; setSpeed(multiplier: number): void
   timeAt(i: number, share: number): number; behindAt(time: number): number
   /** Where each attempt is. With two, it is the moment when the later one reaches the place. */
@@ -98,7 +100,7 @@ export function player(climbs: Attempt[], at?: number, config?: Replay): Player 
   let time = was?.time ?? (start === undefined ? Math.min(...secs.map(t => t.at(-1)!)) : moment(start))
   let place = was?.place ?? start ?? behindAt(time), playing = was?.playing ?? false
   let chosen = was?.chosen ?? (start !== undefined && !!config?.resume)
-  let effort = was?.effort ?? null
+  let effort = was?.effort ?? null, scrubs = 0
   let speed = was?.speed ?? (config?.speed !== undefined && validSpeed(config.speed) ? config.speed : 1)
   now?.stop()
   let screen: Screen | null = null, held = false, gone = false, frame: number | null = null, last: number | null = null
@@ -135,6 +137,7 @@ export function player(climbs: Attempt[], at?: number, config?: Replay): Player 
   function position(seconds: number, share: number, tell: boolean, pick: boolean) {
     const previous = place
     if (pick) { playing = false; cancel() }
+    if (pick && tell) scrubs++
     if (effort && (seconds < effort.start || seconds > effort.end)) effort = null
     chosen = pick || tell
     time = seconds; place = share
@@ -148,7 +151,7 @@ export function player(climbs: Attempt[], at?: number, config?: Replay): Player 
   }
   const me: Live = {
     duo, finish, following, timeAt, behindAt,
-    get effort() { return effort },
+    get effort() { return effort }, get scrubs() { return scrubs },
     selectEffort(value) {
       if (gone) return
       if (value && !(value.start >= 0 && value.start < value.end && secs[value.rider] && value.end <= secs[value.rider]!.at(-1)!)) return

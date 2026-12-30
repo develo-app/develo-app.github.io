@@ -1,5 +1,7 @@
 // Pictures of climbs: the side view, the road from above, and power along the way.
 import type { Climb, Point } from '../calc/climbs.ts'
+import { attemptAverages, replayPower } from '../calc/effort-average.ts'
+import { averageBand, climbSelection } from './effort-average.ts'
 import { h, s } from './dom.ts'
 import { distance, height as heightOf, inUnits, measure } from './format.ts'
 
@@ -136,14 +138,14 @@ export function roadMap(c: Climb, width: number, height = 0, corner: [number, nu
  * One place on the climb, from 0 at the foot to 1 at the top, shared by every picture on the page.
  * `set` moves it, and `listen` calls back at once and after every move, until the returned function is called.
  */
-export interface ClimbPlace { get: () => number; set: (share: number) => void; listen: (f: (share: number) => void) => () => void; /** True while the climb is played. A pointer that only passes over a picture leaves the place alone then. */ moving?: () => boolean }
+export interface ClimbPlace { get: () => number; set: (share: number) => void; listen: (f: (share: number) => void) => () => void; /** True while the climb is played. A pointer that only passes over a picture leaves the place alone then. */ moving?: () => boolean; pause?: () => void }
 export function climbPlace(start: number): ClimbPlace {
   let now = start; const all = new Set<(share: number) => void>()
   return { get: () => now, set: v => { const to = Math.max(0, Math.min(1, v)); if (to !== now) { now = to; for (const f of [...all]) f(now) } }, listen: f => { all.add(f); f(now); return () => { all.delete(f) } } }
 }
 
 /** One attempt in the explorer. `css` is gold for the best, easy (blue, dashed) for the one compared, and plain when neither is the best. */
-export interface Attempt { short: string; full: string; virtual?: boolean; css: 'gold' | 'easy' | 'plain'; climb: Climb }
+export interface Attempt { short: string; full: string; virtual?: boolean; fine?: string | null; css: 'gold' | 'easy' | 'plain'; climb: Climb }
 
 /** Profile, power, and heart rate above each other, all against the same road, with one marker through them. */
 export function explorer(c: Climb, tries: Attempt[], width: number, place: ClimbPlace, section = false): { el: HTMLElement; stop: () => void } {
@@ -161,24 +163,36 @@ export function explorer(c: Climb, tries: Attempt[], width: number, place: Climb
   svg.append(s('text', { x: X(n), y: pH - 7, class: 'tick', 'text-anchor': 'end' }, section ? 'End' : 'Top'))
   const marks: { el: SVGElement; y: (i: number) => number }[] = [{ el: s('circle', { r: 7, class: 'climbs-spot' }), y: i => Y(y[i]!) }]
   let base = pH
-  const strip = (title: string, high: number, rows: { css: string; short: string; y: number[] }[], steps: number[], format: (v: number) => string, least: number, missing = '') => {
-    const all = rows.flatMap(r => r.y).filter(Number.isFinite), without = rows.filter(r => !r.y.some(Number.isFinite))
+  const strip = (title: string, high: number, rows: { css: string; short: string; y: number[] }[], steps: number[], format: (v: number) => string, least: number, missing = '', extra: number[] = []) => {
+    const all = rows.flatMap(r => r.y).concat(extra).filter(Number.isFinite), without = rows.filter(r => !r.y.some(Number.isFinite))
     if (!all.length) { svg.append(s('text', { x: 2, y: base + 14, class: 'climbs-strip' }, missing)); base += 24; return }
     if (without.length) title += `. ${missing} for ${without[0]!.short}`
-    const mid = (Math.min(...all) + Math.max(...all)) / 2, half = Math.max(least, Math.max(...all) - Math.min(...all)) / 2, step = steps.find(k => 2 * half / k <= 2.2) ?? steps.at(-1)!, lo = Math.floor((mid - half) / step) * step, hi = Math.max(lo + step, Math.ceil((mid + half) / step) * step), t = base + 24, b = base + high - 6, V = (v: number) => b - (v - lo) / (hi - lo) * (b - t)
+    const mid = (Math.min(...all) + Math.max(...all)) / 2, half = Math.max(least, Math.max(...all) - Math.min(...all)) / 2
+    // On the two measurement panels, round the bounds more finely than the
+    // ticks so close averages do not get squeezed together by empty space.
+    const step = steps.find(k => 2 * half / k <= (missing ? (high - 30) / 18 : 2.2)) ?? steps.at(-1)!
+    const unit = missing ? Math.min(10, step) : step
+    const lo = Math.max(missing ? 0 : -Infinity, Math.floor((mid - half) / unit) * unit)
+    const hi = Math.max(lo + step, Math.ceil((mid + half) / unit) * unit)
+    const t = base + 24, b = base + high - 6, V = (v: number) => b - (v - lo) / (hi - lo) * (b - t)
     svg.append(s('text', { x: 2, y: base + 14, class: 'climbs-strip' }, title))
-    for (let v = lo; v <= hi + step / 1e6; v += step) svg.append(s('line', { x1: m.l, x2: width - m.r, y1: V(v), y2: V(v), class: 'grid' }), s('text', { x: m.l - 7, y: V(v) + 4, class: 'tick', 'text-anchor': 'end' }, format(v)))
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step / 1e6; v += step) svg.append(s('line', { x1: m.l, x2: width - m.r, y1: V(v), y2: V(v), class: 'grid' }), s('text', { x: m.l - 7, y: V(v) + 4, class: 'tick', 'text-anchor': 'end' }, format(v)))
     const drawn = rows.filter(r => r.y.some(Number.isFinite)), ends = drawn.map(r => V(r.y.findLast(Number.isFinite)!) + 4)
     if (ends.length === 2 && Math.abs(ends[0]! - ends[1]!) < 15) { const c0 = (ends[0]! + ends[1]!) / 2, up = ends[0]! <= ends[1]! ? -1 : 1; ends[0] = c0 + up * 7.5; ends[1] = c0 - up * 7.5 }
     // The dashed line goes over the solid one, so both can be seen even where they run together.
     for (const r of [...drawn].sort((p, q) => Number(p.css === 'easy') - Number(q.css === 'easy'))) { const points = r.y.map((v, i) => Number.isFinite(v) ? `${X(i).toFixed(1)},${V(v).toFixed(1)}` : '').join(' '); svg.append(s('polyline', { points, class: `climbs-line ${r.css}` })) }
     drawn.forEach((r, k) => { svg.append(s('text', { x: width - m.r + 8, y: ends[k]!, class: 'climbs-end' }, r.short)); marks.push({ el: s('circle', { r: 5, class: `climbs-at ${r.css}` }), y: i => Number.isFinite(r.y[i]!) ? V(r.y[i]!) : -20 }) })
     base += high
+    return V
   }
   const rows = (pick: (a: Attempt) => number[]) => tries.map(a => ({ css: a.css, short: a.short, y: pick(a) })), a = tries[0]?.climb.detail!.secs, b = tries[1]?.climb.detail!.secs
-  strip('Power in watts', small ? 92 : 108, rows(v => v.climb.detail!.watts), [10, 25, 50, 100, 200], String, 60, 'No power data')
+  const lines = tries.map(v => replayPower(v))
+  // The average of a short range may exceed the peaks in the simplified profile.
+  const fine = lines.flatMap(v => v.fine ? v.samples.map(p => p.w) : [])
+  const powerY = strip('Power in watts', small ? 112 : 132, rows(v => v.fine === null ? [] : v.climb.detail!.watts),
+    [10, 25, 50, 100, 200, 250, 500, 1000], String, 60, 'No power data', fine)
   const measured = rows(v => v.climb.detail!.hr).filter((_, i) => !tries[i]!.virtual)
-  strip(measured.length < tries.length ? 'Heart rate in bpm · recorded ride' : 'Heart rate in bpm', small ? 84 : 92, measured, [5, 10, 20, 50], String, 20, 'No heart rate data')
+  const pulseY = strip(measured.length < tries.length ? 'Heart rate in bpm · recorded ride' : 'Heart rate in bpm', small ? 100 : 112, measured, [5, 10, 20, 50], String, 20, 'No heart rate data')
   if (a && b) strip(`Time ahead of ${tries[1]!.full}`, small ? 80 : 84, [{ css: tries[0]!.css, short: tries[0]!.short, y: a.map((v, i) => (b[i]! - b[0]!) - (v - a[0]!)) }], [5, 10, 20, 30, 60, 120, 300, 600, 1200], v => { const x = Math.abs(v); return `${v < 0 ? '−' : ''}${x < 60 ? x ? `${x} s` : '0' : `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`}` }, 10)
   cursor.setAttribute('y2', String(base - 6)); svg.append(...marks.map(v => v.el)); svg.setAttribute('viewBox', `0 0 ${width} ${base}`); svg.setAttribute('height', String(base))
   const say = (i: number) => [`${(i / n * whole).toFixed(1)} ${u.farLong}`, `${g[Math.min(i, n - 1)]!.toFixed(0)} percent`, `${Math.round(c.detail!.meters[i]! * u.high)} ${u.upLong} above the start`, ...tries.map(v => `${v.full}: ${[Number.isFinite(v.climb.detail!.watts[i]!) ? `${Math.round(v.climb.detail!.watts[i]!)} watts` : '', Number.isFinite(v.climb.detail!.hr[i]!) ? `${v.climb.detail!.hr[i]} beats per minute` : ''].filter(Boolean).join(', ')}`)].join(', ')
@@ -188,9 +202,43 @@ export function explorer(c: Climb, tries: Attempt[], width: number, place: Climb
     const v = share * n, i = Math.min(n - 1, Math.floor(v)), x = X(v).toFixed(1); now = Math.round(v); cursor.setAttribute('x1', x); cursor.setAttribute('x2', x)
     for (const m of marks) { const a = m.y(i), b = m.y(i + 1); m.el.setAttribute('cx', x); m.el.setAttribute('cy', (a + (b - a) * (v - i)).toFixed(1)) }
     box.setAttribute('aria-valuenow', String(now)); box.setAttribute('aria-valuetext', say(now))
-  }, set = (i: number) => place.set(i / n)
-  const point = (e: PointerEvent) => { if (!e.buttons && place.moving?.()) return; const r = svg.getBoundingClientRect(); set(((e.clientX - r.left) * width / r.width - m.l) / (width - m.l - m.r) * n) }
-  box.addEventListener('pointermove', point); box.addEventListener('pointerdown', point)
-  box.addEventListener('keydown', e => { const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10, Home: -n, End: n }[e.key]; if (k) { e.preventDefault(); set(now + k) } })
-  box.append(svg); return { el: box, stop: place.listen(draw) }
+  }
+  const across = width - m.l - m.r
+  const at = (e: PointerEvent) => {
+    const r = svg.getBoundingClientRect()
+    return Math.min(1, Math.max(0, ((e.clientX - r.left) * width / r.width - m.l) / across))
+  }
+  const key = (name: string) => {
+    const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10, Home: -n, End: n }[name]
+    return typeof k === 'number' ? Math.min(1, Math.max(0, (now + k) / n)) : undefined
+  }
+  box.append(svg)
+  if (!powerY && !pulseY) {
+    const point = (e: PointerEvent) => { if (e.buttons || !place.moving?.()) place.set(at(e)) }
+    box.addEventListener('pointermove', point); box.addEventListener('pointerdown', point)
+    box.addEventListener('keydown', e => { const v = key(e.key); if (v !== undefined) { e.preventDefault(); place.set(v) } })
+    return { el: box, stop: place.listen(draw) }
+  }
+  const band = averageBand({
+    start: 0, end: 1, top: 4, bottom: base - 6, x: q => X(q * n), powerY, pulseY,
+    marker: place.get, pause: () => place.pause?.(), distance: q => distance(q * c.meters, 2),
+    series: tries.map((run, i) => ({
+      name: run.short, css: run.css, read: attemptAverages(run.climb, lines[i]!, run.virtual).road,
+    })),
+    source: 'Same road · estimated from timed samples',
+  })
+  svg.insertBefore(band.layer, marks[0]!.el)
+  climbSelection(box, band, {
+    at, key, marker: place.get, move: v => { place.pause?.(); place.set(v) },
+    radius: e => (e.pointerType === 'touch' ? 22 : 12) * width / svg.getBoundingClientRect().width / across,
+    hover: e => { if (e.pointerType === 'mouse' && !band.selection && !place.moving?.()) place.set(at(e)) },
+  })
+  const stop = place.listen(share => {
+    draw(share)
+    const selected = band.selection
+    if (!selected || selected.mode === 'range') return
+    if (place.moving?.()) band.render(selected.end > selected.start ? { ...selected, mode: 'range' } : undefined)
+    else if (share !== (selected.mode === 'from' ? selected.start : selected.end)) band.marker(share)
+  })
+  return { el: h('div', {}, box, band.controls), stop }
 }

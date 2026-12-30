@@ -1,43 +1,13 @@
 // Power at the replay clock. The separate profile below compares the rides at a common distance.
-import { FINE, unpack } from '../calc/lines.ts'
+import { replayPower, attemptAverages, type Power } from '../calc/effort-average.ts'
+import { FINE } from '../calc/lines.ts'
 import { clamp } from './climb3d-road.ts'
 import type { Attempt, Effort, Player } from './climb-play.ts'
 import { h, s, unseen } from './dom.ts'
+import { averageBand, climbSelection } from './effort-average.ts'
 import { clock, watts } from './format.ts'
 
-interface Sample { t: number; w: number }
-interface Power { samples: Sample[]; finish: number; fine: boolean }
-
-export function replayPower({ climb, fine }: Attempt): Power {
-  const { start, end } = climb, { secs, watts } = climb.detail!
-  const offset = secs[0]!, finish = secs.at(-1)! - offset
-  if (fine === null) return { samples: [], finish, fine: false }
-  // Five-second averages use riding time. Only use complete buckets inside this climb,
-  // and only if riding seconds and elapsed seconds agree (no stops or truncated ends).
-  // Matching the start and finish gates rounds the two stream indices independently.
-  if (fine && offset === 0 && Math.abs(finish - (end - start)) < 1 && start >= 0) {
-    const first = Math.ceil(start / FINE), last = Math.floor((end + 1) / FINE)
-    if (last > first && last * 2 <= fine.length) {
-      const samples = unpack(fine.slice(2 * first, 2 * last)).map((w, i) => ({
-        t: (first + i) * FINE + (FINE - 1) / 2 - start, w,
-      }))
-      if (samples.some(p => Number.isFinite(p.w))) {
-        samples.unshift({ t: 0, w: samples[0]!.w })
-        samples.push({ t: finish, w: samples.at(-1)!.w })
-        return { samples, finish, fine: true }
-      }
-    }
-  }
-  const samples: Sample[] = []
-  for (let i = 0; i < secs.length; i++) {
-    const t = secs[i]! - offset
-    if (!Number.isFinite(t) || t < 0 || t > finish || t < (samples.at(-1)?.t ?? 0)) continue
-    // Keep the last sample for repeated timestamps, as the replay does.
-    if (samples.at(-1)?.t === t) samples.pop()
-    samples.push({ t, w: Number.isFinite(watts[i]) ? watts[i]! : NaN })
-  }
-  return { samples, finish, fine: false }
-}
+export { replayPower }
 
 /** Read the same line that is drawn. Do not bridge gaps or carry power past a rider's finish. */
 export function wattsAt({ samples, finish }: Power, time: number) {
@@ -95,8 +65,6 @@ function moments(lines: Power[], runs: Attempt[], play: Player, track: HTMLEleme
     el: h('p', { class: 'note moment-empty' }, 'Best efforts need at least 30 seconds of continuous five-second power aligned with the climb clock.'),
     update() {},
   }
-  const band = h('div', { class: 'moment-band', hidden: true })
-  track.prepend(band)
   const hint = h('span', {}, 'Select a best average to highlight it on the timeline.')
   const status = h('span', { class: 'moment-status', role: 'status' })
   const actions = h('div', { class: 'moment-actions', hidden: true })
@@ -150,12 +118,8 @@ function moments(lines: Power[], runs: Attempt[], play: Player, track: HTMLEleme
     if (previous === e) return
     previous = e
     hint.hidden = !!e
-    actions.hidden = band.hidden = !e
+    actions.hidden = !e
     status.textContent = e ? `${runs[e.rider]!.name} · ${lengthLabel(e.end - e.start)} at ${watts(e.watts)} · ${clock(e.start)} to ${clock(e.end)}` : ''
-    if (e) {
-      band.style.left = 100 * e.start / play.finish + '%'
-      band.style.width = 100 * (e.end - e.start) / play.finish + '%'
-    }
   }
   return { el, update }
 }
@@ -206,18 +170,38 @@ export function powerTimeline(runs: Attempt[], play: Player, showMoments = true)
     ...runs.map((r, i) => h('span', {
       title: lines[i]!.fine ? 'Five-second average power' : lines[i]!.samples.length ? 'Power from the timed climb samples' : undefined,
     }, h('i', { class: `climbs-swatch ${r.css}` }), h('span', {}, r.name), live[i]!)))
+  const band = averageBand({
+    start: 0, end, x, top: 0, bottom: 100, powerY: y, marker: () => play.time, pause: () => play.pause(),
+    series: runs.map((run, i) => {
+      const line = lines[i]!
+      return { name: run.name, css: run.css, finish: line.finish, read: attemptAverages(run.climb, line).time }
+    }),
+    source: lines.every(v => v.fine || !v.samples.length) ? '5 s power samples' : 'Estimated from timed samples',
+    change: () => { if (play.effort) play.selectEffort(null) },
+  })
+  const overlay = s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, band.layer)
   const tip = h('div', { class: 'power-preview', hidden: true, 'aria-hidden': 'true' })
   const track = h('div', {
     class: 'power-track', role: 'slider', tabindex: 0, 'aria-label': 'Elapsed time on the power chart',
     'aria-valuemin': 0, 'aria-valuemax': end,
-  }, ...grid, ahead, plot, cursor, tip)
+  }, ...grid, ahead, plot, overlay, cursor, tip)
   const highlights = showMoments ? moments(lines, runs, play, track) : null
-  const el = h('div', { class: 'replay-power' }, legend, track, axis, highlights?.el)
+  const el = h('div', { class: 'replay-power' }, legend, track, axis, band.controls, highlights?.el)
 
-  let previous = -1
+  let previous = -1, scrubs = play.scrubs, previousEffort: Effort | null = null
   function update() {
     highlights?.update()
-    const t = play.time
+    const t = play.time, e = play.effort, moved = play.scrubs !== scrubs
+    scrubs = play.scrubs
+    if (previousEffort !== e) {
+      previousEffort = e
+      band.render(e ? { mode: 'range', start: e.start, end: e.end } : undefined)
+    }
+    const picked = band.selection
+    if (!e && moved && picked?.mode !== 'range' && (picked?.mode === 'from' ? picked.start : picked?.end) !== t) band.marker(t)
+    if (play.playing && picked && picked.mode !== 'range') {
+      band.render(picked.end > picked.start ? { ...picked, mode: 'range' } : undefined)
+    }
     if (t === previous) return
     previous = t
     const at = x(t)
@@ -238,35 +222,28 @@ export function powerTimeline(runs: Attempt[], play: Player, showMoments = true)
     const box = track.getBoundingClientRect()
     return end * clamp((e.clientX - box.left) / box.width, 0, 1)
   }
-  track.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return
-    tip.hidden = true
-    track.setPointerCapture(e.pointerId)
-    play.seekTime(time(e))
-  })
-  track.addEventListener('pointermove', e => {
-    if (!e.isPrimary) return
-    const t = time(e)
-    if (track.hasPointerCapture(e.pointerId)) { play.seekTime(t); return }
-    if (e.pointerType !== 'mouse') return
-    // Inspect another moment without changing the running replay or its live readings.
-    tip.hidden = false
-    tip.style.left = x(t) + '%'
-    tip.classList.toggle('left', t > end / 2)
-    tip.replaceChildren(h('div', {}, h('b', {}, clock(t)), ...runs.map((r, i) => h('span', {},
-      h('i', { class: `climbs-swatch ${r.css}` }), label(lines[i]!, t, wattsAt(lines[i]!, t))))))
-  })
-  track.addEventListener('pointerleave', () => { tip.hidden = true })
-  track.addEventListener('keydown', e => {
-    const t = play.time
-    const keys: Record<string, number> = {
-      Home: 0, End: end, ArrowRight: t + 5, ArrowUp: t + 5, ArrowLeft: t - 5, ArrowDown: t - 5,
-      PageUp: t + 60, PageDown: t - 60,
-    }
-    if (!Object.hasOwn(keys, e.key)) return
-    e.preventDefault()
-    tip.hidden = true
-    play.seekTime(keys[e.key]!)
+  climbSelection(track, band, {
+    at: time, marker: () => play.time, move: t => play.seekTime(t),
+    radius: e => end * (e.pointerType === 'touch' ? 22 : 12) / track.getBoundingClientRect().width,
+    key: key => {
+      const t = play.time
+      const keys: Record<string, number> = {
+        Home: 0, End: end, ArrowRight: t + 5, ArrowUp: t + 5, ArrowLeft: t - 5, ArrowDown: t - 5,
+        PageUp: t + 60, PageDown: t - 60,
+      }
+      return Object.hasOwn(keys, key) ? clamp(keys[key]!, 0, end) : undefined
+    },
+    hide: () => { tip.hidden = true },
+    hover: e => {
+      if (e.pointerType !== 'mouse') return
+      // Inspect another moment without changing the running replay or its live readings.
+      const t = time(e)
+      tip.hidden = false
+      tip.style.left = x(t) + '%'
+      tip.classList.toggle('left', t > end / 2)
+      tip.replaceChildren(h('div', {}, h('b', {}, clock(t)), ...runs.map((r, i) => h('span', {},
+        h('i', { class: `climbs-swatch ${r.css}` }), label(lines[i]!, t, wattsAt(lines[i]!, t))))))
+    },
   })
   update()
   return { el, readings, update }

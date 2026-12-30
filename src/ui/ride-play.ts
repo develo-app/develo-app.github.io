@@ -4,7 +4,8 @@ import { clock } from './format.ts'
 /** Play the visible samples. Scrubbing and hovering use the chart's existing
  * cursor and values, including gaps in any of the recorded channels. `move` is
  * called in every frame with the exact position, for pictures that move evenly. */
-export function ridePlay(first: number, last: number, step: number, out: HTMLElement, point: (i: number) => void, rest: () => void, move?: (i: number) => void) {
+export function ridePlay(first: number, last: number, step: number, out: HTMLElement, point: (i: number) => void, rest: () => void, move?: (i: number) => void,
+  selection?: { scrub(i: number | null): void; cursor(i: number): number; start(): void }) {
   let frame = 0, position = first, saved = -1, previous = 0
   const rates = [1, 5, 10, 30, 60, 120, 240, 480]
   const speed = h('select', { 'aria-label': 'Replay speed' }, ...rates.map(v =>
@@ -12,10 +13,10 @@ export function ridePlay(first: number, last: number, step: number, out: HTMLEle
   speed.value = String(rates.find(v => v >= (last - first) * step / 45) ?? rates.at(-1))
   const button = h('button', { type: 'button', click: toggle }, 'Play')
   const bar = h('input', { type: 'range', min: first, max: last, step: 1, value: first, 'aria-label': 'Time into ride',
-    input: () => { pause(); show(bar.valueAsNumber) } })
-  const reset = h('button', { type: 'button', class: 'review-stop', 'aria-label': 'Reset replay', title: 'Reset replay', click: clear }, '↺')
+    input: () => { pause(); selection?.scrub(bar.valueAsNumber); saved = -1; show(bar.valueAsNumber) } })
+  const reset = h('button', { type: 'button', class: 'review-stop', 'aria-label': 'Reset replay', title: 'Reset replay', click: () => { selection?.scrub(null); clear() } }, '↺')
   const el = h('div', { class: 'review-play', role: 'group', 'aria-label': 'Ride replay' }, button, bar, speed, reset)
-  const label = (i: number) => bar.setAttribute('aria-valuetext', clock(i * step))
+  const label = (i: number) => bar.setAttribute('aria-valuetext', clock(selection?.cursor(i) ?? i * step))
   label(first)
   function pause() {
     cancelAnimationFrame(frame); frame = 0
@@ -40,6 +41,7 @@ export function ridePlay(first: number, last: number, step: number, out: HTMLEle
   }
   function toggle() {
     if (frame) return pause()
+    selection?.start()
     out.setAttribute('aria-live', 'off')
     button.textContent = 'Pause'
     show(position >= last ? first : position)

@@ -1,4 +1,5 @@
 // One ride in pictures: from start to finish, time by effort, and its place among similar rides.
+import { binAverage, type Averages } from '../calc/effort-average.ts'
 import type { Facts, Trace } from '../calc/facts.ts'
 import { FINE, LINES, readLine, sharesOf, unpack, type Line } from '../calc/lines.ts'
 import { average } from '../calc/stats.ts'
@@ -7,6 +8,7 @@ import { h, s } from './dom.ts'
 import { shade } from './draw-climb.ts'
 import type { Kind } from './draw.ts'
 import { bpm, clock, fromFahrenheit, fromFeet, fromMph, height, heightOfFeet, hours, inUnits, measure, speed, temperature, toFeet, watts } from './format.ts'
+import { averageBand, type Selection } from './effort-average.ts'
 import { ridePlay } from './ride-play.ts'
 import { rideLines, saveRideLines } from './settings.ts'
 import { AXIS, timeAxis } from './time-axis.ts'
@@ -65,11 +67,32 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
   // Short repeats need more than a value every 5 seconds to look as they were ridden: here it is the average of the 5 seconds around every second.
   const raw = t.sharp ? unpack(t.sharp) : null, sharp = raw?.map((_, i) => average(raw.slice(Math.max(0, i - 2), i + 3).filter(Number.isFinite)))
   const stretches = o.stretches ?? blockStretches(blocks, false)
+  const hr = t.hr.map(v => num(v) > 30 ? num(v) : NaN)
+  const powerMean = binAverage(raw ?? fine, raw ? 1 : every5), hrMean = binAverage(hr, t.step, 0, 1)
+  const known = o.whole ? [...stretches, o.whole] : stretches
+  // A one-second peak or saved effort can be higher than the smoothed curve.
+  const peak = (top: number, v: number) => Number.isFinite(v) ? Math.max(top, v) : top
+  const ceiling = known.reduce((v, k) => peak(v, k.watts), (raw ?? fine).reduce(peak, 50))
+  let measured: Selection | undefined
+  function read(start: number, end: number): Averages {
+    const seconds = end - start
+    if (!(seconds > 0)) return { seconds: 0 }
+    // A saved best effort or whole ride has a more precise average. The hard
+    // parts of a set exclude recovery and must not stand in for the full set.
+    const matches = (k: Stretch) => k.start === start && k.secs === seconds
+    const k = held?.stretch && matches(held.stretch) ? held.stretch : stretches.find(matches)
+    const exact = start === 0 && end === secs && o.whole ? o.whole : k
+    const power = exact && (exact !== k || !k.label) && exact.watts >= 0 && Number.isFinite(exact.watts)
+      ? { value: exact.watts, seconds } : powerMean(start, end)
+    const pulse = exact && exact.hr > 0 && Number.isFinite(exact.hr)
+      ? { value: exact.hr, seconds } : hrMean(start, end)
+    return { seconds, power, pulse }
+  }
 
   function draw() {
     const n = t.watts.length, narrow = width < 520, m = { l: 44, r: 10 }, v0 = view?.start ?? 0, span = view?.secs ?? secs, v1 = v0 + span, wide = width - m.l - m.r, X = (sec: number) => m.l + Math.min(span, Math.max(0, sec - v0)) / span * wide, seen = (i: number, size: number) => (i + 0.5) * size >= v0 && (i + 0.5) * size <= v1
     const brief = blocks.some(b => b.reps > 1 || b.secs <= 90) || stretches.some(k => k.kind === 'block' && (k.label || k.secs <= 90)), { join, power, peaks, lows } = sharp ? { join: 1, power: sharp, peaks: sharp, lows: sharp } : powerPoints(fine, span / every5 / wide, brief), grid = sharp ? 1 : every5 * join, gn = power.length
-    const hr = t.hr.map(v => num(v) > 30 ? num(v) : NaN), feet = t.feet.map(num)
+    const feet = t.feet.map(num)
     const hasHr = hr.some(Number.isFinite), hasFeet = feet.some(Number.isFinite), marked = stretches.filter(k => k.kind !== 'best'), hasPower = fine.some(Number.isFinite), rows = (['block', 'climb'] as const).filter(k => marked.some(v => v.kind === k))
     const top = 24 + rows.length * 20, P = hasPower ? narrow ? 210 : o.review ? 235 : 340 : narrow ? 160 : 260, base = top + (hasPower || hasFeet ? P : 0), hrTop = base + 34, HR = hasHr ? narrow ? 80 : o.review ? 96 : 130 : 0, under = hasHr ? hrTop + HR : base, E = narrow ? 56 : o.review ? 68 : 88
     // The added lines, each in its own low panel under the others.
@@ -81,7 +104,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
     // The land fills the lower part of the power panel. Flat rides stay flat: 200 feet (61 m) is the least height shown.
     const high = hasFeet ? Math.max(...feet.filter(Number.isFinite)) : 0, recorded = t.high ?? high, low = hasFeet ? Math.min(...feet.filter(Number.isFinite)) : 0, F = (v: number) => base - 6 - (v - low) / Math.max(200, high - low) * (P - 10) * (hasPower ? 0.5 : 0.9)
     for (const k of marked) if (k.start < v1 && k.start + k.secs > v0) svg.append(s('rect', { x: X(k.start), width: Math.max(2, X(k.start + k.secs) - X(k.start)), y: top, height: end - top, class: `ride-band ${k.kind}` }))
-    const most = Math.max(...peaks.filter(Number.isFinite), (o.ftp ?? 0) * 1.05, 50), step = tickStep(most, [50, 100, 200, 250, 500], 5), W = (v: number) => base - v / (most * 1.04) * P
+    const most = Math.max(ceiling, (o.ftp ?? 0) * 1.05), step = tickStep(most, [50, 100, 200, 250, 500], 5), W = (v: number) => base - v / (most * 1.04) * P
     // The band goes behind the land, so the steepness colors stay plain.
     if (hasPower && join > 1) { const at = power.flatMap((v, i) => Number.isFinite(v) && seen(i, grid) ? [i] : []), place = (i: number, v: number) => `${X((i + 0.5) * grid).toFixed(1)},${W(v).toFixed(1)}`; svg.append(s('polygon', { points: [...at.map(i => place(i, peaks[i]!)), ...at.reverse().map(i => place(i, lows[i]!))].join(' '), class: 'ride-power-band' })) }
     if (hasFeet) {
@@ -112,7 +135,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
       svg.append(s('path', { d: path(feet, F), class: 'ride-ridge' }), s('text', { x: 0, y: 13, class: 'ride-name' }, `Elevation, ${measure().upLong}`))
     }
     if (hasFeet && hasPower && seen(feet.indexOf(high), t.step)) { const i = feet.indexOf(high), x = X((i + 0.5) * t.step); svg.append(s('text', { x: Math.min(Math.max(x, m.l + 30), width - m.r - 30), y: Math.min(F(high) + 16, base - 6), class: 'ride-label', 'text-anchor': 'middle' }, heightOfFeet(recorded))) }
-    const beats = hr.filter(Number.isFinite), hi = Math.max(...beats), lo = Math.min(...beats), b0 = Math.floor(Math.min(lo, hi - 30) / 10) * 10, b1 = Math.ceil(hi / 10) * 10, B = (v: number) => under - (v - b0) / (b1 - b0) * HR
+    const beats = hr.filter(Number.isFinite).concat(known.map(k => k.hr).filter(v => v > 0 && Number.isFinite(v))), hi = Math.max(...beats), lo = Math.min(...beats), b0 = Math.floor(Math.min(lo, hi - 30) / 10) * 10, b1 = Math.ceil(hi / 10) * 10, B = (v: number) => under - (v - b0) / (b1 - b0) * HR
     if (hasHr) {
             const every = tickStep(b1 - b0, [10, 20, 25, 50], 4); for (let v = Math.ceil(b0 / every) * every; v <= b1; v += every) svg.append(s('line', { x1: m.l, x2: width - m.r, y1: B(v), y2: B(v), class: 'grid' }), s('text', { x: m.l - 8, y: B(v) + 4, class: 'tick', 'text-anchor': 'end' }, String(v)))
       svg.append(s('polygon', { points: area(hr, B, under), class: 'ride-hr-fill' }), s('path', { d: path(hr, B), class: 'ride-hr-line' }))
@@ -142,7 +165,7 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
     // zooms in. Dragging a custom range still zooms in one gesture.
     const refocus = (to = 'svg.ride-trace') => box.querySelector<HTMLElement>(to)?.focus({ preventScroll: true })
     const look = (part: { start: number; secs: number; stretch?: Stretch } | null, to?: string) => {
-      held = part
+      held = part; measured = undefined
       if (part) {
         // A five-second sprint may contain just one chart sample. Show the approach
         // and exit while keeping the highlighted effort and its recorded watts exact.
@@ -155,13 +178,14 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
     }
     const back = h('button', { type: 'button', class: 'ride-unzoom', click: () => look(null, '.ride-parts button') }, s('svg', { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' }, s('path', { d: 'M1 8h14M4.5 4.5 1 8l3.5 3.5M11.5 4.5 15 8l-3.5 3.5' })), 'Whole ride')
     // Only steps that lie mostly inside count, so what came before and after does not blur a short interval.
-    const between = (y: number[], a: number, b: number) => { const v = y.filter((_, i) => (i + 0.5) * t.step >= a && (i + 0.5) * t.step <= b); return v.length ? v : y.slice(...(([i, j]) => [i, j + 1] as const)(cells(a, b))) }, worked = (a: number, b: number) => average(fine.filter((_, i) => (i + 0.5) * every5 >= a && (i + 0.5) * every5 <= b))
+    const between = (y: number[], a: number, b: number) => { const v = y.filter((_, i) => (i + 0.5) * t.step >= a && (i + 0.5) * t.step <= b); return v.length ? v : y.slice(...(([i, j]) => [i, j + 1] as const)(cells(a, b))) }
     // Steepness is weighted by speed, which makes it the rise over the distance.
     const typical = (k: Line, a: number, b: number) => { if (k !== 'steepness' || !extras.has('speed')) return average(between(extras.get(k)!, a, b)); const g = between(extras.get(k)!, a, b), v = between(extras.get('speed')!, a, b); let up = 0, all = 0; g.forEach((x, i) => { const w = v[i]!; if (Number.isFinite(x) && w > 0) { up += x * w; all += w } }); return all ? up / all : average(g) }
     // Over a whole ride the steepness evens out to nothing, so its steepest step is given instead.
     const averages = (a: number, b: number, k?: Stretch) => added.map((p): [string, string] => { const top = p.k === 'steepness' && !held, word = top ? 'steepest' : 'average', v = top ? Math.max(...p.y.filter(Number.isFinite)) : p.k === 'steepness' && k?.grade ? k.grade : typical(p.k, a, b), text = Number.isFinite(v) ? p.look.text(v) : 'Not known'; p.value.textContent = Number.isFinite(v) ? `${word} ${text}` : text; return [text, top ? 'steepest' : `average ${p.look.name}`] })
 
-    function rest() {
+    function rest(refresh = true) {
+      if (refresh) band?.render(measured ?? (held ? { mode: 'part', start: held.start, end: held.start + held.secs } : undefined))
       at = -1; for (const e of [line, onPower, onHr, ...added.map(p => p.dot)]) e.setAttribute('visibility', 'hidden')
       const a = held ? X(held.start) : 0, b = held ? X(held.start + held.secs) : 0
       dim[0]!.setAttribute('x', String(m.l)); dim[0]!.setAttribute('width', String(held ? Math.max(0, a - m.l) : 0)); dim[1]!.setAttribute('x', String(b)); dim[1]!.setAttribute('width', String(held ? Math.max(0, width - m.r - b) : 0))
@@ -171,25 +195,60 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
       o.review?.changed?.(held?.stretch, !!view)
       for (const b of buttons) b.el.setAttribute('aria-pressed', String(b.k ? b.k === held?.stretch : !held))
       if (!o.untimed) o.review?.moment?.(null, held, false)
-      if (!held) return say('Whole ride', o.untimed ? '' : clock(secs), o.whole?.watts ?? average(fine), o.whole?.hr ?? average(hr), hasFeet ? [heightOfFeet(recorded), 'highest point'] : null, averages(0, secs))
+      const result = read(held?.start ?? 0, held ? held.start + held.secs : secs)
+      if (!held) return say('Whole ride', o.untimed ? '' : clock(secs), result.power?.value ?? NaN, result.pulse?.value ?? NaN, hasFeet ? [heightOfFeet(recorded), 'highest point'] : null, averages(0, secs))
       const [i, j] = cells(held.start, held.start + held.secs), k = held.stretch, rise = feet[j]! - feet[i]!
-      say(k?.name ?? 'Selected part', o.untimed ? '' : !view && k ? `${clock(held.start)} to ${clock(held.start + held.secs)}` : `${clock(held.start)} to ${clock(held.start + held.secs)}, ${clock(held.secs)} long`, Number.isFinite(k?.watts) ? k!.watts : worked(held.start, held.start + held.secs), Number.isFinite(k?.hr) ? k!.hr : average(between(hr, held.start, held.start + held.secs)), k?.gain ? [height(k.gain), k.grade ? `climbed, at ${k.grade.toFixed(1)}%` : 'climbed'] : Math.round(fromFeet(rise)) === 0 ? [height(0), 'change in height'] : Number.isFinite(rise) ? [heightOfFeet(Math.abs(rise)), rise < 0 ? 'lower at the end' : 'higher at the end'] : null, averages(held.start, held.start + held.secs, k), k?.label)
+      say(k?.name ?? 'Selected part', o.untimed ? '' : !view && k ? `${clock(held.start)} to ${clock(held.start + held.secs)}` : `${clock(held.start)} to ${clock(held.start + held.secs)}, ${clock(held.secs)} long`, k?.label && Number.isFinite(k.watts) ? k.watts : result.power?.value ?? NaN, result.pulse?.value ?? NaN, k?.gain ? [height(k.gain), k.grade ? `climbed, at ${k.grade.toFixed(1)}%` : 'climbed'] : Math.round(fromFeet(rise)) === 0 ? [height(0), 'change in height'] : Number.isFinite(rise) ? [heightOfFeet(Math.abs(rise)), rise < 0 ? 'lower at the end' : 'higher at the end'] : null, averages(held.start, held.start + held.secs, k), k?.label)
     }
     // The cursor moves over the drawn points of the finest line.
     const size = hasPower ? grid : t.step, last = Math.min((hasPower ? gn : n) - 1, Math.ceil(v1 / size) - 1), begin = Math.floor(v0 / size)
-    function point(i: number) {
-      if (!o.untimed && !play?.playing()) o.review?.moment?.((i + 0.5) * size, held, false)
-      at = i; const sec = (i + 0.5) * size, c = Math.min(n - 1, Math.floor(sec / t.step)), watt = hasPower ? power[i]! : NaN, x = X(sec); line.setAttribute('x1', String(x)); line.setAttribute('x2', String(x)); line.setAttribute('visibility', 'visible')
+    function point(i: number, sec = cursor(i)) {
+      if (!o.untimed && !play?.playing()) o.review?.moment?.(sec, held, false)
+      at = i; const c = Math.min(n - 1, Math.floor(sec / t.step)), watt = hasPower ? power[i]! : NaN, x = X(sec); line.setAttribute('x1', String(x)); line.setAttribute('x2', String(x)); line.setAttribute('visibility', 'visible')
       for (const [e, v, Y] of [[onPower, watt, W], [onHr, hr[c]!, B]] as const) { const ok = Number.isFinite(v); e.setAttribute('visibility', ok ? 'visible' : 'hidden'); if (ok) { e.setAttribute('cx', String(x)); e.setAttribute('cy', String(Y(v))) } }
       const now = added.map((p): [string, string] => { const v = p.y[c]!, ok = Number.isFinite(v), text = ok ? p.look.text(v) : p.k === 'cadence' && !(num(t.watts[c]) > 60) ? 'Not pedaling' : 'Not known'; p.value.textContent = text; p.dot.setAttribute('visibility', ok ? 'visible' : 'hidden'); if (ok) { p.dot.setAttribute('cx', String(x)); p.dot.setAttribute('cy', String(p.Y(v))) } return [text, p.look.name] })
       const inside = marked.find(k => sec >= k.start && sec <= k.start + k.secs)
-      say(o.untimed ? inside?.name ?? 'This point' : clock(i * size), o.untimed ? '' : inside?.name ?? 'into the ride', watt, hr[c]!, hasFeet && Number.isFinite(feet[c]!) ? [heightOfFeet(feet[c]!), 'elevation'] : null, now)
+      say(o.untimed ? inside?.name ?? 'This point' : clock(sec), o.untimed ? '' : inside?.name ?? 'into the ride', watt, hr[c]!, hasFeet && Number.isFinite(feet[c]!) ? [heightOfFeet(feet[c]!), 'elevation'] : null, now)
     }
-    const hold = (a: number, b: number) => { const start = Math.min(a, b) * size, stop = Math.min(secs, (Math.max(a, b) + 1) * size); held = { start, secs: stop - start }; rest() }
-    const cell = (e: PointerEvent) => { const b = svg.getBoundingClientRect(); return Math.min(last, Math.max(begin, Math.floor((v0 + (e.clientX - b.left - m.l) / wide * span) / size))) }
-    const play = o.review && !o.untimed && last > begin ? ridePlay(begin, last, size, out, point, rest, i => o.review!.moment?.((i + 0.5) * size, held, true)) : null
+    const hold = (a: number, b: number) => {
+      const start = Math.max(v0, Math.min(a, b) * size), stop = Math.min(v1, (Math.max(a, b) + 1) * size)
+      measured = undefined; held = { start, secs: stop - start }; rest()
+    }
+    const time = (e: PointerEvent) => {
+      const b = svg.getBoundingClientRect()
+      return Math.max(v0, Math.min(v1, v0 + ((e.clientX - b.left) * width / b.width - m.l) / wide * span))
+    }
+    const cell = (sec: number) => Math.min(last, Math.max(begin, Math.floor(sec / size)))
+    const cursor = (i: number) => i === begin ? v0 : i === last ? v1 : Math.min(v1, Math.max(v0, (i + .5) * size))
+    const marker = () => at >= 0 ? cursor(at) : measured ? measured.mode === 'from' ? measured.start : measured.end : held ? held.start + held.secs : v1
+    const samples = [hasPower && `${raw ? 1 : every5} s power`, hasHr && `${t.step} s HR`].filter(Boolean)
+    const band = (hasPower || hasHr) && span > 0 ? averageBand({
+      start: v0, end: v1, x: X, top, bottom: under, marker, pause: () => play?.pause(),
+      powerY: hasPower ? W : undefined, pulseY: hasHr ? B : undefined,
+      series: [{ name: '', css: 'power', read }], samples: o.untimed ? secs : undefined,
+      source: o.untimed ? 'Sample averages · timing unavailable' : 'Trace · ' + samples.join(' · '),
+      change: value => {
+        measured = value
+        held = value && value.end > value.start ? { start: value.start, secs: value.end - value.start } : null
+        rest(false)
+      },
+    }) : null
+    if (band) svg.insertBefore(band.layer, line)
+    const scrub = (i: number | null) => {
+      if (i !== null) band?.marker(cursor(i))
+      else if (measured) band?.clear()
+    }
+    const play = o.review && !o.untimed && last > begin
+      ? ridePlay(begin, last, size, out, point, rest, i => o.review!.moment?.(cursor(i), held, true),
+        { scrub, cursor, start: () => {
+          if (measured && measured.mode !== 'range') {
+            measured = measured.end > measured.start ? { ...measured, mode: 'range' } : undefined
+            band?.render(measured)
+          }
+        } }) : null
     const restore = () => { if (play) play.restore(); else rest() }
     function select(stretch?: Stretch, focus = '') {
+      measured = undefined
       if (!stretch) { look(null, focus); return }
       if (held?.stretch === stretch) {
         look(view ? null : held, focus)
@@ -207,18 +266,84 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
       else rest()
     }
     if (o.review) o.review.select = select
-    let from = -1, moved = false, keep = held
-    svg.addEventListener('pointerdown', e => { play?.pause(); const p = e as PointerEvent; if (p.pointerType === 'touch') return point(cell(p)); from = cell(p); moved = false; keep = held; svg.setPointerCapture(p.pointerId); e.preventDefault(); svg.focus({ preventScroll: true }) })
-    svg.addEventListener('pointermove', e => { if (play?.playing()) return; const p = e as PointerEvent, i = cell(p); if (from >= 0 && Math.abs(i - from) > 1) moved = true; if (from >= 0 && moved) hold(from, i); else point(i) })
-    svg.addEventListener('pointerup', () => { const drawn = from >= 0 && moved; from = -1; if (!drawn || !held) return; if (held.secs >= LEAST) look(held, ''); else { held = keep; rest() } })
-    svg.addEventListener('pointercancel', () => { from = -1; held = keep; rest() }); svg.addEventListener('dblclick', () => { if (view) look(null, '') })
-    svg.addEventListener('pointerleave', e => { if ((e as PointerEvent).pointerType !== 'touch') restore() }); svg.addEventListener('blur', restore)
+    let drag: { id: number; from: number; anchor: number; x: number; moved: boolean; mode?: Selection['mode']
+      keep: typeof held; prior?: Selection; touch: boolean } | undefined
+    function move(p: PointerEvent) {
+      if (!drag || drag.id !== p.pointerId) return
+      const sec = time(p), i = cell(sec)
+      if (Math.abs(p.clientX - drag.x) > 4) drag.moved = true
+      if (drag.touch && !drag.moved && p.type !== 'pointerup') return
+      if (play?.playing()) play.pause()
+      if (drag.mode === 'range') band?.range(drag.anchor, sec)
+      else if (drag.mode) { band?.marker(sec); point(i, sec) }
+      else if (drag.moved && !drag.touch) hold(drag.from, i)
+      else point(i)
+    }
+    svg.addEventListener('pointerdown', e => {
+      const p = e as PointerEvent
+      if (!p.isPrimary || p.button !== 0 || drag) return
+      const sec = time(p), touch = p.pointerType === 'touch'
+      if (!touch) play?.pause()
+      const radius = (touch ? 22 : 12) * span * width / wide / svg.getBoundingClientRect().width
+      // A drag across open space still zooms. Only the marker itself scrubs
+      // on desktop, unless Range is armed. Touch also works away from the bar.
+      const edge = measured?.mode === 'to' ? measured.end : measured?.start
+      const grab = touch || edge !== undefined && Math.abs(sec - edge) <= radius
+      const mode = (band && p.shiftKey || measured?.mode === 'range') ? 'range' : grab ? measured?.mode : undefined
+      drag = { id: p.pointerId, from: cell(sec), anchor: band?.anchor(sec, radius) ?? sec,
+        x: p.clientX, moved: false, mode,
+        keep: held, prior: measured, touch }
+      svg.setPointerCapture(p.pointerId)
+      if (!touch) { e.preventDefault(); svg.focus({ preventScroll: true }) }
+      move(p)
+    })
+    svg.addEventListener('pointermove', e => {
+      const p = e as PointerEvent
+      if (!p.isPrimary || play?.playing()) return
+      if (drag) move(p)
+      else if (p.pointerType === 'mouse') point(cell(time(p)))
+    })
+    svg.addEventListener('pointerup', e => {
+      const p = e as PointerEvent
+      if (!drag || drag.id !== p.pointerId) return
+      move(p)
+      const completed = drag
+      drag = undefined
+      if (completed.mode) return
+      if (!completed.moved || completed.touch) {
+        if (band && !completed.moved) { const sec = time(p); band.marker(sec); point(cell(sec), sec) }
+        return
+      }
+      if (held && held.secs >= LEAST) look(held, '')
+      else { held = completed.keep; measured = completed.prior; rest() }
+    })
+    const cancel = (e: Event) => {
+      if (!drag || drag.id !== (e as PointerEvent).pointerId) return
+      if (drag.touch && !drag.moved) { drag = undefined; return }
+      held = drag.keep; measured = drag.prior; drag = undefined; rest()
+    }
+    svg.addEventListener('pointercancel', cancel); svg.addEventListener('lostpointercapture', cancel)
+    svg.addEventListener('dblclick', () => { if (view) look(null, '') })
+    svg.addEventListener('pointerleave', e => { if (!drag && (e as PointerEvent).pointerType !== 'touch') restore() })
+    svg.addEventListener('blur', restore)
     let anchor = -1
     svg.addEventListener('keydown', e => {
       play?.pause()
-      const k = e as KeyboardEvent, by = sharp ? Math.max(1, Math.round(span / 600)) : 1, go = k.key === 'ArrowRight' ? by : k.key === 'ArrowLeft' ? -by : 0; if (k.key === 'Escape') { if (view) look(null); else { held = null; anchor = -1; rest() } return } if (k.key === 'Enter' && held && (anchor >= 0 || held.stretch && !view)) { e.preventDefault(); look(held); return } if (!go) return
-      e.preventDefault(); const was = at, next = Math.min(last, Math.max(begin, at < 0 ? go > 0 ? begin : last : at + go))
-      if (k.shiftKey) { if (anchor < 0) anchor = Math.max(begin, was); hold(anchor, next); at = next } else { anchor = -1; point(next) }
+      const k = e as KeyboardEvent, by = sharp ? Math.max(1, Math.round(span / 600)) : 1
+      const go = k.key === 'ArrowRight' ? by : k.key === 'ArrowLeft' ? -by : 0
+      if (k.key === 'Escape') {
+        drag = undefined; anchor = -1
+        if (measured) band?.clear()
+        else if (view) look(null)
+        else { held = null; rest() }
+        return
+      }
+      if (k.key === 'Enter' && held && (anchor >= 0 || measured || held.stretch && !view)) { e.preventDefault(); look(held); return }
+      if (!go) return
+      e.preventDefault()
+      const was = at, next = Math.min(last, Math.max(begin, at < 0 ? go > 0 ? begin : last : at + go))
+      if (k.shiftKey) { if (anchor < 0) anchor = Math.max(begin, was); hold(anchor, next); at = next }
+      else { anchor = -1; band?.marker(cursor(next)); point(next) }
     })
     const buttons: { el: HTMLElement; k?: Stretch }[] = [], chip = (text: string, k?: Stretch) => { const el = h('button', { type: 'button', 'aria-label': k?.name ?? text, click: () => select(k, `.ride-parts [aria-label="${CSS.escape(k?.name ?? text)}"]`) }, k && k.kind !== 'best' ? h('i', { class: `ride-dot ${k.kind === 'climb' ? shade(k.grade ?? 0) : 'workout'}` }) : null, text); buttons.push({ el, k }); return el }
     if (stretches.length) {
@@ -233,12 +358,12 @@ export function rideChart(t: Trace, secs: number, width: number, blocks: Block[]
       let grip = NaN, to = v0; const sec = (e: Event) => ((e as PointerEvent).clientX - strip.getBoundingClientRect().left - m.l) / wide * secs, go = (e: Event) => { to = Math.min(secs - span, Math.max(0, sec(e) - grip)); place(to) }
       strip.addEventListener('pointerdown', e => { const at = sec(e); grip = at >= v0 && at <= v1 ? at - v0 : span / 2; strip.setPointerCapture((e as PointerEvent).pointerId); e.preventDefault(); go(e) })
       strip.addEventListener('pointermove', e => { if (!Number.isNaN(grip)) go(e) }); strip.addEventListener('pointercancel', () => { grip = NaN; place(v0) })
-      strip.addEventListener('pointerup', () => { if (Number.isNaN(grip)) return; grip = NaN; if (Math.abs(to - v0) < 1) return; view = { start: to, secs: span }; held = { start: to, secs: span }; draw() })
+      strip.addEventListener('pointerup', () => { if (Number.isNaN(grip)) return; grip = NaN; if (Math.abs(to - v0) < 1) return; measured = undefined; view = { start: to, secs: span }; held = { start: to, secs: span }; draw() })
       return strip
     }
     if (o.review && stretches.length) chips.append(h('span', { class: 'ride-instruction' }, 'Select once to highlight, again to zoom in.'))
     const tools = play ? h('div', { class: 'review-tools' }, play.el, extras.size > 0 && adds) : adds
-    rest(); box.replaceChildren(h('div', { class: `ride-numbers${view ? ' zoomed' : ''}` }, out, view && back), ...(play || extras.size ? [tools] : []), svg, ...(view ? [overview()] : []), ...(stretches.length ? [chips] : []))
+    rest(); box.replaceChildren(h('div', { class: `ride-numbers${view ? ' zoomed' : ''}` }, out, view && back), ...(play || extras.size ? [tools] : []), svg, ...(view ? [overview()] : []), ...(band ? [band.controls] : []), ...(stretches.length ? [chips] : []))
   }
   draw(); return box
 }

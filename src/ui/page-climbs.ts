@@ -219,7 +219,7 @@ export function climbPage(id: string, width: number, render: () => void, first =
     let own = true, wrote = 0
     stops.push(position.listen(share => { if (!own) play.seek(share) }))
     play.tell = share => { own = true; position.set(share); own = false }
-    play.tell(play.place); position.moving = () => play.playing
+    play.tell(play.place); position.moving = () => play.playing; position.pause = () => play.pause()
     play.onchange = () => {
       if (section || !play.playing && !play.chosen) return
       if (choice) { view.at = play.place; return }
@@ -328,7 +328,7 @@ export function climbPage(id: string, width: number, render: () => void, first =
     }
     const chartWidth = wide ? Math.round((width - 36) * .56) : width
     const chart = explorer(current, runs.map((run, i) => ({ short: run.name,
-      full: virtual && i ? 'the virtual ride' : date(i ? b! : source), virtual: !!virtual && i === 1, css: run.css, climb: run.climb })), chartWidth, position, !!section)
+      full: virtual && i ? 'the virtual ride' : date(i ? b! : source), virtual: !!virtual && i === 1, css: run.css, climb: run.climb, fine: run.fine })), chartWidth, position, !!section)
     stops.push(chart.stop, position.listen(moved))
     if (pacing && !section) stops.push(position.listen(pacing.impact.mark))
     chartBox.replaceChildren(h('h2', {}, section ? 'Along this section' : 'Along the climb'), values, chart.el, gradeKey())

@@ -135,7 +135,7 @@ export function coursePage(id: string, width: number, render: () => void): Page 
     const other = (e: Effort) => { const x = ride(e); return one ? wholeClimb(c, x) : climbsOn(c, x)[part3d] }, against = rival === 'real' ? real?.climb : rival === 'none' ? undefined : other(rival as Effort)
     const runs: Played[] = [{ climb: road, name: forYou() ? 'You' : 'Now', css: 'easy' }, ...(against?.detail ? [{ climb: against, name: rival === 'real' ? 'Your best' : EFFORTS[rival as Effort].name, css: 'gold' as const }] : [])]
     const place = climbPlace(at), play = player(runs, at, { id: `${id} ${effort} ${rival} ${part3d} ${kg}`, speed: 1, resume: false }); let own = true
-    stops.push(place.listen(v => { if (!own) play.seek(v) })); play.tell = v => { own = true; place.set(v); own = false; at = v }; play.tell(play.place); place.moving = () => play.playing
+    stops.push(place.listen(v => { if (!own) play.seek(v) })); play.tell = v => { own = true; place.set(v); own = false; at = v }; play.tell(play.place); place.moving = () => play.playing; place.pause = () => play.pause()
     const picture = h('div', { class: 'climbs-picture' }), replay: Replay = { road: id, a: '', b: '', at: null, view, terrain: true, overlay: 'gap', speed: 1, large: big }; let close = () => {}, plain = false
     const options = { road, replay, save: () => {}, pacing: true, real: true }
     const draw = () => {
